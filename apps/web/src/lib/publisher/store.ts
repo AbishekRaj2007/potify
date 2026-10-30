@@ -26,6 +26,8 @@ export interface PubTrack {
   hasFile: boolean;
   /** Already written out by a previous export (its audio is skipped next time unless "include all"). */
   exported: boolean;
+  /** Shared with people on the same network (the nearby lobby) instead of being exported to a site. */
+  nearby?: boolean;
 }
 
 export interface PubConfig {
@@ -64,7 +66,13 @@ interface PublisherState {
   tracks: PubTrack[];
   blocked: string[];
   lastSeq: number;
+  /** Version counter and display name of the catalog we share on the nearby lobby. */
+  nearbySeq: number;
+  nearbyName: string;
   load(): Promise<void>;
+  ensureKeys(): Promise<PubKeys>;
+  setNearbyName(name: string): Promise<void>;
+  buildNearbyManifest(): Promise<SignedManifest | null>;
   createKeys(): Promise<void>;
   importKeys(json: string): Promise<{ ok: boolean; message?: string }>;
   setConfig(patch: Partial<PubConfig>): Promise<void>;
@@ -72,6 +80,7 @@ interface PublisherState {
     file: File,
     meta: AddMeta,
     onStatus?: (s: string) => void,
+    opts?: { nearby?: boolean },
   ): Promise<{ ok: boolean; message?: string }>;
   removeTrack(infohash: string): Promise<void>;
   setBlocked(list: string[]): Promise<void>;
@@ -106,8 +115,8 @@ const trimBase = (s: string) => s.trim().replace(/\/+$/, '');
 
 export const usePublisher = create<PublisherState>((set, get) => {
   const save = async () => {
-    const { config, tracks, blocked, lastSeq } = get();
-    await idbPut('publisher', 'state', { config, tracks, blocked, lastSeq });
+    const { config, tracks, blocked, lastSeq, nearbySeq, nearbyName } = get();
+    await idbPut('publisher', 'state', { config, tracks, blocked, lastSeq, nearbySeq, nearbyName });
   };
 
   return {
@@ -119,6 +128,8 @@ export const usePublisher = create<PublisherState>((set, get) => {
     tracks: [],
     blocked: [],
     lastSeq: 0,
+    nearbySeq: 0,
+    nearbyName: '',
 
     async load() {
       if (get().loaded) return;
@@ -128,6 +139,8 @@ export const usePublisher = create<PublisherState>((set, get) => {
         tracks: PubTrack[];
         blocked: string[];
         lastSeq: number;
+        nearbySeq?: number;
+        nearbyName?: string;
       }>('publisher', 'state').catch(() => undefined);
       const gh = await idbGet<{ cfg: GithubConfig; token?: string }>('publisher', 'github').catch(
         () => undefined,
@@ -145,7 +158,42 @@ export const usePublisher = create<PublisherState>((set, get) => {
         tracks: st?.tracks ?? [],
         blocked: st?.blocked ?? [],
         lastSeq: st?.lastSeq ?? 0,
+        nearbySeq: st?.nearbySeq ?? 0,
+        nearbyName: st?.nearbyName ?? '',
       });
+    },
+
+    async ensureKeys() {
+      const have = get().keys;
+      if (have) return have;
+      await get().createKeys();
+      return get().keys as PubKeys;
+    },
+
+    async setNearbyName(name) {
+      set({ nearbyName: name.slice(0, 40) });
+      await save();
+    },
+
+    /** The signed catalog of the songs we share on the nearby lobby (null until we have shared something). */
+    async buildNearbyManifest() {
+      const { keys, tracks, nearbyName } = get();
+      if (!keys) return null;
+      const mine = tracks.filter((t) => t.nearby && t.hasFile);
+      if (mine.length === 0 && get().nearbySeq === 0) return null;
+      const seq = get().nearbySeq + 1; // a stopped sharing is published too (an empty, newer catalog), so peers drop the songs
+      const manifest: Manifest = {
+        v: 1,
+        channel: { name: nearbyName.trim() || 'Someone nearby', publicKey: keys.publicKey },
+        seq,
+        updatedAt: new Date().toISOString(),
+        // No web-seed or torrent URLs: these songs live only in the browsers that hold them.
+        tracks: mine.map((t) => ({ ...t.track, webSeedUrl: undefined, torrentUrl: undefined })),
+        blocked: [],
+      };
+      set({ nearbySeq: seq });
+      await save();
+      return signManifest(manifest, keys.privateKey);
     },
 
     async createKeys() {
@@ -221,7 +269,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
       await save();
     },
 
-    async addTrack(file, meta, onStatus) {
+    async addTrack(file, meta, onStatus, opts) {
       const title = meta.title.trim();
       const artist = meta.artist.trim();
       if (!title || !artist) return { ok: false, message: 'Title and artist are required.' };
@@ -257,12 +305,22 @@ export const usePublisher = create<PublisherState>((set, get) => {
           p.sha256,
           new Blob([p.bytes as unknown as BlobPart], { type: 'audio/mp4' }),
         );
-        set({ tracks: [...get().tracks, { track, hasFile: true, exported: false }] });
+        set({
+          tracks: [
+            ...get().tracks,
+            { track, hasFile: true, exported: false, nearby: opts?.nearby },
+          ],
+        });
         await save();
-        if (meta.seedNow) {
+        if (meta.seedNow || opts?.nearby) {
           // The publisher is the first replica: keep a copy and start sharing it (through CacheManager).
           const base = trimBase(get().config.webSeedBase);
-          const { torrent } = await buildTorrent(p.bytes, p.sha256, `${base}/${p.sha256}.m4a`);
+          // Nearby songs have no hosted copy, so their torrent has no web seed either.
+          const { torrent } = await buildTorrent(
+            p.bytes,
+            p.sha256,
+            opts?.nearby ? undefined : `${base}/${p.sha256}.m4a`,
+          );
           await idbPut('torrents', p.infohash, torrent);
           const svc = await getServices();
           await svc.storeLocal(
@@ -280,6 +338,12 @@ export const usePublisher = create<PublisherState>((set, get) => {
       const t = get().tracks.find((x) => x.track.infohash === infohash);
       if (!t) return;
       if (t.hasFile) await idbDelete('publisher_files', t.track.sha256).catch(() => undefined);
+      if (t.nearby) {
+        // Stop sharing it: no longer seeded, and no longer kept in this device's cache.
+        const svc = await getServices();
+        await svc.seeding.unseed(t.track.infohash);
+        await svc.cache.remove(t.track.infohash);
+      }
       set({ tracks: get().tracks.filter((x) => x.track.infohash !== infohash) });
       await save();
     },
@@ -337,7 +401,8 @@ export const usePublisher = create<PublisherState>((set, get) => {
     },
 
     async buildExport(includeAllAudio) {
-      const { keys, config, tracks, blocked, lastSeq } = get();
+      const { keys, config, blocked, lastSeq } = get();
+      const tracks = get().tracks.filter((t) => !t.nearby); // nearby songs are not part of a hosted catalog
       if (!keys) throw new Error('Create or import your key first.');
       if (!config.name.trim()) throw new Error('Give your channel a name first.');
       const base = trimBase(config.webSeedBase);

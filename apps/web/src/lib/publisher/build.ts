@@ -140,7 +140,7 @@ function probeDuration(bytes: Uint8Array): Promise<number> {
 export async function buildTorrent(
   bytes: Uint8Array,
   sha256: string,
-  webSeedUrl: string,
+  webSeedUrl?: string,
 ): Promise<{ torrent: Uint8Array; infohash: string }> {
   const [{ default: createTorrent }, { default: parseTorrent }] = await Promise.all([
     import('create-torrent'),
@@ -153,7 +153,7 @@ export async function buildTorrent(
         name: `${sha256}.m4a`,
         pieceLength: PIECE_LENGTH,
         announceList: publicEnv.trackers.map((t) => [t]),
-        urlList: [webSeedUrl],
+        ...(webSeedUrl ? { urlList: [webSeedUrl] } : {}),
         createdBy: 'swarmplay',
       },
       (err, buf) => (err ? reject(err) : resolve(buf)),

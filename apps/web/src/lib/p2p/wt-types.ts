@@ -37,6 +37,8 @@ export interface WtTorrent {
   downloadSpeed: number;
   uploadSpeed: number;
   bitfield: { get(i: number): boolean };
+  /** The .torrent bytes (available once metadata is known, e.g. after a magnet link resolves). */
+  torrentFile?: Uint8Array;
   on(
     event: 'ready' | 'done' | 'error' | 'warning' | 'wire' | 'noPeers' | 'download' | 'upload',
     cb: (...a: never[]) => void,
@@ -62,6 +64,7 @@ export interface WtClient {
   downloadSpeed: number;
   destroyed: boolean;
   add(id: Uint8Array | string, opts?: WtAddOptions, cb?: (t: WtTorrent) => void): WtTorrent;
+  seed(input: Uint8Array, opts?: WtAddOptions & { name?: string }): WtTorrent;
   get(id: string): Promise<WtTorrent | null>;
   remove(id: string | WtTorrent, opts?: object, cb?: (err?: Error | null) => void): Promise<void>;
   createServer(opts: { controller: ServiceWorkerRegistration }): unknown;

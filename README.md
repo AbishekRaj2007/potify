@@ -34,7 +34,13 @@ A web music player with **no server, no database and no accounts**. Songs are se
 
 Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the signed catalog) before it is cached or shared. Every cache write goes through `CacheManager`, which enforces a hard cap (`usage <= cap`, property-tested), never evicts pinned or currently-playing tracks, and scores eviction by recency, frequency and rarity.
 
-## Adding songs (no terminal needed)
+## Nearby: share on the same wifi (no hosting at all)
+
+Open **/nearby** and click **Join the lobby**. Everyone who joins from the same wifi lands in the same room: anyone can **share a song** (each with its license, source link and a rights confirmation) and anyone can **play what others share**. The catalog and the audio move straight between the devices; nothing is uploaded and nothing is hosted. A song is available while some device that has it keeps its tab open.
+
+How devices find each other: the browser asks a public STUN server for the network's public address and uses a _hash_ of it as the room name; a public tracker introduces devices that arrive at the same room. Limits: it needs internet for that introduction, wifi that isolates devices from each other (some guest/public networks) blocks it, and people behind one carrier-level shared address (some mobile/ISP connections) can end up in a room with strangers. Songs from the lobby are trust-on-first-use (not pinned in advance), so they are shown separately from the library and you can **Forget** or **Block** any publisher.
+
+## Adding songs to the public library (no terminal needed)
 
 Open **/publish** in the app. Create (or import) your channel key, name the channel, add songs (MP3, M4A, WAV, FLAC, OGG or WebM, converted to AAC in the browser; each with its license, license link, source link and a rights confirmation), then **Export**. Either click **Publish to GitHub** (one commit through GitHub's API; with your Vercel project connected to the repo, the site redeploys by itself, so no terminal at all), or pick your project's `apps/web/public` folder (Chrome/Edge) or download the files. The page writes a signed `catalog/default.json`, the audio and the `.torrent` files. Listeners get the update once the site redeploys. The key is stored only in your browser: use **Download key backup**. The terminal tools below do the same job for scripted workflows; use one or the other for a given catalog.
 

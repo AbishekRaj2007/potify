@@ -6,8 +6,8 @@ import { TrackActions } from './TrackActions';
 const isHttp = (s?: string | null) => Boolean(s && /^https?:\/\//.test(s));
 
 export function TrackView({ id }: { id: string }) {
-  const { tracks, ready } = useCatalog();
-  const track = tracks.find((t) => t.id === id);
+  const { tracks, nearbyTracks, ready } = useCatalog();
+  const track = tracks.find((t) => t.id === id) ?? nearbyTracks.find((t) => t.id === id);
   if (!ready) return <p className="text-muted">Loading…</p>;
   if (!track)
     return (

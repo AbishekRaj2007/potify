@@ -8,7 +8,8 @@ import { useCatalog } from '@/lib/catalog/store';
  * slip songs into your library.
  */
 export function ChannelsSection() {
-  const { channels, refreshing, refresh, addChannel, removeChannel, tracks } = useCatalog();
+  const { channels: all, refreshing, refresh, addChannel, removeChannel, tracks } = useCatalog();
+  const channels = all.filter((c) => !c.lobby); // people met on the same network are listed on the Nearby page
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

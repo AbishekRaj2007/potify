@@ -38,7 +38,11 @@ export interface Services {
   unpin(track: CatalogTrack): Promise<void>;
   storageEstimate(): Promise<{ usage: number; quota: number } | null>;
   /** Keep bytes we already hold (e.g. a just-uploaded song) through CacheManager, then offer them to peers. */
-  storeLocal(track: CatalogTrack, bytes: Uint8Array): Promise<'cached' | 'skipped'>;
+  storeLocal(
+    track: CatalogTrack,
+    bytes: Uint8Array,
+    pool?: 'pinned' | 'hot',
+  ): Promise<'cached' | 'skipped'>;
 }
 
 let servicesPromise: Promise<Services> | null = null;
@@ -165,8 +169,8 @@ async function create(): Promise<Services> {
     async unpin(track) {
       await cache.unpin(track.infohash);
     },
-    async storeLocal(track, bytes) {
-      const r = await trackCache.store(track, bytes);
+    async storeLocal(track, bytes, pool) {
+      const r = await trackCache.store(track, bytes, { pool });
       if (r === 'cached') void seeding.onCached(track.infohash);
       window.dispatchEvent(new Event('swarmplay:cache-changed'));
       return r;

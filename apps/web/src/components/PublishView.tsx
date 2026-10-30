@@ -2,17 +2,8 @@
 import { useEffect, useState } from 'react';
 import { ALLOWED_LICENSES } from '@swarmplay/core';
 import { canPickFolder, downloadFiles, writeToFolder } from '@/lib/publisher/export';
+import { LICENSE_LABEL } from '@/lib/license-labels';
 import { usePublisher } from '@/lib/publisher/store';
-
-const LICENSE_LABEL: Record<string, string> = {
-  CC0: 'CC0 (public domain dedication)',
-  'CC-BY-4.0': 'CC BY 4.0',
-  'CC-BY-SA-4.0': 'CC BY-SA 4.0',
-  'CC-BY-NC-4.0': 'CC BY-NC 4.0',
-  'CC-BY-NC-SA-4.0': 'CC BY-NC-SA 4.0',
-  'public-domain': 'Public domain',
-  'artist-granted': 'I am the artist / I have written permission',
-};
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="card space-y-3">

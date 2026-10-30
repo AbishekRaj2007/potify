@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useAvailability } from '@/lib/catalog/availability';
 import { useCatalog } from '@/lib/catalog/store';
 import { readWishlist, removeFromWishlist } from '@/lib/catalog/wishlist';
+import { useLobby } from '@/lib/lobby/lobby';
 import { getServices } from '@/lib/p2p/services';
 import { setPresenceInputs } from '@/lib/presence/inputs';
 import { useNotices } from '@/lib/presence/network-store';
@@ -26,6 +27,7 @@ const whenIdle = (fn: () => void) => {
  */
 export function CatalogBootstrap() {
   const tracks = useCatalog((s) => s.tracks);
+  const nearbyTracks = useCatalog((s) => s.nearbyTracks);
   const blocked = useCatalog((s) => s.blocked);
   const seeders = useAvailability((s) => s.seeders);
 
@@ -49,6 +51,7 @@ export function CatalogBootstrap() {
         console.warn('[services]', e instanceof Error ? e.message : e),
       );
       registerShellWorker();
+      void useLobby.getState().autoStart(); // rejoin the lobby if you were in it last time
     });
     const refreshCatalog = setInterval(
       () => document.visibilityState === 'visible' && void useCatalog.getState().refresh(),
@@ -65,14 +68,14 @@ export function CatalogBootstrap() {
 
   // Availability: scrape the tracker now and then once a minute while the tab is visible.
   useEffect(() => {
-    if (tracks.length === 0) return;
-    const hashes = tracks.map((t) => t.infohash);
+    const hashes = [...tracks, ...nearbyTracks].map((t) => t.infohash);
+    if (hashes.length === 0) return;
     const tick = () =>
       document.visibilityState === 'visible' && void useAvailability.getState().refresh(hashes);
     whenIdle(tick);
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
-  }, [tracks]);
+  }, [tracks, nearbyTracks]);
 
   useEffect(() => {
     if (blocked.size > 0) whenIdle(() => void getServices().then((s) => s.purgeBlocked()));

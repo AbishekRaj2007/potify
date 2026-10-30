@@ -92,6 +92,26 @@ function setup() {
     '128k',
     join(work, 'convert', 'tone.mp3'),
   ]);
+  // A distinct song for the nearby-lobby test (same encoder settings as the real library).
+  run('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=660:duration=12',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '128k',
+    '-movflags',
+    '+faststart',
+    '-map_metadata',
+    '-1',
+    join(work, 'convert', 'nearby.m4a'),
+  ]);
   writeFileSync(fixtureEnv.SEED_JSON, JSON.stringify({ version: 1, tracks }));
   run('pnpm', ['--filter', '@swarmplay/seeder', 'build-catalog'], fixtureEnv);
   run('pnpm', ['--filter', '@swarmplay/seeder', 'channel', 'keygen'], fixtureEnv);
