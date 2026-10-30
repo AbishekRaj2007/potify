@@ -109,6 +109,13 @@ export function NearbyView() {
               : 'Not joined'}
           </span>
         </div>
+        {joined && lobby.trackers && lobby.trackers.reachable === 0 ? (
+          <p role="alert" className="text-warn text-sm">
+            This network is blocking the introduction service (0 of {lobby.trackers.total} trackers
+            reachable). Schools, offices and some public wifi filter these. Other devices on this
+            network can&apos;t be found from here; try another network, or mobile data.
+          </p>
+        ) : null}
         {lobby.error ? (
           <p role="alert" className="text-bad text-sm">
             {lobby.error}
