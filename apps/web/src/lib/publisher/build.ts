@@ -12,28 +12,99 @@ export class PublishError extends Error {}
 export const looksLikeM4a = (b: Uint8Array): boolean =>
   b.length > 12 && String.fromCharCode(b[4] ?? 0, b[5] ?? 0, b[6] ?? 0, b[7] ?? 0) === 'ftyp';
 
+/** Other audio containers we can convert, recognised by their header (never by file name). */
+export function sniffOtherAudio(b: Uint8Array): 'mp3' | 'wav' | 'flac' | 'ogg' | 'webm' | null {
+  const s = (at: number, str: string) =>
+    str.split('').every((c, i) => b[at + i] === c.charCodeAt(0));
+  if (b.length < 12) return null;
+  if (s(0, 'ID3') || (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0)) return 'mp3';
+  if (s(0, 'RIFF') && s(8, 'WAVE')) return 'wav';
+  if (s(0, 'fLaC')) return 'flac';
+  if (s(0, 'OggS')) return 'ogg';
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'webm';
+  return null;
+}
+
+/** The slice of @ffmpeg/ffmpeg's API we use (loaded at runtime from /ffmpeg/lib, so there are no bundled types). */
+interface FFmpegLike {
+  load(opts: { coreURL: string; wasmURL: string }): Promise<boolean>;
+  writeFile(name: string, data: Uint8Array): Promise<boolean>;
+  exec(args: string[]): Promise<number>;
+  readFile(name: string): Promise<Uint8Array | string>;
+  terminate(): void;
+}
+
+/** Convert to the canonical format: AAC-LC 128 kbps in M4A with the index first (`+faststart`), tags stripped. */
+async function transcodeToAac(input: Uint8Array): Promise<Uint8Array> {
+  // ffmpeg.wasm is ~30 MB, so it is only fetched when a conversion is actually needed.
+  const { FFmpeg } = (await import(
+    /* webpackIgnore: true */ /* turbopackIgnore: true */ '/ffmpeg/lib/index.js' as string
+  )) as { FFmpeg: new () => FFmpegLike };
+  const ff = new FFmpeg();
+  try {
+    await ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' });
+    await ff.writeFile('in', input);
+    const code = await ff.exec([
+      '-i',
+      'in',
+      '-vn',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '128k',
+      '-movflags',
+      '+faststart',
+      '-map_metadata',
+      '-1',
+      'out.m4a',
+    ]);
+    if (code !== 0)
+      throw new PublishError(
+        'Could not convert that file. It may be damaged or use an unusual encoding.',
+      );
+    const out = await ff.readFile('out.m4a');
+    if (typeof out === 'string') throw new PublishError('Conversion failed.');
+    return out;
+  } finally {
+    ff.terminate();
+  }
+}
+
 export interface PreparedFile {
   bytes: Uint8Array;
   sha256: string;
   durationS: number;
   infohash: string;
+  converted: boolean;
 }
 
-export async function prepareFile(file: File): Promise<PreparedFile> {
+export async function prepareFile(
+  file: File,
+  onStatus: (s: string) => void = () => undefined,
+): Promise<PreparedFile> {
   if (file.size === 0) throw new PublishError('That file is empty.');
   if (file.size > MAX_FILE_BYTES) throw new PublishError('Files must be under 100 MB.');
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+  let converted = false;
   // The extension and MIME type are not trustworthy: look at the file's own header.
   if (!looksLikeM4a(bytes)) {
-    throw new PublishError(
-      'This tool takes AAC audio in an .m4a file (the one format every browser plays). Convert first, e.g.: ffmpeg -i in.mp3 -c:a aac -b:a 128k -movflags +faststart -map_metadata -1 out.m4a',
-    );
+    if (!sniffOtherAudio(bytes))
+      throw new PublishError(
+        'That does not look like an audio file. Use MP3, M4A, WAV, FLAC, OGG or WebM.',
+      );
+    onStatus('Converting to AAC (first time downloads the converter, about 30 MB)…');
+    bytes = await transcodeToAac(bytes);
+    converted = true;
+    if (bytes.length > MAX_FILE_BYTES)
+      throw new PublishError('The converted file is over 100 MB. Try a shorter track.');
   }
+  onStatus('Reading track length…');
   const durationS = await probeDuration(bytes);
+  onStatus('Fingerprinting and packaging…');
   const sha256 = await sha256Hex(bytes);
   // The infohash depends only on the file name + piece hashes, not on where it is hosted.
   const { infohash } = await buildTorrent(bytes, sha256, 'https://placeholder.invalid/x.m4a');
-  return { bytes, sha256, durationS, infohash };
+  return { bytes, sha256, durationS, infohash, converted };
 }
 
 function probeDuration(bytes: Uint8Array): Promise<number> {

@@ -64,10 +64,10 @@ export function PublishView() {
 
   async function addSong(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return say('add', false, 'Choose an .m4a file first.');
+    if (!file) return say('add', false, 'Choose an audio file first.');
     setBusy(true);
     say('add', true, 'Hashing and packaging…');
-    const r = await p.addTrack(file, form);
+    const r = await p.addTrack(file, form, (t) => say('add', true, t));
     setBusy(false);
     say(
       'add',
@@ -227,11 +227,11 @@ export function PublishView() {
       <Section title="3. Add a song">
         <form onSubmit={addSong} className="space-y-3" aria-busy={busy}>
           <label className="block text-sm">
-            Audio file (AAC in .m4a, up to 100 MB)
+            Audio file (MP3, M4A, WAV, FLAC, OGG or WebM, up to 100 MB)
             <input
               id="publish-file"
               type="file"
-              accept=".m4a,audio/mp4"
+              accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm"
               className="input mt-1"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               required

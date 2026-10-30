@@ -36,7 +36,7 @@ Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the
 
 ## Adding songs (no terminal needed)
 
-Open **/publish** in the app. Create (or import) your channel key, name the channel, add songs (AAC `.m4a`, each with its license, license link, source link and a rights confirmation), then **Export**. Pick your project's `apps/web/public` folder (Chrome/Edge) or download the files; the page writes a signed `catalog/default.json`, the audio and the `.torrent` files. Commit and deploy, and listeners get the update. The key is stored only in your browser: use **Download key backup**. The terminal tools below do the same job for scripted workflows; use one or the other for a given catalog.
+Open **/publish** in the app. Create (or import) your channel key, name the channel, add songs (MP3, M4A, WAV, FLAC, OGG or WebM, converted to AAC in the browser; each with its license, license link, source link and a rights confirmation), then **Export**. Pick your project's `apps/web/public` folder (Chrome/Edge) or download the files; the page writes a signed `catalog/default.json`, the audio and the `.torrent` files. Commit and deploy, and listeners get the update. The key is stored only in your browser: use **Download key backup**. The terminal tools below do the same job for scripted workflows; use one or the other for a given catalog.
 
 ## Quick start
 

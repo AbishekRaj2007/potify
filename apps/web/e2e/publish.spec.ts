@@ -78,7 +78,7 @@ test('publish in the app, then a fresh browser subscribes to the exported catalo
   await expect(stranger.locator('p[role=alert]')).toContainText(/different key|signature/i);
 });
 
-test('a non-AAC file is refused with an actionable message', async ({ page }) => {
+test('a file that is not audio is refused with an actionable message', async ({ page }) => {
   await page.goto('/publish');
   await page.getByRole('button', { name: 'Create a new key' }).click();
   await page.locator('#publish-file').setInputFiles({
@@ -92,5 +92,28 @@ test('a non-AAC file is refused with an actionable message', async ({ page }) =>
   await page.getByLabel(/Where it came from/).fill('https://example.org/s');
   await page.getByLabel(/I have the right to share/).check();
   await page.getByRole('button', { name: 'Add song' }).click();
-  await expect(page.locator('p[role=alert]')).toContainText(/ffmpeg/);
+  await expect(page.locator('p[role=alert]')).toContainText(/does not look like an audio file/);
+});
+
+test('an MP3 is converted to AAC in the browser and added', async ({ page }) => {
+  test.setTimeout(180_000); // the converter (~30 MB) is downloaded on first use
+  await page.goto('/publish');
+  await page.getByRole('button', { name: 'Create a new key' }).click();
+  await page.getByLabel('Channel name').fill('MP3 Test');
+  await page
+    .locator('#publish-file')
+    .setInputFiles(join(__dirname, '..', '..', '..', '.e2e', 'convert', 'tone.mp3'));
+  await page.getByLabel('Title', { exact: true }).fill('Converted Tone');
+  await page.getByLabel('Artist', { exact: true }).fill('MP3 Artist');
+  await page
+    .getByLabel('Link to the license text')
+    .fill('https://creativecommons.org/publicdomain/zero/1.0/');
+  await page.getByLabel(/Where it came from/).fill('https://example.org/source');
+  await page.getByLabel(/I have the right to share/).check();
+  await page.getByRole('button', { name: 'Add song' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Added' })).toBeVisible({
+    timeout: 150_000,
+  });
+  await expect(page.getByText('Your songs (1)')).toBeVisible();
+  await expect(page.getByText(/Converted Tone/).first()).toBeVisible();
 });

@@ -51,7 +51,11 @@ interface PublisherState {
   createKeys(): Promise<void>;
   importKeys(json: string): Promise<{ ok: boolean; message?: string }>;
   setConfig(patch: Partial<PubConfig>): Promise<void>;
-  addTrack(file: File, meta: AddMeta): Promise<{ ok: boolean; message?: string }>;
+  addTrack(
+    file: File,
+    meta: AddMeta,
+    onStatus?: (s: string) => void,
+  ): Promise<{ ok: boolean; message?: string }>;
   removeTrack(infohash: string): Promise<void>;
   setBlocked(list: string[]): Promise<void>;
   importPublished(url: string): Promise<{ ok: boolean; message: string }>;
@@ -156,7 +160,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
       await save();
     },
 
-    async addTrack(file, meta) {
+    async addTrack(file, meta, onStatus) {
       const title = meta.title.trim();
       const artist = meta.artist.trim();
       if (!title || !artist) return { ok: false, message: 'Title and artist are required.' };
@@ -168,7 +172,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
           message: 'The license link and the source link must both be http(s) addresses.',
         };
       try {
-        const p = await prepareFile(file);
+        const p = await prepareFile(file, onStatus);
         if (
           get().tracks.some((t) => t.track.infohash === p.infohash || t.track.sha256 === p.sha256)
         )

@@ -75,6 +75,23 @@ function setup() {
       webSeedUrl: null,
     };
   });
+  // An MP3 for the Publish page's in-browser conversion test (not part of the library).
+  mkdirSync(join(work, 'convert'), { recursive: true });
+  run('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=550:duration=5',
+    '-c:a',
+    'libmp3lame',
+    '-b:a',
+    '128k',
+    join(work, 'convert', 'tone.mp3'),
+  ]);
   writeFileSync(fixtureEnv.SEED_JSON, JSON.stringify({ version: 1, tracks }));
   run('pnpm', ['--filter', '@swarmplay/seeder', 'build-catalog'], fixtureEnv);
   run('pnpm', ['--filter', '@swarmplay/seeder', 'channel', 'keygen'], fixtureEnv);

@@ -11,7 +11,8 @@ const isDev = process.env.NODE_ENV !== 'production';
  * torrent's piece hashes before it is cached or played from the cache. Plain http/ws is only allowed for localhost
  * in development. User-supplied metadata is only ever rendered as text by React.
  *  - media-src blob: because cached tracks play from blob: URLs.
- *  - worker-src 'self': the one root-scope service worker.
+ *  - worker-src 'self': the root-scope service worker and the ffmpeg worker.
+ *  - 'wasm-unsafe-eval' exists only for ffmpeg.wasm (audio conversion on the Publish page).
  */
 const list = (v: string | undefined) =>
   (v ?? '')
@@ -33,7 +34,7 @@ const mediaSrc = ["'self'", 'blob:', 'https:', ...(isDev ? ['http://localhost:*'
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   `media-src ${mediaSrc}`,
