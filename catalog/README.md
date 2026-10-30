@@ -7,6 +7,8 @@
 
 ## Publishing a channel (no server, no database)
 
+> Prefer a UI? The app's **/publish** page does everything below in the browser (key, songs, license fields, signing, export). The commands here are the scripted equivalent.
+
 Your catalog is a **signed manifest**: a list of tracks, each with its license and source, plus a blocklist,
 signed with your channel's Ed25519 key. Devices pin your public key, verify every update, keep the verified
 copy on the device, and search it locally.

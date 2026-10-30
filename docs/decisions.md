@@ -122,3 +122,16 @@ Replaces the Supabase/R2 backend of plan.md Phases 4-7 (requested: no cloud, no 
 - IndexedDB schema v2 adds `channels`, `wishlist` and `play_log` (the unused `outbox` is dropped).
 - **E2E** generates throwaway test tones and a test channel at run time and removes them afterwards; the repo still ships no music.
 - The accepted `ip` advisory (0014) is unchanged. Ed25519 WebCrypto needs a recent browser.
+
+## 0017 In-app Publish tool
+
+`/publish` does the publisher's work (what `catalog:publish` does) in the browser, so adding songs needs no terminal and no server.
+
+- **Key:** an Ed25519 pair generated in the browser and stored in IndexedDB (extractable on purpose, so it can be backed up and so a CLI key can be imported). Trade-off: anyone with access to the browser profile or a leaked backup can publish as the channel. The page says so and offers a backup download.
+- **Songs:** AAC in `.m4a` only (checked by the file's `ftyp` header, not its name). Converting other formats would need ffmpeg.wasm, which was dropped with the upload feature to keep the app small; the error message gives the ffmpeg command. Each song requires a license from the allowed list, a license link, a source link and a rights confirmation; the export self-verifies with the same `verifyManifest` listeners use, so an invalid entry cannot ship.
+- **Packaging:** torrent named `<sha256>.m4a`, rebuilt at export time with the _current_ hosting address so the web-seed URL inside the torrent is right. `seq` is always greater than any previously exported value (anti-rollback for subscribers).
+- **Output:** plain files via the File System Access API (Chromium) or individual downloads. Pointing it at `apps/web/public` makes the app host its own audio as a web seed; that is fine for a small catalog but is bound by the host's bandwidth, so larger libraries should use an object store or CDN (set the audio address).
+- **Continuing:** "Load" fetches a published catalog and accepts it only if signed by the imported key. Audio for such songs is not re-exported unless it is still in the browser.
+- The page is public (anyone can open it and make their own channel); it grants no authority over anyone else's catalog, because trust is only through the key a listener pinned.
+- Dependencies re-added to the web app for this: `create-torrent` and `parse-torrent` (build a torrent and read its infohash in the browser).
+- E2E covers publish -> export -> a fresh browser subscribing (accepted under the right key, rejected under another) and the non-AAC refusal.

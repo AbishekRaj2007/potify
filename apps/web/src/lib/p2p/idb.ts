@@ -8,11 +8,12 @@
  *   settings     : key/value
  *   channels     : subscribed catalog channels with their last verified signed manifest
  *   wishlist     : songs the user asked for that no peer had yet
+ *   publisher / publisher_files : the in-app Publish tool's key, settings, song list and audio files
  *   play_log     : local play history (counted plays) used by the stats page
  *   blobs        : audio bytes, ONLY used when OPFS is unavailable (see blob-store.ts)
  */
 const DB_NAME = 'swarmplay';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORES = [
   'local_tracks',
   'local_meta',
@@ -21,6 +22,8 @@ const STORES = [
   'blobs',
   'channels',
   'wishlist',
+  'publisher',
+  'publisher_files',
 ] as const;
 export type StoreName = (typeof STORES)[number] | 'play_log';
 

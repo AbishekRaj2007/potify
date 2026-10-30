@@ -22,3 +22,5 @@ apps/web/.data/
 apps/web/next-env.d.ts
 catalog/channel.key.json
 .e2e/
+.vercel
+.env*

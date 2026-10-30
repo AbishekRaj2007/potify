@@ -74,6 +74,7 @@ pnpm test:e2e               # Playwright E2E
 pnpm sim -- --scenario cold-start --nodes 10   # swarm simulator
 pnpm lint && pnpm typecheck # must pass before every commit
 pnpm build                  # production build
+# Adding songs can also be done in the app at /publish (no terminal).
 pnpm catalog:keygen         # once: the channel's Ed25519 signing key (private, git-ignored)
 pnpm catalog:publish        # hash files, build .torrent files, sign the catalog
 pnpm catalog:sign           # re-sign only (e.g. after editing blocked.json)

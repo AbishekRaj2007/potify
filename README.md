@@ -34,6 +34,10 @@ A web music player with **no server, no database and no accounts**. Songs are se
 
 Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the signed catalog) before it is cached or shared. Every cache write goes through `CacheManager`, which enforces a hard cap (`usage <= cap`, property-tested), never evicts pinned or currently-playing tracks, and scores eviction by recency, frequency and rarity.
 
+## Adding songs (no terminal needed)
+
+Open **/publish** in the app. Create (or import) your channel key, name the channel, add songs (AAC `.m4a`, each with its license, license link, source link and a rights confirmation), then **Export**. Pick your project's `apps/web/public` folder (Chrome/Edge) or download the files; the page writes a signed `catalog/default.json`, the audio and the `.torrent` files. Commit and deploy, and listeners get the update. The key is stored only in your browser: use **Download key backup**. The terminal tools below do the same job for scripted workflows; use one or the other for a given catalog.
+
 ## Quick start
 
 Requirements: Node >= 22, pnpm 10, ffmpeg (only to convert your own audio files). The repo ships no music, so first publish a catalog of licensed tracks (`catalog/README.md`).
