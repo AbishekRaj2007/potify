@@ -21,5 +21,4 @@ apps/web/public/ffmpeg/
 apps/web/.data/
 apps/web/next-env.d.ts
 catalog/channel.key.json
-apps/web/public/catalog/
 .e2e/
