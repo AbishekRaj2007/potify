@@ -1,0 +1,157 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  b64urlDecode,
+  b64urlEncode,
+  canonicalJson,
+  generateChannelKeys,
+  signManifest,
+  verifyManifest,
+  type Manifest,
+  type ManifestTrack,
+} from './manifest';
+
+const track = (n: number, over: Partial<ManifestTrack> = {}): ManifestTrack => ({
+  title: `Song ${n}`,
+  artist: 'Artist',
+  durationS: 120,
+  infohash: n.toString(16).padStart(40, '0'),
+  sha256: n.toString(16).padStart(64, '0'),
+  sizeBytes: 1_000_000,
+  format: 'aac',
+  bitrateKbps: 128,
+  license: 'CC-BY-4.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  sourceUrl: 'https://example.org/song',
+  ...over,
+});
+
+let keys: { publicKey: string; privateKey: string };
+let other: { publicKey: string; privateKey: string };
+const manifest = (tracks: ManifestTrack[], blocked: string[] = [], seq = 1): Manifest => ({
+  v: 1,
+  channel: { name: 'Test', publicKey: keys.publicKey },
+  seq,
+  updatedAt: '2026-01-01T00:00:00Z',
+  tracks,
+  blocked,
+});
+
+beforeAll(async () => {
+  keys = await generateChannelKeys();
+  other = await generateChannelKeys();
+});
+
+describe('canonical JSON + base64url', () => {
+  it('is independent of key order and drops undefined', () => {
+    expect(canonicalJson({ b: 1, a: [2, { d: 1, c: undefined }] })).toBe(
+      canonicalJson({ a: [2, { c: undefined, d: 1 }], b: 1 }),
+    );
+    expect(canonicalJson({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
+  });
+  it('round-trips bytes', () => {
+    const b = Uint8Array.from([0, 250, 251, 252, 253, 254, 255, 1]);
+    expect(Array.from(b64urlDecode(b64urlEncode(b)))).toEqual(Array.from(b));
+  });
+});
+
+describe('verifyManifest', () => {
+  it('accepts a correctly signed manifest and exposes tracks keyed by infohash', async () => {
+    const signed = await signManifest(manifest([track(1), track(2)]), keys.privateKey);
+    const r = await verifyManifest(JSON.parse(JSON.stringify(signed)), keys.publicKey);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.tracks.map((t) => t.id)).toEqual([track(1).infohash, track(2).infohash]);
+      expect(r.value.tracks[0]).toMatchObject({ status: 'active', license: 'CC-BY-4.0' });
+    }
+  });
+
+  it('rejects any tampering with the signed content', async () => {
+    const signed = await signManifest(manifest([track(1)]), keys.privateKey);
+    const evil = JSON.parse(JSON.stringify(signed));
+    evil.manifest.tracks[0].license = 'CC0';
+    const r = await verifyManifest(evil, keys.publicKey);
+    expect(r).toMatchObject({ ok: false, error: { code: 'bad-signature' } });
+    const evil2 = JSON.parse(JSON.stringify(signed));
+    evil2.manifest.blocked = [];
+    evil2.manifest.tracks.push(track(9));
+    expect((await verifyManifest(evil2, keys.publicKey)).ok).toBe(false);
+  });
+
+  it('rejects a manifest signed by a different key, even if it claims the pinned key', async () => {
+    const forged = await signManifest(manifest([track(1)]), other.privateKey); // claims keys.publicKey inside
+    expect(await verifyManifest(forged, keys.publicKey)).toMatchObject({
+      ok: false,
+      error: { code: 'bad-signature' },
+    });
+    const honest = await signManifest(
+      { ...manifest([track(1)]), channel: { name: 'x', publicKey: other.publicKey } },
+      other.privateKey,
+    );
+    expect(await verifyManifest(honest, keys.publicKey)).toMatchObject({
+      ok: false,
+      error: { code: 'wrong-key' },
+    });
+  });
+
+  it('rejects junk without throwing', async () => {
+    for (const junk of [
+      null,
+      5,
+      'x',
+      {},
+      { manifest: {}, signature: 1 },
+      { manifest: { v: 2, channel: {} }, signature: 'a' },
+    ]) {
+      const r = await verifyManifest(junk, keys.publicKey);
+      expect(r.ok).toBe(false);
+    }
+  });
+
+  it('drops entries without a valid license, source, hashes or http(s) urls (hard rule 1)', async () => {
+    const bad = [
+      track(1, { license: 'All-Rights-Reserved' }),
+      track(2, { licenseUrl: 'javascript:alert(1)' }),
+      track(3, { sourceUrl: '' }),
+      track(4, { infohash: 'xyz' }),
+      track(5, { sizeBytes: -1 }),
+      track(6),
+    ];
+    const signed = await signManifest(manifest(bad), keys.privateKey);
+    const r = await verifyManifest(signed, keys.publicKey);
+    expect(r.ok && r.value.tracks.map((t) => t.title)).toEqual(['Song 6']);
+    expect(r.ok && r.value.warnings).toHaveLength(5);
+  });
+
+  it('strips unsafe optional urls rather than trusting them', async () => {
+    const signed = await signManifest(
+      manifest([
+        track(1, { webSeedUrl: 'file:///etc/passwd', torrentUrl: 'https://ok.example/a.torrent' }),
+      ]),
+      keys.privateKey,
+    );
+    const r = await verifyManifest(signed, keys.publicKey);
+    expect(r.ok && r.value.tracks[0]).toMatchObject({
+      webSeedUrl: null,
+      torrentUrl: 'https://ok.example/a.torrent',
+    });
+  });
+
+  it('applies the blocklist: blocked hashes never appear, and are exposed to the client', async () => {
+    const signed = await signManifest(
+      manifest([track(1), track(2)], [track(2).sha256.toUpperCase()]),
+      keys.privateKey,
+    );
+    const r = await verifyManifest(signed, keys.publicKey);
+    expect(r.ok && r.value.tracks.map((t) => t.title)).toEqual(['Song 1']);
+    expect(r.ok && r.value.blocked.has(track(2).sha256)).toBe(true);
+  });
+
+  it('removes duplicate infohashes', async () => {
+    const signed = await signManifest(
+      manifest([track(1), track(1, { title: 'dup' })]),
+      keys.privateKey,
+    );
+    const r = await verifyManifest(signed, keys.publicKey);
+    expect(r.ok && r.value.tracks).toHaveLength(1);
+  });
+});

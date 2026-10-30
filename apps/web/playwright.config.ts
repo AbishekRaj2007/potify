@@ -1,0 +1,41 @@
+import { defineConfig } from '@playwright/test';
+
+/**
+ * E2E runs against the real stack: a local WebSocket tracker + a production Next build. Specs that need
+ * the always-on seeder start it themselves (see e2e/helpers.ts) so "no seeder" scenarios are possible.
+ * Existing servers are reused, so `pnpm dev` can stay running while you iterate.
+ */
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
+  workers: 1, // the specs share one tracker and one dev server
+  retries: 0,
+  reporter: [['list']],
+  use: {
+    baseURL: 'http://localhost:3100',
+    launchOptions: {
+      args: [
+        '--autoplay-policy=no-user-gesture-required',
+        // Let two headless pages find each other over loopback WebRTC.
+        '--disable-features=WebRtcHideLocalIpsWithMdns',
+      ],
+    },
+  },
+  globalTeardown: './e2e/global-teardown.ts',
+  webServer: [
+    {
+      command: 'pnpm --filter @swarmplay/seeder tracker',
+      port: 8000,
+      reuseExistingServer: true,
+      timeout: 30_000,
+    },
+    // A PRODUCTION build: offline/PWA behavior must be tested the way users get it (the dev server's HMR socket breaks offline pages).
+    {
+      command: 'node e2e/fixtures.mjs setup && NEXT_PUBLIC_DEBUG_PANEL=1 pnpm build && pnpm start',
+      port: 3100,
+      reuseExistingServer: true,
+      timeout: 240_000,
+    },
+  ],
+});

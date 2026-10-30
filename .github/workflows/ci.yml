@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # node-datachannel (WebRTC for the Node seeder/tests) ships a prebuilt binary via an install script.
+      - run: pnpm rebuild node-datachannel esbuild
+      - run: pnpm catalog:validate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      # Unit + property tests, manifest signing tests, and the real-swarm integration tests.
+      - run: pnpm test
+      # Production dependencies only; see docs/decisions.md 0014 for the one accepted advisory.
+      - run: pnpm audit --prod --audit-level=critical
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm rebuild node-datachannel esbuild
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/web
+      # The E2E run synthesizes its own throwaway test tones and signs a test channel (apps/web/e2e/fixtures.mjs).
+      - run: pnpm test:e2e

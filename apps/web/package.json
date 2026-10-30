@@ -1,0 +1,37 @@
+{
+  "name": "@swarmplay/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Next.js (App Router) PWA: catalog, player, P2P transport, uploads, admin, metrics.",
+  "scripts": {
+    "predev": "node scripts/copy-vendor-assets.mjs",
+    "dev": "next dev -p 3100",
+    "prebuild": "node scripts/copy-vendor-assets.mjs",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "lint:next": "next lint",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@swarmplay/core": "workspace:*",
+    "next": "^16.4.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "webtorrent": "^3.0.21",
+    "zustand": "^5.0.16"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "fake-indexeddb": "^6.2.7",
+    "postcss": "^8.5.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

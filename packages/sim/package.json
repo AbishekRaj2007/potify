@@ -1,0 +1,22 @@
+{
+  "name": "@swarmplay/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Swarm simulator: a deterministic model built on packages/core (churn, NAT, throttled uplinks) and a Playwright runner for real browsers.",
+  "scripts": {
+    "sim": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.64.1",
+    "@swarmplay/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

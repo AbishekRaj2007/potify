@@ -1,0 +1,27 @@
+# systemd unit for the always-on seeder (plan.md Phase 2: "run on the Oracle VM with a process manager").
+# NOT installed by this repo. Typical use on the VM:
+#   sudo cp deploy/swarmplay-seeder.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now swarmplay-seeder
+#   journalctl -u swarmplay-seeder -f
+[Unit]
+Description=Swarmplay seeder (WebTorrent base library)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=swarmplay
+WorkingDirectory=/opt/swarmplay
+# Settings live in this file: TRACKERS, WEB_SEED_BASE, LIBRARY_DIR ...  (see .env.example). No secrets are needed.
+EnvironmentFile=/etc/swarmplay/seeder.env
+ExecStart=/usr/bin/env pnpm --filter @swarmplay/seeder start
+Restart=always
+RestartSec=5
+# Hardening: the seeder only needs its own data/library directories.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/swarmplay/catalog
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

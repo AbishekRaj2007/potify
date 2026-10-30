@@ -1,0 +1,215 @@
+'use client';
+import { create } from 'zustand';
+import {
+  verifyManifest,
+  type CatalogTrack,
+  type ChannelInfo,
+  type SignedManifest,
+} from '@swarmplay/core';
+import { idbAll, idbDelete, idbPut } from '../p2p/idb';
+
+/**
+ * The on-device catalog: there is no server database. Each subscribed *channel* is a signed manifest
+ * (see core/manifest.ts). We fetch it, verify it against the PINNED public key, keep the verified copy in
+ * IndexedDB, and search it locally. Offline, the last verified copy is used.
+ */
+export interface ChannelRecord {
+  publicKey: string;
+  name: string;
+  manifestUrl: string;
+  /** The built-in channel served with the app. It can be refreshed but not removed. */
+  builtin: boolean;
+  seq: number;
+  signed: SignedManifest | null;
+  lastFetchedAt: number | null;
+  lastError: string | null;
+}
+
+interface CatalogState {
+  ready: boolean;
+  refreshing: boolean;
+  channels: ChannelRecord[];
+  tracks: CatalogTrack[];
+  /** infohash -> channel info (used for the "report" link). */
+  channelOf: Record<string, ChannelInfo>;
+  blocked: ReadonlySet<string>;
+  load(): Promise<void>;
+  refresh(): Promise<void>;
+  addChannel(manifestUrl: string, publicKey: string): Promise<{ ok: boolean; message?: string }>;
+  removeChannel(publicKey: string): Promise<void>;
+}
+
+const KEY_RE = /^[A-Za-z0-9_-]{43}$/; // raw Ed25519 public key, base64url
+
+async function fetchSigned(url: string): Promise<unknown> {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  if (text.length > 20 * 1024 * 1024) throw new Error('manifest is too large');
+  return JSON.parse(text);
+}
+
+/** Verify, enforce anti-rollback, and return the updated record (or the old one + an error message). */
+async function update(rec: ChannelRecord): Promise<ChannelRecord> {
+  try {
+    const raw = await fetchSigned(rec.manifestUrl);
+    const v = await verifyManifest(raw, rec.publicKey);
+    if (!v.ok) return { ...rec, lastError: v.error.message };
+    if (v.value.manifest.seq < rec.seq)
+      return { ...rec, lastError: 'Ignored an older version of the catalog (possible rollback).' };
+    return {
+      ...rec,
+      name: v.value.manifest.channel.name,
+      seq: v.value.manifest.seq,
+      signed: raw as SignedManifest,
+      lastFetchedAt: Date.now(),
+      lastError: null,
+    };
+  } catch (e) {
+    return {
+      ...rec,
+      lastError:
+        e instanceof Error
+          ? `Could not reach the channel (${e.message}). Using the saved copy.`
+          : 'Could not reach the channel.',
+    };
+  }
+}
+
+/** Rebuild the merged track list from each channel's saved manifest. Re-verifies: IndexedDB isn't trusted blindly. */
+async function derive(channels: ChannelRecord[]) {
+  const tracks: CatalogTrack[] = [];
+  const channelOf: Record<string, ChannelInfo> = {};
+  const blocked = new Set<string>();
+  const seen = new Set<string>();
+  const verified: Array<{ rec: ChannelRecord; v: Awaited<ReturnType<typeof verifyManifest>> }> = [];
+  for (const rec of channels)
+    if (rec.signed) verified.push({ rec, v: await verifyManifest(rec.signed, rec.publicKey) });
+  // A channel can only ever REMOVE content (blocklist), so the union applies to every channel.
+  for (const { v } of verified) if (v.ok) v.value.blocked.forEach((h) => blocked.add(h));
+  for (const { v } of verified) {
+    if (!v.ok) continue;
+    for (const t of v.value.tracks) {
+      if (seen.has(t.infohash) || blocked.has(t.sha256)) continue;
+      seen.add(t.infohash);
+      tracks.push(t);
+      channelOf[t.infohash] = v.value.manifest.channel;
+    }
+  }
+  return { tracks, channelOf, blocked: blocked as ReadonlySet<string> };
+}
+
+async function builtin(): Promise<ChannelRecord | null> {
+  try {
+    const res = await fetch('/catalog/channel.json', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const c = (await res.json()) as { name?: string; publicKey?: string; manifestUrl?: string };
+    if (
+      typeof c.publicKey !== 'string' ||
+      !KEY_RE.test(c.publicKey) ||
+      typeof c.manifestUrl !== 'string'
+    )
+      return null;
+    return {
+      publicKey: c.publicKey,
+      name: String(c.name ?? 'Channel').slice(0, 80),
+      manifestUrl: new URL(c.manifestUrl, location.origin).toString(),
+      builtin: true,
+      seq: 0,
+      signed: null,
+      lastFetchedAt: null,
+      lastError: null,
+    };
+  } catch {
+    return null; // offline on the very first visit: nothing to show yet
+  }
+}
+
+export const useCatalog = create<CatalogState>((set, get) => {
+  const commit = async (channels: ChannelRecord[]) => {
+    const d = await derive(channels);
+    set({ channels, ...d });
+  };
+  const persist = (rec: ChannelRecord) =>
+    idbPut('channels', rec.publicKey, rec).catch(() => undefined);
+
+  return {
+    ready: false,
+    refreshing: false,
+    channels: [],
+    tracks: [],
+    channelOf: {},
+    blocked: new Set(),
+
+    async load() {
+      if (get().ready) return;
+      let channels = (await idbAll<ChannelRecord>('channels').catch(() => [])) as ChannelRecord[];
+      await commit(channels); // show the saved copy immediately (works offline)
+      set({ ready: true });
+      const b = await builtin();
+      if (b && !channels.some((c) => c.publicKey === b.publicKey)) {
+        channels = [b, ...channels];
+        await persist(b);
+        await commit(channels);
+      }
+      void get().refresh();
+    },
+
+    async refresh() {
+      if (get().refreshing) return;
+      set({ refreshing: true });
+      try {
+        const next: ChannelRecord[] = [];
+        for (const rec of get().channels) {
+          const upd = await update(rec);
+          next.push(upd);
+          await persist(upd);
+        }
+        await commit(next);
+      } finally {
+        set({ refreshing: false });
+      }
+    },
+
+    async addChannel(manifestUrl, publicKey) {
+      const key = publicKey.trim();
+      if (!KEY_RE.test(key))
+        return {
+          ok: false,
+          message: 'That is not a valid channel key (43 characters, letters, digits, - and _).',
+        };
+      let url: URL;
+      try {
+        url = new URL(manifestUrl.trim());
+      } catch {
+        return { ok: false, message: 'Enter the full https:// address of the channel file.' };
+      }
+      if (url.protocol !== 'https:' && url.hostname !== 'localhost')
+        return { ok: false, message: 'Channels must be served over https.' };
+      if (get().channels.some((c) => c.publicKey === key))
+        return { ok: false, message: 'You already subscribe to this channel.' };
+      const rec = await update({
+        publicKey: key,
+        name: 'New channel',
+        manifestUrl: url.toString(),
+        builtin: false,
+        seq: 0,
+        signed: null,
+        lastFetchedAt: null,
+        lastError: null,
+      });
+      if (!rec.signed)
+        return { ok: false, message: rec.lastError ?? 'Could not load that channel.' };
+      await persist(rec);
+      await commit([...get().channels, rec]);
+      return { ok: true };
+    },
+
+    async removeChannel(publicKey) {
+      const rec = get().channels.find((c) => c.publicKey === publicKey);
+      if (!rec || rec.builtin) return;
+      await idbDelete('channels', publicKey).catch(() => undefined);
+      await commit(get().channels.filter((c) => c.publicKey !== publicKey));
+    },
+  };
+});

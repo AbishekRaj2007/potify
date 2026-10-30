@@ -1,0 +1,288 @@
+import {
+  BlockedTrackError,
+  FetchAbortedError,
+  FetchTimeoutError,
+  IntegrityError,
+  SwarmplayError,
+} from '../result';
+import { emptyBytesBySource, type BytesBySource, type CatalogTrack, type Pool } from '../types';
+
+/**
+ * Fetch order for any track: cache, then peers, then web seed.
+ *
+ * WebTorrent mixes peers and the web seed *inside* one session, so from our side that is two
+ * transports: the swarm (peers + web seed) and, as a last resort when the swarm can't start,
+ * plain HTTP from the web seed URL (which is also the Phase 1 transport).
+ *
+ * Everything browser-specific (OPFS, WebTorrent, fetch) is injected, so this runs in Node tests,
+ * the seeder and the simulator unchanged.
+ */
+
+/** Something an <audio> element can play now, plus a way to get the whole verified file later. */
+export interface TrackSession {
+  /** URL to give the <audio> element. */
+  readonly src: string;
+  /** Resolves when enough data exists to start playing (rejects if the session can't start). */
+  readonly ready: Promise<void>;
+  /** Live per-source byte counters (peers / webseed). */
+  bytes(): BytesBySource;
+  /** Resolves with the whole file once downloaded (and rejects if the session fails). */
+  readonly completed: Promise<Uint8Array>;
+  destroy(): void;
+}
+
+export interface SessionOptions {
+  signal: AbortSignal;
+}
+
+export interface Transport {
+  open(track: CatalogTrack, opts: SessionOptions): Promise<TrackSession>;
+  /** Warm up the first pieces of a track that is queued next. Best effort. */
+  prefetch?(track: CatalogTrack, opts: SessionOptions): Promise<void>;
+}
+
+export interface CachedTrack {
+  src: string;
+  sizeBytes: number;
+  dispose(): void;
+}
+
+/** Cache edge. `store` must go through CacheManager (CLAUDE.md rule 4). */
+export interface TrackCache {
+  open(infohash: string): Promise<CachedTrack | null>;
+  store(
+    track: CatalogTrack,
+    data: Uint8Array,
+    opts?: { pool?: Pool },
+  ): Promise<'cached' | 'skipped'>;
+}
+
+export interface FetchReport {
+  trackId: string;
+  infohash: string;
+  sourceMix: BytesBySource;
+  /** ms from fetch start to first audible output (call handle.markFirstAudio()), else to ready. */
+  ttfaMs: number | null;
+  verified: boolean;
+  cached: 'cached' | 'skipped' | 'already' | 'no';
+  /** Integrity failures that triggered a retry from the web seed. */
+  integrityRetries: number;
+  transport: 'cache' | 'swarm' | 'http';
+}
+
+export interface TrackFetcherDeps {
+  cache: TrackCache;
+  swarm?: Transport;
+  http?: Transport;
+  isBlocked: (sha256: string) => boolean;
+  /** SHA-256 hex of bytes; injected so core stays platform-agnostic. */
+  sha256: (data: Uint8Array) => Promise<string>;
+  onReport?: (r: FetchReport) => void;
+  now?: () => number;
+  /** How long the swarm may take to become playable before falling back to HTTP. */
+  swarmReadyTimeoutMs?: number;
+  /** Max overall time to complete a download in the background. */
+  completeTimeoutMs?: number;
+}
+
+export interface FetchOptions {
+  signal?: AbortSignal;
+  /** Pool to cache into once verified (`pinned` for "save offline"; default `hot`). */
+  pool?: Pool;
+}
+
+export interface FetchHandle {
+  readonly src: string;
+  readonly transport: 'cache' | 'swarm' | 'http';
+  /** Call when the <audio> element actually starts producing sound (time-to-first-audio). */
+  markFirstAudio(): void;
+  /** Resolves after full download + SHA-256 verification + caching (or rejects with a typed error). */
+  readonly done: Promise<FetchReport>;
+  /** Stop everything (track skipped, tab closing...). */
+  cancel(): void;
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, what: string, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new FetchTimeoutError(what, ms)), ms);
+    const onAbort = () => reject(new FetchAbortedError());
+    if (signal.aborted) onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    p.then(resolve, reject).finally(() => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+    });
+  });
+}
+
+export class TrackFetcher {
+  private readonly now: () => number;
+  constructor(private readonly deps: TrackFetcherDeps) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  /**
+   * Start fetching a track. Resolves as soon as something is playable (`handle.src`);
+   * `handle.done` settles later after the full file is verified and cached.
+   */
+  async fetch(track: CatalogTrack, options: FetchOptions = {}): Promise<FetchHandle> {
+    const outer = options.signal;
+    const started = this.now();
+    // Moderation: never fetch a banned hash, whatever the (possibly stale) catalog row says.
+    if (track.status === 'blocked' || this.deps.isBlocked(track.sha256))
+      throw new BlockedTrackError(track.sha256);
+    if (outer?.aborted) throw new FetchAbortedError();
+
+    const ctrl = new AbortController();
+    outer?.addEventListener('abort', () => ctrl.abort(), { once: true });
+    let firstAudioAt: number | null = null;
+    const markFirstAudio = () => {
+      firstAudioAt ??= this.now();
+    };
+
+    // 1. Local cache
+    const cached = await this.deps.cache.open(track.infohash);
+    if (cached) {
+      const report: FetchReport = {
+        trackId: track.id,
+        infohash: track.infohash,
+        sourceMix: { ...emptyBytesBySource(), cache: cached.sizeBytes },
+        ttfaMs: null,
+        verified: true,
+        cached: 'already',
+        integrityRetries: 0,
+        transport: 'cache',
+      };
+      const done = Promise.resolve(report).then((r) => {
+        const out = { ...r, ttfaMs: (firstAudioAt ?? this.now()) - started };
+        this.deps.onReport?.(out);
+        return out;
+      });
+      return {
+        src: cached.src,
+        transport: 'cache',
+        markFirstAudio,
+        done,
+        cancel: () => {
+          ctrl.abort();
+          cached.dispose();
+        },
+      };
+    }
+
+    // 2. Peers (+ web seed mixed in by the swarm), 3. web seed over plain HTTP
+    const readyTimeout = this.deps.swarmReadyTimeoutMs ?? 6000;
+    let session: TrackSession | null = null;
+    let transport: 'swarm' | 'http' = 'swarm';
+    if (this.deps.swarm) {
+      let opened: TrackSession | null = null;
+      try {
+        opened = await this.deps.swarm.open(track, { signal: ctrl.signal });
+        await withTimeout(opened.ready, readyTimeout, 'Peer connection', ctrl.signal);
+        session = opened;
+      } catch (e) {
+        opened?.destroy(); // don't leave a half-started swarm session (and its peers) running
+        if (e instanceof FetchAbortedError || ctrl.signal.aborted) throw new FetchAbortedError();
+        // Swarm failed to start: fall through to HTTP (never swallow: it is reported via transport in the report).
+      }
+    }
+    if (!session) {
+      if (!this.deps.http || !track.webSeedUrl) {
+        throw new SwarmplayError(
+          'unavailable',
+          'This track is not available right now. You can request it.',
+        );
+      }
+      transport = 'http';
+      session = await this.deps.http.open(track, { signal: ctrl.signal });
+      await withTimeout(session.ready, readyTimeout * 2, 'Download', ctrl.signal);
+    }
+    const readyAt = this.now();
+    const active = session;
+
+    const done = this.finish(
+      track,
+      active,
+      transport,
+      ctrl.signal,
+      () => firstAudioAt ?? readyAt,
+      started,
+      options.pool,
+    );
+    // Avoid an unhandled rejection if the caller never awaits `done`; they still see it when they do.
+    done.catch(() => undefined);
+    return {
+      src: active.src,
+      transport,
+      markFirstAudio,
+      done,
+      cancel: () => ctrl.abort(),
+    };
+  }
+
+  /** Warm up the next queued track. No-op if it is already cached. */
+  async prefetch(track: CatalogTrack, signal: AbortSignal): Promise<void> {
+    if (this.deps.isBlocked(track.sha256)) return;
+    const hit = await this.deps.cache.open(track.infohash);
+    if (hit) {
+      hit.dispose();
+      return;
+    }
+    await this.deps.swarm?.prefetch?.(track, { signal });
+  }
+
+  private async finish(
+    track: CatalogTrack,
+    first: TrackSession,
+    firstTransport: 'swarm' | 'http',
+    signal: AbortSignal,
+    ttfaAt: () => number,
+    started: number,
+    pool?: Pool,
+  ): Promise<FetchReport> {
+    let session = first;
+    let transport = firstTransport;
+    let retries = 0;
+    const mix = emptyBytesBySource();
+    const absorb = (s: TrackSession) => {
+      const b = s.bytes();
+      mix.peers += b.peers;
+      mix.webseed += b.webseed;
+      mix.cache += b.cache;
+    };
+    const timeoutMs = this.deps.completeTimeoutMs ?? 5 * 60_000;
+
+    try {
+      for (;;) {
+        const data = await withTimeout(session.completed, timeoutMs, 'Download', signal);
+        absorb(session);
+        const actual = await this.deps.sha256(data);
+        if (actual === track.sha256) {
+          const cached = await this.deps.cache.store(track, data, { pool });
+          const report: FetchReport = {
+            trackId: track.id,
+            infohash: track.infohash,
+            sourceMix: mix,
+            ttfaMs: ttfaAt() - started,
+            verified: true,
+            cached,
+            integrityRetries: retries,
+            transport,
+          };
+          this.deps.onReport?.(report);
+          return report;
+        }
+        // Integrity failure: the swarm handed us bytes whose SHA-256 doesn't match the catalog.
+        // Retry ONCE from the origin (web seed); a second mismatch is fatal and nothing is cached.
+        session.destroy();
+        if (retries >= 1 || !this.deps.http || !track.webSeedUrl)
+          throw new IntegrityError(track.sha256, actual);
+        retries += 1;
+        transport = 'http';
+        session = await this.deps.http.open(track, { signal });
+      }
+    } finally {
+      session.destroy();
+    }
+  }
+}

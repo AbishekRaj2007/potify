@@ -1,0 +1,127 @@
+'use client';
+import {
+  emptyBytesBySource,
+  type BytesBySource,
+  type CatalogTrack,
+  type Transport,
+  type TrackSession,
+} from '@swarmplay/core';
+import { publicEnv } from '../env';
+import { idbGet, idbPut } from './idb';
+import { MemoryChunkStore } from './memory-store';
+import { getWebTorrentClient } from './swarm-client';
+import type { WtTorrent, WtWire } from './wt-types';
+
+/** .torrent bytes, cached in IndexedDB so seeding after a reload (and offline) needs no network. */
+export async function loadTorrentBytes(
+  track: CatalogTrack,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  const cached = await idbGet<Uint8Array>('torrents', track.infohash);
+  if (cached) return cached;
+  if (!track.torrentUrl) throw new Error('No torrent file for this track.');
+  const res = await fetch(track.torrentUrl, { signal });
+  if (!res.ok) throw new Error(`Torrent file unavailable (${res.status}).`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > 1_000_000) throw new Error('Torrent file too large.');
+  await idbPut('torrents', track.infohash, bytes).catch(() => undefined);
+  return bytes;
+}
+
+/** Splits a torrent's received bytes into peers vs web seed, surviving wires that close mid-download. */
+function trackSources(t: WtTorrent): () => BytesBySource {
+  const closed = { peers: 0, webseed: 0 };
+  const attach = (w: WtWire) => {
+    w.on('close', () => {
+      if (w.type === 'webSeed') closed.webseed += w.downloaded;
+      else closed.peers += w.downloaded;
+    });
+  };
+  t.wires.forEach(attach);
+  t.on('wire', ((w: WtWire) => attach(w)) as never);
+  return () => {
+    let peers = closed.peers;
+    let webseed = closed.webseed;
+    for (const w of t.wires) {
+      if (w.type === 'webSeed') webseed += w.downloaded;
+      else peers += w.downloaded;
+    }
+    return { ...emptyBytesBySource(), peers, webseed };
+  };
+}
+
+const waitFor = (t: WtTorrent, ev: 'ready' | 'done', signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if ((ev === 'ready' && t.ready) || (ev === 'done' && t.done)) return resolve();
+    const onErr = (e: unknown) => reject(e instanceof Error ? e : new Error('Torrent error'));
+    t.once('error', onErr as never);
+    t.once(ev, (() => resolve()) as never);
+    signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+  });
+
+/**
+ * Core `Transport` over the browser WebTorrent client: peers + web seed mixed by the library.
+ * In-flight data lives in memory (see memory-store.ts); CacheManager persists it after verification.
+ */
+export function createBrowserSwarmTransport(): Transport {
+  const inflight = new Map<string, WtTorrent>();
+
+  async function acquire(
+    track: CatalogTrack,
+    signal: AbortSignal,
+    headOnly = false,
+  ): Promise<WtTorrent> {
+    const client = await getWebTorrentClient();
+    const existing = inflight.get(track.infohash) ?? (await client.get(track.infohash));
+    if (existing && !existing.destroyed) return existing;
+    const bytes = await loadTorrentBytes(track, signal);
+    // `deselect` starts with NO pieces wanted: a prefetch then asks only for the head of the file
+    // instead of WebTorrent's default of downloading the whole torrent in the background.
+    const t = client.add(bytes, {
+      store: MemoryChunkStore,
+      announce: publicEnv.trackers,
+      deselect: headOnly,
+    });
+    inflight.set(track.infohash, t);
+    return t;
+  }
+
+  return {
+    async open(track, { signal }): Promise<TrackSession> {
+      const t = await acquire(track, signal);
+      const sources = trackSources(t);
+      const ready = waitFor(t, 'ready', signal).then(() => {
+        // Make sure the whole file is wanted (a prefetched torrent only wanted its head), and that
+        // playback gets the head of the file first: the first pieces are requested ahead of everything else.
+        t.select(0, t.pieces.length - 1, 0);
+        t.critical(0, Math.min(t.pieces.length - 1, 3));
+      });
+      ready.catch(() => undefined);
+      const completed = waitFor(t, 'done', signal).then(async () => {
+        const file = t.files[0];
+        if (!file) throw new Error('Empty torrent');
+        return new Uint8Array(await file.arrayBuffer());
+      });
+      completed.catch(() => undefined);
+      await ready.catch(() => undefined); // surfaced again through session.ready below
+      const src = t.ready && t.files[0] ? t.files[0].streamURL : '';
+      return {
+        src,
+        ready: t.ready ? Promise.resolve() : ready,
+        completed,
+        bytes: sources,
+        destroy() {
+          inflight.delete(track.infohash);
+          void getWebTorrentClient().then((c) => c.remove(track.infohash).catch(() => undefined));
+        },
+      };
+    },
+
+    /** Warm up the head of the next queued track so it starts instantly. */
+    async prefetch(track, { signal }) {
+      const t = await acquire(track, signal, true);
+      await waitFor(t, 'ready', signal);
+      t.select(0, Math.min(t.pieces.length - 1, 7), 1);
+    },
+  };
+}

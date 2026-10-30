@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS, MIN_CACHE_BYTES, effectiveCap, parseSettings } from './settings';
+
+describe('settings', () => {
+  it('falls back to defaults for junk and clamps the minimum cap', () => {
+    expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings({ maxCacheBytes: 5 }).maxCacheBytes).toBe(MIN_CACHE_BYTES);
+    expect(parseSettings({ helpNetwork: 'yes', evictionPolicy: 'weird' })).toMatchObject({
+      helpNetwork: true,
+      evictionPolicy: 'scored',
+    });
+  });
+  it('donated pool never exceeds the total cap', () => {
+    const s = parseSettings({ maxCacheBytes: 200 * 1024 * 1024, donateBytes: 10 ** 12 });
+    expect(s.donateBytes).toBe(s.maxCacheBytes);
+  });
+  it('effective cap = min(user cap, 0.5 * quota)', () => {
+    expect(effectiveCap(500, 600)).toBe(300);
+    expect(effectiveCap(500, 5000)).toBe(500);
+    expect(effectiveCap(500, null)).toBe(500);
+  });
+});

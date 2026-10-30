@@ -1,0 +1,108 @@
+# Swarmplay
+
+A web music player with **no server, no database and no accounts**. Songs are served by a swarm of listeners' browsers (WebTorrent over WebRTC), backed by an optional always-on seeder and an HTTP web seed. Each device is its own database: it keeps a verified copy of the catalog, its cache, its settings and its listening stats locally. It works with 0 or 1 users and gets cheaper as peers join.
+
+> Legal content only. A track is only listed if it carries a license and a source link, and the catalog is a signed list from a publisher you chose to trust. See [`catalog/README.md`](catalog/README.md).
+
+## How it works
+
+```
+   publisher (you)                                        every listener's device
+ +-------------------+   signed catalog.json (https)   +------------------------------------+
+ | catalog/seed.json |-------------------------------->| verify with the pinned public key  |
+ | + channel key     |   (any static host / GitHub)    | keep it in IndexedDB, search locally|
+ +-------------------+                                  | blocklist -> purge cached files     |
+                                                        +------------------+-----------------+
+                                                                           | play a song
+           fetch order:   1. local cache (OPFS)  ->  2. peers (WebRTC)  ->  3. web seed (HTTP)
+                                                                           |
+        +--------------+     peers announce / scrape      +----------------+-----------------+
+        | WS trackers  |<-------------------------------->| WebTorrent + CacheManager          |
+        +--------------+  (counts only: who has what)     | verified by piece hashes + SHA-256 |
+        +--------------+                                  +------------------------------------+
+        | optional     |  always-on seeder keeps every song available
+        | seeder / R2  |
+        +--------------+
+```
+
+- **Catalog = signed manifest.** Ed25519-signed JSON: tracks (with license + source), a blocklist, a sequence number (anti-rollback). Devices pin the channel's public key; an edited or wrongly-signed manifest is rejected and entries missing a license are ignored.
+- **Availability** comes from the swarm itself: the tracker is asked how many peers hold each song.
+- **Takedown** = the publisher adds the file's hash to the blocklist and re-signs; devices purge it on their next update.
+- **Reports** open the channel's `reportUrl` (a GitHub issues page or a `mailto:` link).
+- **Requests** go to a local wishlist and download automatically once a peer has the song.
+- **Stats** are computed on your device from your own plays, and can be exported as JSON for research.
+
+Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the signed catalog) before it is cached or shared. Every cache write goes through `CacheManager`, which enforces a hard cap (`usage <= cap`, property-tested), never evicts pinned or currently-playing tracks, and scores eviction by recency, frequency and rarity.
+
+## Quick start
+
+Requirements: Node >= 22, pnpm 10, ffmpeg (only to convert your own audio files). The repo ships no music, so first publish a catalog of licensed tracks (`catalog/README.md`).
+
+```bash
+pnpm install
+pnpm catalog:keygen     # once: your channel's signing key (private half is git-ignored)
+# add licensed tracks to catalog/ (see catalog/README.md), then:
+pnpm catalog:publish    # hash files, build .torrents, sign the catalog
+pnpm tracker            # local WebSocket tracker on :8000   (terminal 1)
+pnpm seeder             # always-on seeder for the library    (terminal 2)
+pnpm dev                # web app on http://localhost:3100    (terminal 3)
+```
+
+Open <http://localhost:3100>. The player bar says whether a song came **from your device**, **from the swarm** or **from the web seed**. In development, "Swarm debug" shows peers, the piece map and bytes by source per play. Settings lists your catalog channels (you can subscribe to others by address + public key).
+
+pnpm blocks dependency install scripts by default; `pnpm-workspace.yaml` allow-lists only `node-datachannel` (native WebRTC for the Node seeder), `esbuild`, `sharp` and `unrs-resolver`. If the seeder cannot load `node-datachannel`, run `pnpm rebuild node-datachannel`.
+
+## Commands
+
+| Command                                                               | What it does                                                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm dev` / `pnpm build`                                             | Web app (dev server on :3100 / production build)                                                        |
+| `pnpm seeder`, `pnpm tracker`                                         | Always-on seeder; local WebSocket tracker                                                               |
+| `pnpm catalog:keygen` / `:publish` / `:sign` / `:build` / `:validate` | Publisher tooling: key, build+sign, sign only, torrents+hashes, license check                           |
+| `pnpm test`                                                           | Unit, property, manifest-signing and real-swarm integration tests                                       |
+| `pnpm test:e2e`                                                       | Playwright against a production build + local tracker + seeder (generates its own throwaway test tones) |
+| `pnpm sim -- --all --nodes 20`                                        | Swarm simulator (`--mode browser` drives real Chromium)                                                 |
+| `pnpm lint && pnpm typecheck`                                         | Must pass before every commit                                                                           |
+
+## Results
+
+Numbers marked **model** come from the deterministic simulator (real cache logic over a modeled network); **measured** numbers come from real browsers on one machine over loopback, so they say little about WAN latency.
+
+| What                                                             | Result                                                                                           | Source                                 |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| Time to first audio, seeder only                                 | **~0.7-1.0 s** (acceptance: < 2 s)                                                               | measured, Playwright                   |
+| Browser B downloads from browser A (no seeder, web seed blocked) | all bytes from the peer, **0 from the web seed**, playing in ~0.85 s                             | measured, Playwright                   |
+| Saved song plays with the network disabled                       | passes                                                                                           | measured, Playwright                   |
+| Tampered / wrongly-keyed catalog                                 | rejected (also when the saved copy is edited in IndexedDB)                                       | measured, Playwright + unit tests      |
+| Tracker scrape (availability)                                    | counts peers per song from a real tracker                                                        | integration test                       |
+| Cache invariant `usage <= cap`                                   | holds over **10,000** random operation sequences per eviction policy                             | property test                          |
+| Corrupted piece                                                  | detected by piece hashes and by the SHA-256 check (retried from the web seed once, never cached) | integration test, real WebTorrent      |
+| Library page Lighthouse (mobile)                                 | performance **98**, accessibility 100, best practices 96, SEO 100                                | measured (taken before the DB removal) |
+
+Swarm model, 20 nodes with churn, throttled uplinks and ~18% NAT-restricted peers ([`docs/sim-results-20.md`](docs/sim-results-20.md)); with 30 nodes the no-backup "uploader leaves" scenario reaches 100% availability ([`docs/sim-results-30.md`](docs/sim-results-30.md)). At 20 nodes it does not (92-94%): replicas alone need about 30 regular listeners. The simulator still includes the replica controller as a _research model_ (it spreads songs onto volunteers' donated storage); the shipped app has no central component to run it, so it is not part of the app. Peer-offload and latency values are modeled; do not quote them as measurements.
+
+## Repository layout
+
+```
+apps/web         Next.js PWA: local catalog, player, P2P transport, offline library, stats
+apps/seeder      Node: library seeder, dev tracker, catalog builder + signer
+packages/core    Framework-free logic: manifest signing/verification, CacheManager, TrackFetcher, scrape, metrics
+packages/sim     Swarm simulator (model + Playwright runner)
+catalog          seed.json (your tracks), channel.json (name, report address), blocked.json, license rules
+deploy           systemd unit for the seeder, capped coturn config (files only, nothing deployed)
+docs             decisions.md (ADR log), simulation results
+```
+
+## Status
+
+The app is complete locally and **not deployed** (it is static-friendly: any host that serves the Next.js app plus your signed `default.json`, audio and `.torrent` files works).
+
+Open items: **real licensed tracks** (the catalog is empty), **Firefox/Safari** testing and the AAC-vs-Opus verification (`/spikes/format`), **locality-aware peer choice**, the **demo video**, and re-running the Lighthouse check after the DB removal. Ed25519 in WebCrypto needs a recent browser (Chrome 137+, Firefox 129+, Safari 17+).
+
+## Known constraints
+
+- Tabs in the background are throttled; seeding is best effort and only while the app is open. iOS Safari is the most restrictive.
+- WebRTC exposes IP addresses to peers (privacy notice in Settings; sharing can be switched off).
+- Roughly 15-20% of peers may need a TURN relay; the optional TURN fallback is hard-capped (`deploy/coturn`).
+- There is no instant central takedown: removal depends on the publisher re-signing and devices updating.
+- Without any seeder, a song is only available while some peer or web seed holds it.

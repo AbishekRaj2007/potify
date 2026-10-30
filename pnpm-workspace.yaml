@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm blocks dependency install scripts by default. Only these may run them:
+#  - node-datachannel: native WebRTC used by WebTorrent in Node (seeder + tests)
+#  - esbuild: used by tsx/vite/vitest
+#  - sharp / unrs-resolver: used by Next.js
+onlyBuiltDependencies:
+  - node-datachannel
+  - esbuild
+  - sharp
+  - unrs-resolver

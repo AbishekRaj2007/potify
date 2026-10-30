@@ -1,0 +1,324 @@
+'use client';
+import {
+  FetchAbortedError,
+  queue as q,
+  startTrack,
+  tick,
+  SwarmplayError,
+  type CatalogTrack,
+  type FetchHandle,
+  type PlayCounterState,
+} from '@swarmplay/core';
+import { getServices } from '../p2p/services';
+import { setPresenceInputs } from '../presence/inputs';
+import {
+  bindMediaSession,
+  setMediaPlaybackState,
+  updateMediaMetadata,
+  updatePositionState,
+} from './media-session';
+import { logPlay } from './play-log';
+import { currentTrack, nextTrack, patchPlayer, usePlayer } from './store';
+
+/**
+ * PlayerService: the transport-independent playback API (play, pause, next, seek, queue) over one
+ * <audio> element. It never touches WebTorrent or OPFS directly: it asks TrackFetcher (cache -> peers
+ * -> web seed) for a playable `src` and reacts to the element's events. The element lives in the root
+ * layout, so playback survives page navigation (CLAUDE.md).
+ */
+export class PlayerService {
+  private token = 0;
+  private handle: FetchHandle | null = null;
+  private abort: AbortController | null = null;
+  private prefetchAbort: AbortController | null = null;
+  private counter: PlayCounterState = startTrack('');
+  private rebuffers = 0;
+  private loadStartedAt = 0;
+  private firstAudioMs: number | null = null;
+  private playing = false;
+
+  constructor(private readonly audio: HTMLAudioElement) {
+    audio.preload = 'auto';
+    const on = <K extends keyof HTMLMediaElementEventMap>(ev: K, fn: () => void) =>
+      audio.addEventListener(ev, fn);
+    on('playing', () => this.onPlaying());
+    on('pause', () => this.onPause());
+    on('ended', () => this.onEnded());
+    on('waiting', () => this.onWaiting());
+    on('timeupdate', () => this.onTimeUpdate());
+    on('durationchange', () => this.syncDuration());
+    on('volumechange', () => patchPlayer({ volume: audio.volume, muted: audio.muted }));
+    on('error', () => this.onElementError());
+    audio.volume = usePlayer.getState().volume;
+    bindMediaSession({
+      play: () => this.resume(),
+      pause: () => this.pause(),
+      next: () => this.next(),
+      prev: () => this.prev(),
+      seekTo: (s) => this.seek(s),
+      seekBy: (d) => this.seek(audio.currentTime + d),
+    });
+  }
+
+  // ---- public API (used by UI + keyboard shortcuts + media session) ----
+
+  /** Start playing `track`. `context` is the list it came from (becomes the queue). */
+  async play(track: CatalogTrack, context?: CatalogTrack[]): Promise<void> {
+    const list = context?.length ? context : [track];
+    const tracks = { ...usePlayer.getState().tracks };
+    for (const t of list) tracks[t.id] = t;
+    const idx = Math.max(
+      0,
+      list.findIndex((t) => t.id === track.id),
+    );
+    const queue = q.setQueue(
+      usePlayer.getState().queue,
+      list.map((t) => t.id),
+      idx,
+    );
+    patchPlayer({ tracks, queue });
+    await this.loadCurrent();
+  }
+
+  toggle(): void {
+    if (this.audio.paused) this.resume();
+    else this.pause();
+  }
+  resume(): void {
+    if (!currentTrack(usePlayer.getState())) return;
+    if (!this.audio.src) void this.loadCurrent();
+    else void this.audio.play().catch(() => patchPlayer({ status: 'paused' }));
+  }
+  pause(): void {
+    this.audio.pause();
+  }
+  next(auto = false): void {
+    const s = usePlayer.getState();
+    const queue = q.next(s.queue, auto);
+    patchPlayer({ queue });
+    if (q.currentId(queue)) void this.loadCurrent();
+    else this.stop();
+  }
+  prev(): void {
+    if (this.audio.currentTime > 3) return this.seek(0);
+    patchPlayer({ queue: q.prev(usePlayer.getState().queue) });
+    void this.loadCurrent();
+  }
+  seek(seconds: number): void {
+    const d = this.audio.duration;
+    const max = Number.isFinite(d) ? d : usePlayer.getState().duration;
+    this.audio.currentTime = Math.max(0, Math.min(seconds, max || seconds));
+  }
+  setVolume(v: number): void {
+    this.audio.volume = Math.max(0, Math.min(1, v));
+    if (this.audio.muted && v > 0) this.audio.muted = false;
+  }
+  toggleMute(): void {
+    this.audio.muted = !this.audio.muted;
+  }
+  toggleShuffle(): void {
+    const s = usePlayer.getState();
+    patchPlayer({ queue: q.setShuffle(s.queue, !s.queue.shuffle) });
+    this.refreshProtection();
+  }
+  cycleRepeat(): void {
+    const s = usePlayer.getState();
+    patchPlayer({ queue: { ...s.queue, repeat: q.cycleRepeat(s.queue.repeat) } });
+  }
+  enqueue(track: CatalogTrack, next = false): void {
+    const s = usePlayer.getState();
+    const queue =
+      s.queue.ids.length === 0
+        ? q.setQueue(s.queue, [track.id], 0)
+        : next
+          ? q.playNext(s.queue, track.id)
+          : q.enqueue(s.queue, track.id);
+    patchPlayer({ tracks: { ...s.tracks, [track.id]: track }, queue });
+    if (s.queue.ids.length === 0) void this.loadCurrent();
+    else this.refreshProtection();
+  }
+  removeFromQueue(orderPos: number): void {
+    const s = usePlayer.getState();
+    const removingCurrent = orderPos === s.queue.pos;
+    patchPlayer({ queue: q.removeAt(s.queue, orderPos) });
+    if (removingCurrent) {
+      if (q.currentId(usePlayer.getState().queue)) void this.loadCurrent();
+      else this.stop();
+    } else this.refreshProtection();
+  }
+  jumpTo(orderPos: number): void {
+    patchPlayer({ queue: { ...usePlayer.getState().queue, pos: orderPos } });
+    void this.loadCurrent();
+  }
+
+  // ---- loading ----
+
+  private cancelCurrent(): void {
+    this.abort?.abort();
+    this.prefetchAbort?.abort();
+    this.handle?.cancel();
+    this.handle = null;
+  }
+
+  private stop(): void {
+    this.token++;
+    this.cancelCurrent();
+    this.audio.pause();
+    this.audio.removeAttribute('src');
+    this.audio.load();
+    patchPlayer({ status: 'idle', currentTime: 0, error: null, transport: null });
+    updateMediaMetadata(null);
+    setMediaPlaybackState('none');
+  }
+
+  private refreshProtection(): void {
+    const s = usePlayer.getState();
+    const cur = currentTrack(s);
+    const nxt = nextTrack(s);
+    void getServices().then((svc) =>
+      svc.cache.setProtected([cur?.infohash, nxt?.infohash].filter((x): x is string => Boolean(x))),
+    );
+  }
+
+  private async loadCurrent(): Promise<void> {
+    const track = currentTrack(usePlayer.getState());
+    if (!track) return;
+    const my = ++this.token;
+    this.cancelCurrent();
+    const abort = new AbortController();
+    this.abort = abort;
+    this.counter = startTrack(track.id);
+    this.rebuffers = 0;
+    this.firstAudioMs = null;
+    this.loadStartedAt = performance.now();
+    patchPlayer({
+      status: 'loading',
+      error: null,
+      currentTime: 0,
+      duration: track.durationS,
+      transport: null,
+    });
+    updateMediaMetadata(track);
+    this.audio.pause();
+    try {
+      const svc = await getServices();
+      if (my !== this.token) return;
+      this.refreshProtection();
+      const handle = await svc.fetcher.fetch(track, { signal: abort.signal });
+      if (my !== this.token) return handle.cancel();
+      this.handle = handle;
+      patchPlayer({ transport: handle.transport });
+      this.audio.src = handle.src;
+      await this.audio.play().catch((e: unknown) => {
+        // Autoplay policy: the user must press play. Not an error.
+        if (e instanceof DOMException && e.name === 'NotAllowedError')
+          patchPlayer({ status: 'paused' });
+        else if (!(e instanceof DOMException && e.name === 'AbortError')) throw e;
+      });
+      handle.done.catch((e: unknown) => {
+        if (my === this.token && e instanceof SwarmplayError && e.code === 'integrity')
+          patchPlayer({ error: 'This file failed a safety check and was not saved.' });
+      });
+      void this.prefetchNext(my);
+    } catch (e) {
+      if (my !== this.token || e instanceof FetchAbortedError) return;
+      patchPlayer({
+        status: 'error',
+        error:
+          e instanceof SwarmplayError
+            ? e.message
+            : 'Could not play this track. Check your connection and try again.',
+      });
+    }
+  }
+
+  private async prefetchNext(my: number): Promise<void> {
+    const nxt = nextTrack(usePlayer.getState());
+    if (!nxt || my !== this.token) return;
+    this.prefetchAbort = new AbortController();
+    try {
+      const svc = await getServices();
+      await svc.fetcher.prefetch(nxt, this.prefetchAbort.signal);
+    } catch {
+      // prefetch is best effort
+    }
+  }
+
+  // ---- audio element events ----
+
+  private onPlaying(): void {
+    this.playing = true;
+    if (this.firstAudioMs === null) {
+      this.firstAudioMs = Math.round(performance.now() - this.loadStartedAt);
+      this.handle?.markFirstAudio();
+    }
+    patchPlayer({ status: 'playing' });
+    setPresenceInputs({ audioPlaying: true });
+    setMediaPlaybackState('playing');
+  }
+  private onPause(): void {
+    this.playing = false;
+    if (this.audio.ended) return;
+    if (usePlayer.getState().status !== 'loading' && usePlayer.getState().status !== 'error')
+      patchPlayer({ status: 'paused' });
+    setPresenceInputs({ audioPlaying: false });
+    setMediaPlaybackState('paused');
+  }
+  private onEnded(): void {
+    this.playing = false;
+    setPresenceInputs({ audioPlaying: false });
+    this.next(true);
+  }
+  private onWaiting(): void {
+    if (this.firstAudioMs !== null && this.playing) this.rebuffers++;
+  }
+  private syncDuration(): void {
+    const d = this.audio.duration;
+    if (Number.isFinite(d) && d > 0) patchPlayer({ duration: d });
+  }
+  private onElementError(): void {
+    if (!this.audio.src || usePlayer.getState().status === 'idle') return;
+    patchPlayer({ status: 'error', error: 'This track could not be decoded on this device.' });
+  }
+
+  private onTimeUpdate(): void {
+    const a = this.audio;
+    patchPlayer({ currentTime: a.currentTime });
+    updatePositionState(a.duration, a.currentTime, a.playbackRate);
+    const r = tick(this.counter, {
+      currentTimeS: a.currentTime,
+      playing: !a.paused && !a.seeking,
+      seeking: a.seeking,
+    });
+    this.counter = r.state;
+    if (r.justCounted) void this.reportPlay();
+  }
+
+  /** ~30 s of real audio happened: count the play (eviction frequency + the local stats log). */
+  private async reportPlay(): Promise<void> {
+    const track = currentTrack(usePlayer.getState());
+    const handle = this.handle;
+    if (!track || !handle) return;
+    const report = await Promise.race([
+      handle.done.catch(() => null),
+      new Promise<null>((r) => setTimeout(() => r(null), 20_000)),
+    ]);
+    await logPlay({
+      at: Date.now(),
+      infohash: track.infohash,
+      title: track.title,
+      sourceMix: report?.sourceMix ?? { cache: 0, peers: 0, webseed: 0 },
+      ttfaMs: this.firstAudioMs,
+      rebuffers: this.rebuffers,
+    });
+    const svc = await getServices();
+    await svc.cache.recordPlay(track.infohash);
+  }
+}
+
+// Module singleton, set by <PlayerProvider/> once the <audio> element exists.
+let instance: PlayerService | null = null;
+export const setPlayer = (p: PlayerService | null) => {
+  instance = p;
+};
+export const getPlayer = (): PlayerService | null => instance;

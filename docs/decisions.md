@@ -1,0 +1,124 @@
+# Decisions
+
+Short ADR-style log. Newest at the bottom. Each entry: what we chose, why, and the trade-off.
+
+## 0001 Canonical audio format: AAC in M4A, 128 kbps (provisional)
+
+Plan.md left Opus vs AAC to the Phase 0 spike. **Chosen: AAC-LC in an MP4 (M4A) container with `+faststart`.**
+
+- Why: AAC/M4A plays in every mainstream browser including Safari and iOS; Opus-in-Ogg/WebM historically does not (Safari support is recent and patchy). One format means one swarm, so "works everywhere" outranks Opus's ~25% smaller files.
+- `+faststart` moves the `moov` atom to the front, so playback starts after the first pieces arrive instead of needing the end of the file.
+- Trade-off: ~1.2 MB/min instead of ~0.7 MB/min, so the free R2/OPFS budgets fill about 1.7x faster.
+- **Verification status:** Chromium was exercised end to end (Playwright). Firefox and Safari were **not** run in this environment. `/spikes/format` prints `canPlayType` results; open it in Safari and Firefox to confirm before treating this as final. The upload pipeline and `FormatProbe` make switching to Opus a contained change (`CANONICAL_CONTAINERS`, ffmpeg args, `format` column).
+
+## 0002 WebTorrent v3, loaded as a prebuilt ESM bundle
+
+CLAUDE.md mentions WebTorrent v2; the current release is 3.0.x. The browser bundle (`webtorrent/dist/webtorrent.min.js`) and its streaming worker (`sw.min.js`) are copied into `apps/web/public` by `scripts/copy-vendor-assets.mjs` and loaded with a runtime `import()`.
+
+- Why: it keeps WebTorrent's Node-oriented dependency tree out of Turbopack/webpack entirely and satisfies "browser-only code stays client-side" (rule 3a). The same approach is used for the ffmpeg.wasm wrapper, whose computed worker URL the bundler cannot follow.
+- Trade-off: the vendored files are generated (git-ignored) and the bundle has no tree-shaking.
+
+## 0003 In-flight downloads live in memory; the cache is written only through CacheManager (Spike C)
+
+WebTorrent's default browser store (`fsa-chunk-store`) writes straight into OPFS under its own names. That bypasses `CacheManager`, so the invariant `usage <= cap` (rule 4) could not hold.
+
+- Decision: swarm sessions use an in-memory chunk store (`memory-store.ts`; tracks are <= 30 MB). After the whole file passes its SHA-256 check, `BrowserTrackCache.store` calls `CacheManager.reserve` (evicting as needed), writes the bytes, then `markComplete`. Seeding from cache uses a custom read-only store (`blob-chunk-store.ts`) that slices the cached Blob lazily, with `skipVerify` because the bytes were already verified.
+- Trade-off: a half-finished download is lost if the tab closes (no resumable partial pieces), and a download needs RAM equal to the track size. Acceptable for ~1 MB tracks. Plan.md's "purge incomplete downloads older than 24 h" is still implemented in `CacheManager` for reservations.
+- The OPFS write path falls back to IndexedDB blobs when OPFS writes are unavailable (older Safari has no `createWritable` on the main thread).
+
+## 0004 CacheManager semantics
+
+Choices that go beyond the plan's wording, all covered by property tests (10k random sequences x 2 eviction policies):
+
+- `usage` counts reserved bytes of incomplete downloads, and `usage <= cap` after every operation.
+- Operations that would force a violation are **refused** instead of silently breaking a rule: pinning more than the cap, lowering the cap below pinned+protected bytes, or reserving when everything evictable is already gone (`does-not-fit`: stream without caching). A failed reserve evicts nothing.
+- `reserve` on an existing entry can only **promote** (donated < hot < pinned). The property test found that re-requesting a pinned track as `hot` used to demote it.
+- A protected (playing/queued) `donated` track is promoted to `hot`, so an un-evictable track never sits inside the evictable donation budget.
+- The donated pool is a sub-budget **inside** the total cap. Donations never evict the user's own tracks; the user's tracks can evict donations.
+- All mutations are serialized through a queue so concurrent calls cannot interleave between "check" and "write" (also property-tested).
+
+## 0005 (superseded by 0016) Schema additions to plan.md section 4.1
+
+- `tracks.torrent_url`: a first peer cannot fetch torrent metadata from an empty swarm, so the `.torrent` is hosted next to the web seed.
+- `requests.notified` (Phase 6) and table `replica_assignments` (Phase 7: durable "please fetch X" messages).
+- Column-level privileges on `tracks`: clients may insert/update only user-owned columns. `web_seed_url`, `torrent_url`, `status` and `play_count` are server-written. This is defense in depth on top of RLS, and it blocks pointing `web_seed_url` at an internal host to make the seeder fetch it (SSRF). Seeder also keeps a URL allow-list.
+- Torrent name is always `<sha256>.m4a`, never a user-chosen file name.
+- `blocked_hashes` is readable by clients **only the `sha256` column**, so every client can refuse banned hashes without seeing moderation reasons.
+
+## 0006 (superseded by 0016) The replica controller runs in the seeder, not an Edge Function
+
+Plan.md allows either. The controller needs a continuous Realtime Presence subscription, which serverless functions cannot hold, and the seeder is already an always-on host. It also publishes itself as presence entry `seeder:main`, so the logic can tell "durably backed up" from "peers online". A side effect: its minute-by-minute database queries keep a free-tier Supabase project from pausing for inactivity.
+
+## 0007 (superseded by 0016) Uploads: presigned PUT to R2; dev stand-in without R2
+
+Bytes go browser -> R2 directly through presigned URLs bound to the exact content length, so no audio flows through a serverless function. Object keys derive from the SHA-256. When R2 is not configured, a development-only route (`/api/dev-storage`, hard-disabled in production) stores files under `apps/web/.data` so the whole flow is testable locally. Track promotion `pending -> active` is done by the seeder after a full ffmpeg decode check (fails closed), with a manual admin approve/reject fallback.
+
+## 0008 Content Security Policy (connect/media-src loosened by 0016)
+
+Static policy in `next.config.ts` (no nonces, so pages stay cacheable) with an allow-list `connect-src` built from configuration (Supabase, trackers, web-seed origin, TURN) instead of `https:`/`wss:` wildcards. Trade-off: `script-src` needs `'unsafe-inline'` for Next's inline bootstrap scripts; a nonce-based policy would make every page dynamic. `'wasm-unsafe-eval'` exists only for ffmpeg.wasm.
+
+## 0009 (superseded by 0016) Rate limiting is per-instance and in-memory
+
+`RateLimiter` (token bucket) protects Route Handlers from casual abuse; keys are user ids or an anonymous bucket, never IPs. On serverless each instance has its own memory, so it is best-effort. A shared limiter (e.g. Upstash) is the upgrade path if abuse appears.
+
+## 0010 Development ports and E2E
+
+The dev/E2E web server runs on **3100** (port 3000 is commonly taken). The E2E suite runs against a **production build** (with `NEXT_PUBLIC_DEBUG_PANEL=1` so peer telemetry is readable): the dev server's HMR socket stops offline pages from hydrating, which would test dev-server behavior instead of what users get.
+
+## 0011 No sample data in the repo
+
+The starter catalog is empty. A script that synthesized placeholder CC0 tracks was removed on request. Real tracks need a human to verify each license page (`catalog/README.md`); `pnpm catalog:validate` enforces the fields. The E2E specs and the README's measured results used those placeholders, so the specs need licensed tracks (the titles they use) to run again.
+
+## 0012 Simulator: model vs browsers
+
+`packages/sim` has two modes and results must say which one they come from.
+
+- **Model** (default, deterministic from a seed): real `CacheManager`, presence rules and replica-controller tick, with a modeled network (churn, uplink caps, NAT reachability, latency). Fast enough for unit tests. Its numbers are model outputs, not measurements.
+- **Browser** (`--mode browser`): N real Chromium contexts against the running stack, measuring bytes by source and time to first audio from each tab's telemetry. On loopback the HTTP web seed is effectively instant and WebTorrent uses it in parallel, so measured peer offload is low unless the origin is throttled (`--throttle`).
+
+## 0013 Dependencies (CLAUDE.md rule 6; Supabase, AWS, ffmpeg, create-torrent and pglite were removed by 0016)
+
+| Package                                                      | Where          | Why it earned a place                                                                   |
+| ------------------------------------------------------------ | -------------- | --------------------------------------------------------------------------------------- |
+| next, react, react-dom                                       | web            | Framework chosen in plan.md                                                             |
+| tailwindcss, @tailwindcss/postcss                            | web            | Styling chosen in plan.md                                                               |
+| zustand                                                      | web            | Player state, chosen in plan.md                                                         |
+| webtorrent                                                   | web, seeder    | P2P transport, chosen in plan.md (browser bundle + Node seeder)                         |
+| create-torrent, parse-torrent                                | web, seeder    | Build the `.torrent` and read its infohash (no platform equivalent)                     |
+| @supabase/ssr, @supabase/supabase-js                         | web, seeder    | Auth cookies for server components; Realtime Presence; chosen in plan.md                |
+| @aws-sdk/client-s3, s3-request-presigner                     | web            | R2 is S3-compatible; signing requests by hand is error-prone                            |
+| @aws-sdk/client-s3                                           | seeder         | Delete R2 mailbox copies in the replica controller                                      |
+| @ffmpeg/ffmpeg, @ffmpeg/core                                 | web            | Browser transcoding to the canonical format (plan.md Phase 5)                           |
+| memory-chunk-store                                           | seeder         | In-memory chunk store for the Node test transport                                       |
+| bittorrent-tracker                                           | seeder (dev)   | Local WebSocket tracker so browsers and the seeder can find each other without internet |
+| @playwright/test                                             | web, sim       | E2E and the browser simulator (plan.md testing strategy)                                |
+| fast-check                                                   | core (dev)     | Property tests required by CLAUDE.md                                                    |
+| vitest, tsx, typescript, eslint, prettier, typescript-eslint | dev            | Tooling chosen in plan.md                                                               |
+| @electric-sql/pglite                                         | db tests (dev) | Runs the real migration SQL in-process so RLS is proven without a Docker Postgres       |
+| fake-indexeddb                                               | web (dev)      | Unit-test IndexedDB code in Node                                                        |
+
+## 0014 Accepted risks and known gaps
+
+- `pnpm audit` reports one high advisory for `ip` (SSRF mis-categorization in `isPublic`), reached through `webtorrent > torrent-discovery > bittorrent-tracker`. No patched release exists. We do not call `ip.isPublic` for any trust decision. Re-check on each WebTorrent upgrade.
+- WebTorrent bundles Node-style libraries; the vendored browser build is not independently audited.
+- Only Chromium was tested (see 0001). Safari/iOS limits listed in CLAUDE.md still apply: web seeding is best effort and only while the app is open.
+- WebRTC exposes peer IP addresses; the privacy text is in Settings.
+
+## 0015 Formatting protection for user-authored docs
+
+`plan.md` and `CLAUDE.md` are listed in `.prettierignore` so the formatter never rewrites them.
+
+## 0016 No database, no accounts: the device is the database
+
+Replaces the Supabase/R2 backend of plan.md Phases 4-7 (requested: no cloud, no sign-in).
+
+- **Catalog:** an Ed25519-signed manifest per _channel_ (`core/manifest.ts`). Devices pin the channel's public key, verify every download, keep the verified copy in IndexedDB (re-verified on load, so tampering with storage doesn't work), and search locally. A monotonic `seq` stops rollback. Entries without an allowed license, license URL and source URL are dropped, which keeps hard rule 1 enforced on the client.
+- **Trust model:** the key is the trust anchor, not the web address. Trade-off: the CSP must allow any https origin for manifests and web seeds (0008), which is safe because nothing from the network is trusted without a signature or hash check.
+- **Moderation:** the manifest carries a blocklist of SHA-256 hashes; the union across subscribed channels applies to everything, and cached/seeded blocked files are purged. A channel can only ever remove content. Reports open the channel's `reportUrl`. Trade-off: no instant central takedown.
+- **Availability:** the tracker is queried (`core/scrape.ts`, WebSocket scrape) for peers per infohash, replacing Realtime Presence. A tracker only returns counts; it cannot list songs, which is why the signed catalog exists.
+- **Requests** are a local wishlist, fulfilled when a scrape shows peers. **Stats** are a local play log (bounded to 2000 entries) with JSON export, replacing `play_events` and the metrics dashboard.
+- **Uploads, accounts, admin, mailbox, replica controller** were removed: anonymous uploads would have removed all copyright and abuse protection, and the controller needs a central presence service. Contributions now go through the publisher, who adds tracks and re-signs. The replica logic stays in `packages/core` only as a tested research model for the simulator.
+- **Seeder** now only seeds the library; the dependency on Supabase and the AWS SDK is gone.
+- IndexedDB schema v2 adds `channels`, `wishlist` and `play_log` (the unused `outbox` is dropped).
+- **E2E** generates throwaway test tones and a test channel at run time and removes them afterwards; the repo still ships no music.
+- The accepted `ip` advisory (0014) is unchanged. Ed25519 WebCrypto needs a recent browser.
