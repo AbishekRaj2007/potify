@@ -135,3 +135,13 @@ Replaces the Supabase/R2 backend of plan.md Phases 4-7 (requested: no cloud, no 
 - The page is public (anyone can open it and make their own channel); it grants no authority over anyone else's catalog, because trust is only through the key a listener pinned.
 - Dependencies re-added to the web app for this: `create-torrent` and `parse-torrent` (build a torrent and read its infohash in the browser).
 - E2E covers publish -> export -> a fresh browser subscribing (accepted under the right key, rejected under another), an MP3 being converted and added, and a non-audio file being refused.
+
+## 0018 Publish to GitHub from the browser (no terminal)
+
+The Publish page can commit the exported files straight to a GitHub repository with the Git Data API (blobs -> tree -> one commit -> ref), which GitHub allows cross-origin. With the Vercel project connected to that repository, the commit redeploys the site, so adding a song needs no terminal and no server of ours.
+
+- **Token:** the user supplies a fine-grained personal access token limited to one repository with "Contents: Read and write". It is used only for requests to `api.github.com`, is **not stored unless "Remember" is ticked**, and the page recommends a short expiry. Trade-off: while remembered, anyone with the browser profile can change that repository.
+- **Safety:** access is checked first (fail fast), the branch is moved with `force: false` (a concurrent push makes GitHub refuse, rather than being overwritten), and errors map to actionable messages.
+- **Limits:** GitHub blobs max 100 MB, and repositories should stay small, so this suits a modest library; for more, host audio in object storage and set the audio address. Each publish is a commit plus a Vercel redeploy (about a minute).
+- **Branch:** Vercel's production branch could not be changed through its API, so the repository's branch was renamed `master` -> `main` to match it (and CLAUDE.md). Publishing targets `main` by default.
+- Tests: unit tests for the commit sequence, base64 safety and error mapping; an E2E test runs the real page against a mocked GitHub API and checks one commit with the right paths, a signed manifest, no force-push, and that the token is not persisted by default.

@@ -13,6 +13,7 @@ import { idbDelete, idbGet, idbPut } from '../p2p/idb';
 import { getServices } from '../p2p/services';
 import { buildTorrent, prepareFile } from './build';
 import type { OutFile } from './export';
+import { checkAccess, commitFiles } from './github';
 
 /**
  * The in-app Publish tool: everything the terminal's `catalog:publish` does, but in the browser.
@@ -40,8 +41,24 @@ export interface PubKeys {
   privateKey: string;
 }
 
+export interface GithubConfig {
+  repo: string;
+  branch: string;
+  pathPrefix: string;
+  /** Keep the token in this browser's storage. Off by default: then it only lives in memory until you leave the page. */
+  remember: boolean;
+}
+
 interface PublisherState {
   loaded: boolean;
+  github: GithubConfig;
+  /** Token in memory (and in storage only if `github.remember`). */
+  githubToken: string;
+  setGithub(patch: Partial<GithubConfig> & { token?: string }): Promise<void>;
+  checkGithub(): Promise<void>;
+  publishToGithub(
+    includeAllAudio: boolean,
+  ): Promise<{ commitUrl: string; summary: string; warnings: string[] }>;
   keys: PubKeys | null;
   config: PubConfig;
   tracks: PubTrack[];
@@ -77,6 +94,12 @@ export interface AddMeta {
   seedNow: boolean;
 }
 
+const DEFAULT_GITHUB: GithubConfig = {
+  repo: '',
+  branch: 'main',
+  pathPrefix: 'apps/web/public',
+  remember: false,
+};
 const DEFAULT_CONFIG: PubConfig = { name: '', description: '', reportUrl: '', webSeedBase: '' };
 const KEY_RE = /^[A-Za-z0-9_-]{43}$/;
 const trimBase = (s: string) => s.trim().replace(/\/+$/, '');
@@ -89,6 +112,8 @@ export const usePublisher = create<PublisherState>((set, get) => {
 
   return {
     loaded: false,
+    github: DEFAULT_GITHUB,
+    githubToken: '',
     keys: null,
     config: DEFAULT_CONFIG,
     tracks: [],
@@ -104,8 +129,13 @@ export const usePublisher = create<PublisherState>((set, get) => {
         blocked: string[];
         lastSeq: number;
       }>('publisher', 'state').catch(() => undefined);
+      const gh = await idbGet<{ cfg: GithubConfig; token?: string }>('publisher', 'github').catch(
+        () => undefined,
+      );
       set({
         loaded: true,
+        github: { ...DEFAULT_GITHUB, ...(gh?.cfg ?? {}) },
+        githubToken: gh?.cfg?.remember ? (gh.token ?? '') : '',
         keys,
         config: {
           ...DEFAULT_CONFIG,
@@ -153,6 +183,37 @@ export const usePublisher = create<PublisherState>((set, get) => {
       } catch {
         return { ok: false, message: 'That is not a valid key file.' };
       }
+    },
+
+    async setGithub(patch) {
+      const { token, ...cfg } = patch;
+      const github = { ...get().github, ...cfg };
+      const githubToken = token ?? get().githubToken;
+      set({ github, githubToken });
+      // The token is only written to storage when the user explicitly chose to remember it.
+      await idbPut('publisher', 'github', {
+        cfg: github,
+        token: github.remember ? githubToken : undefined,
+      });
+    },
+
+    async checkGithub() {
+      const { github, githubToken } = get();
+      await checkAccess({ ...github, token: githubToken });
+    },
+
+    async publishToGithub(includeAllAudio) {
+      const { github, githubToken } = get();
+      // Check access first, so a bad token fails fast instead of after hashing and packaging everything.
+      await checkAccess({ ...github, token: githubToken });
+      const { files, summary, warnings } = await get().buildExport(includeAllAudio);
+      const { commitUrl } = await commitFiles(
+        { ...github, token: githubToken },
+        files,
+        `Update catalog (${get().tracks.length} songs)`,
+      );
+      await get().markExported();
+      return { commitUrl, summary, warnings };
     },
 
     async setConfig(patch) {
