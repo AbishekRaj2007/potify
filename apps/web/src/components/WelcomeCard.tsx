@@ -1,0 +1,104 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useLobby } from '@/lib/lobby/lobby';
+import { useLocalLibrary } from '@/lib/music/local-library';
+import { idbGet, idbPut } from '@/lib/p2p/idb';
+import { FolderPicker } from './FolderPicker';
+
+/**
+ * First visit: add your music (or skip), then choose whether to join the nearby lobby. Both are choices, not defaults:
+ * the folder stays private, and joining the lobby tells a public STUN server and tracker (via a hash) which network you are on.
+ */
+export function WelcomeCard() {
+  const [step, setStep] = useState<'hidden' | 'music' | 'lobby' | 'done'>('hidden');
+  const [count, setCount] = useState(0);
+  const lobby = useLobby();
+  const tracks = useLocalLibrary((s) => s.tracks.length);
+
+  useEffect(() => {
+    void idbGet<boolean>('settings', 'welcomeDone').then(
+      (done) => setStep(done ? 'hidden' : 'music'),
+      () => setStep('hidden'),
+    );
+  }, []);
+
+  const finish = () => {
+    void idbPut('settings', 'welcomeDone', true).catch(() => undefined);
+    setStep('hidden');
+  };
+
+  if (step === 'hidden') return null;
+  return (
+    <section aria-label="Welcome" className="card mb-6 space-y-3">
+      {step === 'music' ? (
+        <>
+          <h2 className="font-medium">Welcome. Add your music?</h2>
+          <p className="text-muted text-sm">
+            Pick a folder of music on this device to listen to it here. It stays{' '}
+            <strong>private</strong>: nothing is uploaded or shared unless you choose to share songs
+            later.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <FolderPicker
+              onDone={(n) => {
+                setCount(n);
+                setStep('lobby');
+              }}
+            />
+            <button className="btn" onClick={() => setStep('lobby')}>
+              Skip for now
+            </button>
+          </div>
+        </>
+      ) : null}
+      {step === 'lobby' ? (
+        <>
+          <h2 className="font-medium">Join the nearby lobby?</h2>
+          <p className="text-muted text-sm">
+            {count || tracks ? `Your ${count || tracks} songs stay private either way. ` : ''}
+            People on the same wifi who join can share songs and see what others share. Joining
+            tells a public server (through a hash) which network you are on. You can leave any time
+            on the Nearby page.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                void lobby.start();
+                setStep('done');
+              }}
+            >
+              Yes, join nearby
+            </button>
+            <button className="btn" onClick={finish}>
+              Not now
+            </button>
+          </div>
+        </>
+      ) : null}
+      {step === 'done' ? (
+        <>
+          <h2 className="font-medium">You are set</h2>
+          <p className="text-muted text-sm">
+            {tracks ? 'Your songs are on the “My music” page. ' : ''}Songs people share appear on
+            the Nearby page.
+          </p>
+          <p
+            role={lobby.status === 'error' ? 'alert' : 'status'}
+            data-testid="welcome-lobby"
+            className={`text-sm ${lobby.status === 'on' ? 'text-good' : lobby.status === 'error' ? 'text-bad' : 'text-muted'}`}
+          >
+            {lobby.status === 'on'
+              ? `You joined the lobby · ${lobby.peers} other device${lobby.peers === 1 ? '' : 's'} connected`
+              : lobby.status === 'error'
+                ? lobby.error
+                : 'Joining the lobby…'}
+          </p>
+          <button className="btn" onClick={finish}>
+            Got it
+          </button>
+        </>
+      ) : null}
+    </section>
+  );
+}

@@ -34,6 +34,10 @@ A web music player with **no server, no database and no accounts**. Songs are se
 
 Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the signed catalog) before it is cached or shared. Every cache write goes through `CacheManager`, which enforces a hard cap (`usage <= cap`, property-tested), never evicts pinned or currently-playing tracks, and scores eviction by recency, frequency and rarity.
 
+## Your own music (private) and the welcome flow
+
+On first visit a welcome card offers to **add a music folder** (or skip) and then asks whether to **join the nearby lobby**. Both are explicit choices. The folder shows up on **My music** with titles/artists read from the files' tags (ID3, MP4, FLAC, Ogg/Opus; file names as a fallback) and plays straight from the files: it is **private**, nothing is uploaded and nobody else can see it. To share, select songs and give their license, license link and source once for the batch, and tick the rights confirmation; only those songs go to the nearby lobby. Chrome/Edge remember the folder between visits (the browser asks permission again); other browsers keep the list for the current visit.
+
 ## Nearby: share on the same wifi (no hosting at all)
 
 Open **/nearby** and click **Join the lobby**. Everyone who joins from the same wifi lands in the same room: anyone can **share a song** (each with its license, source link and a rights confirmation) and anyone can **play what others share**. The catalog and the audio move straight between the devices; nothing is uploaded and nothing is hosted. A song is available while some device that has it keeps its tab open.

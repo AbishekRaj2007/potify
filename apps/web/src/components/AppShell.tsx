@@ -12,6 +12,7 @@ const NAV = [
   { href: '/search', label: 'Search' },
   { href: '/library', label: 'Offline' },
   { href: '/settings', label: 'Settings' },
+  { href: '/music', label: 'My music' },
   { href: '/nearby', label: 'Nearby' },
   { href: '/publish', label: 'Publish' },
   { href: '/stats', label: 'Stats' },
