@@ -40,10 +40,7 @@ export function NowPlayingBar() {
   return (
     <>
       <QueuePanel open={s.queueOpen} />
-      <section
-        aria-label="Now playing"
-        className="border-border bg-surface/95 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur"
-      >
+      <section aria-label="Now playing" className="bg-base shrink-0">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
           <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
             <Cover seed={track.sha256} size={44} />
