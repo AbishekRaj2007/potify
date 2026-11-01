@@ -15,7 +15,7 @@ test('library lists the catalog and search filters it', async ({ page }) => {
   await expect(page.getByTestId('track-row')).toHaveCount(3);
   await page.goto('/search?q=tone%20two');
   await expect(page.getByTestId('track-row')).toHaveCount(1);
-  await expect(page.getByText('E2E Tone Two')).toBeVisible();
+  await expect(page.getByTestId('track-row').filter({ hasText: 'E2E Tone Two' })).toBeVisible();
 });
 
 test('plays from the swarm with the seeder only, in under 3 s (AC: < 2 s on broadband)', async ({

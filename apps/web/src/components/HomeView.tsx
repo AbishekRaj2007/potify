@@ -22,8 +22,7 @@ export function HomeView() {
   const [hello, setHello] = useState('Welcome');
   useEffect(() => {
     setHello(greeting(new Date().getHours())); // after mount, so the server's time zone can't mismatch
-    void local.load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void useLocalLibrary.getState().load();
   }, []);
 
   const mine = useMemo(() => local.tracks.map(toCatalogTrack), [local.tracks]);

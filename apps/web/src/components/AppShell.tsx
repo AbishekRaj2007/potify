@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import type { ComponentType, ReactNode, SVGProps } from 'react';
+import { Suspense, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { DebugPanel } from './DebugPanel';
 import {
   ArrowLeftIcon,
@@ -21,6 +21,7 @@ import {
 import { NowPlayingBar } from './NowPlayingBar';
 import { PlayerProvider } from './PlayerProvider';
 import { Toasts } from './Toasts';
+import { TopSearch } from './TopSearch';
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -80,11 +81,12 @@ const MOBILE_TABS: Array<{ href: string; label: string; Icon: Icon }> = [
 
 function TopBar() {
   const router = useRouter();
+  const path = usePathname();
   const round =
     'grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white transition hover:bg-black';
   return (
     <div className="sticky top-0 z-10 flex h-16 items-center justify-between px-4 md:px-6">
-      <div className="flex gap-2">
+      <div className="flex shrink-0 gap-2">
         <button className={round} aria-label="Go back" onClick={() => router.back()}>
           <ArrowLeftIcon className="h-4 w-4" />
         </button>
@@ -92,6 +94,13 @@ function TopBar() {
           <ArrowRightIcon className="h-4 w-4" />
         </button>
       </div>
+      {path.startsWith('/search') ? (
+        <div className="mx-4 flex min-w-0 flex-1 justify-start">
+          <Suspense fallback={null}>
+            <TopSearch />
+          </Suspense>
+        </div>
+      ) : null}
       <Link
         href="/settings"
         aria-label="Profile"
