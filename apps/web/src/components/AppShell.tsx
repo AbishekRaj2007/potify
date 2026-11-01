@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <PlayerProvider>
-      <div className="flex h-dvh flex-col bg-base">
+      <div className="flex h-dvh flex-col bg-canvas">
         <div className="flex min-h-0 flex-1 gap-2 p-2 pb-0">
           {/* Left column: two rounded panels, like the original */}
           <aside className="hidden w-[280px] shrink-0 flex-col gap-2 md:flex lg:w-[320px]">

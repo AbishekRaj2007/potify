@@ -9,11 +9,17 @@ import { currentTrack, usePlayer } from '@/lib/player/store';
 import { useNotices } from '@/lib/presence/network-store';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { Cover } from './Cover';
+import { CheckIcon, ClockIcon, DownloadIcon, PauseIcon, PlayIcon, PlusIcon } from './icons';
 import { notifyCacheChanged, useLocalTracks } from './use-local-tracks';
 
-const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fmt = (s: number) =>
+  s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–';
 
-/** The track list is one client island: it needs the player store, presence and the cache index. */
+/** Same columns for the header and every row. */
+const COLS =
+  'grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[40px_minmax(0,6fr)_minmax(0,4fr)_auto] lg:grid-cols-[40px_minmax(0,6fr)_minmax(0,4fr)_minmax(0,3fr)_auto]';
+
+/** The song table: a header row, then one row per song, in the style of the original player. */
 export function TrackList({
   tracks,
   emptyText = 'Nothing here yet.',
@@ -51,69 +57,118 @@ export function TrackList({
   }
 
   return (
-    <ul className="divide-border divide-y">
-      {tracks.map((t, i) => {
-        const isCurrent = current?.id === t.id;
-        const l = localBy.get(t.infohash);
-        const pinned = l?.pool === 'pinned' && l.complete;
-        return (
-          <li
-            key={t.id}
-            className={`flex items-center gap-3 py-2 ${isCurrent ? 'bg-surface-2/60' : ''}`}
-          >
-            <button
-              className="btn h-9 w-9 shrink-0 !p-0"
-              onClick={() =>
-                isCurrent ? getPlayer()?.toggle() : void getPlayer()?.play(t, tracks)
-              }
-              aria-label={
-                isCurrent && status === 'playing' ? `Pause ${t.title}` : `Play ${t.title}`
-              }
+    <div>
+      <div
+        className={`${COLS} text-muted border-b border-white/10 px-4 pb-2 text-xs tracking-wider uppercase`}
+        aria-hidden
+      >
+        <span className="text-center text-base">#</span>
+        <span>Title</span>
+        <span className="hidden md:block">Album</span>
+        <span className="hidden lg:block">Availability</span>
+        <span className="flex items-center justify-end gap-2">
+          <ClockIcon className="h-4 w-4" />
+        </span>
+      </div>
+      <ul className="mt-2">
+        {tracks.map((t, i) => {
+          const isCurrent = current?.id === t.id;
+          const playing = isCurrent && status === 'playing';
+          const l = localBy.get(t.infohash);
+          const pinned = l?.pool === 'pinned' && l.complete;
+          return (
+            <li
+              key={t.id}
+              className={`group ${COLS} rounded-md px-4 py-2 transition-colors hover:bg-white/10 ${isCurrent ? 'bg-white/5' : ''}`}
             >
-              {isCurrent && status === 'playing' ? '⏸' : '▶'}
-            </button>
-            <Cover seed={t.sha256} size={40} />
-            <div className="min-w-0 flex-1">
-              <Link
-                href={`/track/${t.id}`}
-                className="block truncate text-sm font-medium hover:underline"
+              <button
+                className="text-muted grid h-8 w-8 place-items-center text-base tabular-nums"
+                onClick={() =>
+                  isCurrent ? getPlayer()?.toggle() : void getPlayer()?.play(t, tracks)
+                }
+                aria-label={playing ? `Pause ${t.title}` : `Play ${t.title}`}
               >
-                {i + 1}. {t.title}
-              </Link>
-              <p className="text-muted truncate text-xs">
-                {t.artist} · {t.license}
-                {l?.complete ? ' · on this device' : ''}
-              </p>
-            </div>
-            <span className="hidden sm:block">
-              <AvailabilityBadge
-                replicas={seeders[t.infohash] ?? 0}
-                backedUp={Boolean(t.webSeedUrl)}
-                networkSize={netSize}
-              />
-            </span>
-            <span className="text-muted hidden text-xs tabular-nums sm:block">
-              {fmt(t.durationS)}
-            </span>
-            <button
-              className="btn"
-              disabled={busy === t.id}
-              onClick={() => void togglePin(t, Boolean(pinned))}
-              aria-pressed={pinned}
-              title={pinned ? 'Remove from offline' : 'Save for offline'}
-            >
-              {busy === t.id ? '…' : pinned ? '✓ Offline' : '⤓ Save'}
-            </button>
-            <button
-              className="btn hidden md:inline-flex"
-              onClick={() => getPlayer()?.enqueue(t)}
-              title="Add to queue"
-            >
-              ＋
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                <span
+                  className={`${playing ? 'hidden' : 'group-hover:hidden'} ${isCurrent ? 'text-accent' : ''}`}
+                >
+                  {i + 1}
+                </span>
+                {playing ? (
+                  <span className="group-hover:hidden" aria-hidden>
+                    <span className="eq">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                  </span>
+                ) : null}
+                {playing ? (
+                  <PauseIcon className="hidden h-4 w-4 text-white group-hover:block" />
+                ) : (
+                  <PlayIcon className="hidden h-4 w-4 text-white group-hover:block" />
+                )}
+              </button>
+
+              <div className="flex min-w-0 items-center gap-3">
+                <Cover seed={t.sha256} size={40} className="!rounded" />
+                <div className="min-w-0">
+                  <Link
+                    href={`/track/${t.id}`}
+                    className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-white'}`}
+                  >
+                    {t.title}
+                  </Link>
+                  <p className="text-muted truncate text-sm">
+                    {t.artist}
+                    {l?.complete ? ' · on this device' : ''}
+                  </p>
+                </div>
+              </div>
+
+              <span className="text-muted hidden truncate text-sm md:block">
+                {t.album ?? t.license}
+              </span>
+              <span className="hidden lg:block">
+                <AvailabilityBadge
+                  replicas={seeders[t.infohash] ?? 0}
+                  backedUp={Boolean(t.webSeedUrl)}
+                  networkSize={netSize}
+                />
+              </span>
+
+              <div className="flex items-center justify-end gap-3">
+                <button
+                  className="text-muted opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-white"
+                  onClick={() => getPlayer()?.enqueue(t)}
+                  title="Add to queue"
+                  aria-label="Add to queue"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                </button>
+                <button
+                  className={`transition ${pinned ? 'text-accent' : 'text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-white'}`}
+                  disabled={busy === t.id}
+                  onClick={() => void togglePin(t, Boolean(pinned))}
+                  aria-pressed={pinned}
+                  title={pinned ? 'Saved offline. Click to remove' : 'Save for offline'}
+                  aria-label={pinned ? 'Offline: saved, press to remove' : 'Save for offline'}
+                >
+                  {busy === t.id ? (
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  ) : pinned ? (
+                    <CheckIcon className="h-5 w-5" />
+                  ) : (
+                    <DownloadIcon className="h-4 w-4" />
+                  )}
+                </button>
+                <span className="text-muted w-10 text-right text-sm tabular-nums">
+                  {fmt(t.durationS)}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

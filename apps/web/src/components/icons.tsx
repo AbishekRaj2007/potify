@@ -148,3 +148,8 @@ export const LogoMark = (p: P) => (
     />
   </svg>
 );
+export const ClockIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l4.7 2.8 1-1.7-3.7-2.2z" />
+  </svg>
+);
