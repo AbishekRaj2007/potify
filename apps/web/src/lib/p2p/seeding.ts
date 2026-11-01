@@ -12,6 +12,7 @@ import { blobChunkStoreFor } from './blob-chunk-store';
 import { idbAll, idbGet, idbPut } from './idb';
 import { loadTorrentBytes } from './browser-transport';
 import { publicEnv } from '../env';
+import { RtcSeeder } from './rtc';
 import { getWebTorrentClient, peekWebTorrentClient } from './swarm-client';
 
 const monthKey = (d = new Date()) =>
@@ -32,6 +33,8 @@ interface Usage {
  */
 export class SeedingController {
   private seeding = new Set<string>();
+  /** The torrent-free path: serves the same cached songs over Nostr-introduced WebRTC (see rtc.ts). */
+  private readonly rtc = new RtcSeeder();
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastUploaded = 0;
   private usage: Usage = { month: monthKey(), uploadedBytes: 0 };
@@ -99,6 +102,10 @@ export class SeedingController {
     if (this.seeding.has(track.infohash) || !this.cm.has(track.infohash)) return;
     const blob = await (await getBlobStore()).read(blobName(track.infohash));
     if (!blob) return;
+    // Offer it over the torrent-free path too, so devices behind a tracker-blocking firewall can still get it.
+    void this.rtc.serve(track.infohash, async () =>
+      (await getBlobStore()).read(blobName(track.infohash)),
+    );
     const client = await getWebTorrentClient();
     // A just-finished download may still be tearing down its in-memory session: wait for it to go.
     for (let i = 0; i < 20; i++) {
@@ -129,6 +136,7 @@ export class SeedingController {
 
   async unseed(infohash: string): Promise<void> {
     this.seeding.delete(infohash);
+    await this.rtc.stop(infohash);
     const client = await peekWebTorrentClient();
     await client?.remove(infohash).catch(() => undefined);
   }
@@ -140,9 +148,8 @@ export class SeedingController {
   /** Account uploaded bytes against the monthly cap (persisted so a reload can't reset it). */
   private async tick(): Promise<void> {
     const clientP = peekWebTorrentClient();
-    if (!clientP) return;
-    const client = await clientP;
-    const total = client.torrents.reduce((n, t) => n + t.uploaded, 0);
+    const client = clientP ? await clientP : null;
+    const total = (client?.torrents.reduce((n, t) => n + t.uploaded, 0) ?? 0) + this.rtc.uploaded;
     const delta = Math.max(0, total - this.lastUploaded);
     this.lastUploaded = total;
     if (monthKey() !== this.usage.month) this.usage = { month: monthKey(), uploadedBytes: 0 };

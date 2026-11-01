@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import {
   LobbyNode,
+  lobbyRoomId,
   lobbyTorrentName,
   roomIdFromAddress,
   type LobbyWire,
@@ -10,7 +11,9 @@ import {
 import { publicEnv } from '../env';
 import { useCatalog } from '../catalog/store';
 import { idbGet, idbPut } from '../p2p/idb';
+import { joinLobbyRtc } from '../p2p/rtc';
 import { getWebTorrentClient } from '../p2p/swarm-client';
+import { probeTrackers } from '../p2p/tracker-probe';
 import type { WtTorrent } from '../p2p/wt-types';
 import { usePublisher } from '../publisher/store';
 import { getPublicIPv4 } from './address';
@@ -38,35 +41,8 @@ interface LobbyState {
 
 let node: LobbyNode | null = null;
 let torrent: WtTorrent | null = null;
+let leaveRtc: (() => void) | null = null;
 let ownSigned: SignedManifest | null = null;
-
-/** Can this network reach the trackers that introduce devices? Some networks (schools, offices) filter them. */
-function probeTrackers(timeoutMs = 7000): Promise<{ reachable: number; total: number }> {
-  const urls = publicEnv.trackers.filter((t) => t.startsWith('ws'));
-  return Promise.all(
-    urls.map(
-      (u) =>
-        new Promise<boolean>((resolve) => {
-          const timer = setTimeout(() => resolve(false), timeoutMs);
-          try {
-            const ws = new WebSocket(u);
-            ws.onopen = () => {
-              clearTimeout(timer);
-              ws.close();
-              resolve(true);
-            };
-            ws.onerror = () => {
-              clearTimeout(timer);
-              resolve(false);
-            };
-          } catch {
-            clearTimeout(timer);
-            resolve(false);
-          }
-        }),
-    ),
-  ).then((r) => ({ reachable: r.filter(Boolean).length, total: urls.length }));
-}
 
 export const useLobby = create<LobbyState>((set, get) => ({
   status: 'off',
@@ -117,15 +93,25 @@ export const useLobby = create<LobbyState>((set, get) => ({
         },
         onPeersChanged: (n) => set({ peers: n }),
       });
-      const client = await getWebTorrentClient();
-      // Every device seeds the same 1-byte torrent, so they all derive the same swarm id and find each other via the tracker.
-      torrent = client.seed(new Uint8Array([1]), {
-        name: lobbyTorrentName(roomId),
-        announce: publicEnv.trackers,
+      // Two ways to meet, both feeding the same node: the torrent tracker swarm, and Nostr relays + WebRTC (which
+      // still works where a firewall blocks torrent trackers). Either one is enough, so a failure of one is not fatal.
+      const viaTorrent = getWebTorrentClient().then((client) => {
+        // Every device seeds the same 1-byte torrent, so they all derive the same swarm id and find each other via the tracker.
+        torrent = client.seed(new Uint8Array([1]), {
+          name: lobbyTorrentName(roomId),
+          announce: publicEnv.trackers,
+        });
+        (torrent as unknown as { on(e: 'wire', cb: (w: LobbyWire) => void): void }).on(
+          'wire',
+          (w) => node?.attach(w),
+        );
       });
-      (torrent as unknown as { on(e: 'wire', cb: (w: LobbyWire) => void): void }).on('wire', (w) =>
-        node?.attach(w),
-      );
+      const viaRtc = joinLobbyRtc(lobbyRoomId(roomId), node).then((leave) => {
+        leaveRtc = leave;
+      });
+      const [t, r] = await Promise.allSettled([viaTorrent, viaRtc]);
+      if (t.status === 'rejected' && r.status === 'rejected')
+        throw new Error('Could not reach any way to find nearby devices.');
       ownSigned = await pub.buildNearbyManifest().catch(() => null);
       set({ status: 'on', room: roomId.slice(0, 6), peers: 0, trackers: null });
       void probeTrackers().then((trackers) => set({ trackers }));
@@ -139,6 +125,8 @@ export const useLobby = create<LobbyState>((set, get) => ({
     await idbPut('settings', 'lobbyEnabled', false).catch(() => undefined);
     const client = await getWebTorrentClient().catch(() => null);
     if (client && torrent) await client.remove(torrent.infoHash).catch(() => undefined);
+    leaveRtc?.();
+    leaveRtc = null;
     node = null;
     torrent = null;
     set({ status: 'off', peers: 0, room: null, error: null, trackers: null });

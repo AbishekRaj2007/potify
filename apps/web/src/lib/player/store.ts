@@ -14,7 +14,7 @@ export interface PlayerState {
   volume: number;
   muted: boolean;
   error: string | null;
-  transport: 'cache' | 'swarm' | 'http' | null;
+  transport: 'cache' | 'rtc' | 'swarm' | 'http' | null;
   queueOpen: boolean;
 }
 

@@ -10,6 +10,27 @@ export const ADDRESS_OVERRIDE_KEY = 'swarmplay.lobbyAddress';
  * (blocked, offline, or an IPv6-only connection).
  */
 export async function getPublicIPv4(timeoutMs = 6000): Promise<string | null> {
+  return (await viaStun(timeoutMs)) ?? (await viaHttps());
+}
+
+/**
+ * Fallback for networks that block STUN (UDP): ask a public HTTPS endpoint. This tells that service this device's
+ * IP, which STUN also does, but over a channel firewalls allow. Only used when STUN gave nothing.
+ */
+async function viaHttps(): Promise<string | null> {
+  try {
+    const res = await fetch('https://api.ipify.org?format=json', {
+      signal: AbortSignal.timeout(5000),
+      referrerPolicy: 'no-referrer',
+    });
+    const j = (await res.json()) as { ip?: unknown };
+    return typeof j.ip === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(j.ip) ? j.ip : null;
+  } catch {
+    return null;
+  }
+}
+
+async function viaStun(timeoutMs: number): Promise<string | null> {
   try {
     const override = localStorage.getItem(ADDRESS_OVERRIDE_KEY);
     if (override) return override;

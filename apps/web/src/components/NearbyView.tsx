@@ -111,9 +111,10 @@ export function NearbyView() {
         </div>
         {joined && lobby.trackers && lobby.trackers.reachable === 0 ? (
           <p role="alert" className="text-warn text-sm">
-            This network is blocking the introduction service (0 of {lobby.trackers.total} trackers
-            reachable). Schools, offices and some public wifi filter these. Other devices on this
-            network can&apos;t be found from here; try another network, or mobile data.
+            This network blocks torrent trackers (0 of {lobby.trackers.total} reachable), which
+            schools and offices often do. Nearby falls back to finding devices through Nostr relays
+            over normal HTTPS. If no device shows up, the firewall is also blocking WebRTC; try
+            another network or mobile data.
           </p>
         ) : null}
         {lobby.error ? (
@@ -123,11 +124,12 @@ export function NearbyView() {
         ) : null}
         <p className="text-muted text-xs">
           How it works and what it reveals: your browser asks a public STUN server for your
-          network&apos;s public address and uses a hash of it as the room name; a public tracker
-          introduces devices that arrive at the same room. Devices on the same network (or sharing
-          one carrier-level address) can then connect, see which songs you share, and see your
-          connection&apos;s address, as with any peer-to-peer connection. If a wifi network isolates
-          its devices from each other, the lobby can&apos;t connect them.
+          network&apos;s public address (or, if STUN is blocked, a public HTTPS service) and uses a
+          hash of it as the room name; a public tracker or Nostr relay introduces devices that
+          arrive at the same room. Devices on the same network (or sharing one carrier-level
+          address) can then connect, see which songs you share, and see your connection&apos;s
+          address, as with any peer-to-peer connection. If a wifi network isolates its devices from
+          each other, the lobby can&apos;t connect them.
         </p>
       </Section>
 

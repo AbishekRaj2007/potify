@@ -207,4 +207,61 @@ describe('TrackFetcher', () => {
     expect(prefetch).toHaveBeenCalledTimes(1);
     expect(dispose).toHaveBeenCalled();
   });
+
+  describe('torrent-free peer path (rtc)', () => {
+    const base = async (extra: Partial<ConstructorParameters<typeof TrackFetcher>[0]>) => {
+      const t = await mkTrack();
+      return {
+        t,
+        f: new TrackFetcher({
+          cache: noCache(),
+          isBlocked: () => false,
+          sha256: sha256Hex,
+          ...extra,
+        }),
+      };
+    };
+
+    it('is tried first for a track with no web seed, and verified like any other source', async () => {
+      const swarm = transport(() => session(GOOD, { peers: 1 }));
+      const { t, f } = await base({
+        rtc: transport(() => session(GOOD, { peers: 3 })),
+        swarm,
+      });
+      const h = await f.fetch({ ...t, webSeedUrl: null });
+      expect(h.transport).toBe('rtc');
+      expect(await h.done).toMatchObject({ verified: true, sourceMix: { peers: 3 } });
+      expect(swarm.open).not.toHaveBeenCalled();
+    });
+
+    it('is skipped for a track that has a web seed, unless torrents are known to be blocked', async () => {
+      const rtc = transport(() => session(GOOD, { peers: 3 }));
+      const swarm = transport(() => session(GOOD, { peers: 1 }));
+      const a = await base({ rtc, swarm });
+      expect((await a.f.fetch({ ...a.t, webSeedUrl: 'https://x/y.mp3' })).transport).toBe('swarm');
+      const b = await base({ rtc, swarm, preferRtc: () => true });
+      expect((await b.f.fetch({ ...b.t, webSeedUrl: 'https://x/y.mp3' })).transport).toBe('rtc');
+    });
+
+    it('falls through to the swarm when no peer answers', async () => {
+      const rtc: Transport = {
+        open: vi.fn(async () => {
+          throw new Error('no peers');
+        }),
+      };
+      const { t, f } = await base({ rtc, swarm: transport(() => session(GOOD, { peers: 2 })) });
+      expect((await f.fetch({ ...t, webSeedUrl: null })).transport).toBe('swarm');
+    });
+
+    it('never caches bytes from a peer that sent the wrong file', async () => {
+      const cache = noCache();
+      const { t, f } = await base({
+        cache,
+        rtc: transport(() => session(new TextEncoder().encode('tampered'), { peers: 1 })),
+      });
+      const h = await f.fetch({ ...t, webSeedUrl: null });
+      await expect(h.done).rejects.toThrow();
+      expect(cache.stored).toBe(0);
+    });
+  });
 });
