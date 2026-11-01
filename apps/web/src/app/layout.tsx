@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0e0f13',
-  colorScheme: 'dark light',
+  themeColor: '#000000',
+  colorScheme: 'dark',
   width: 'device-width',
   initialScale: 1,
 };
@@ -24,7 +24,7 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="auto">
+    <html lang="en" data-theme="dark">
       <body className="min-h-dvh">
         <AppShell>{children}</AppShell>
       </body>
