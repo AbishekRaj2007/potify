@@ -1,13 +1,13 @@
-import { LibraryView } from '@/components/LibraryView';
+import { HomeView } from '@/components/HomeView';
 import { WelcomeCard } from '@/components/WelcomeCard';
 
-export const metadata = { title: 'Library' };
+export const metadata = { title: 'Home' };
 
-export default function LibraryPage() {
+export default function HomePage() {
   return (
     <>
       <WelcomeCard />
-      <LibraryView />
+      <HomeView />
     </>
   );
 }

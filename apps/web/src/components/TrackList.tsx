@@ -78,6 +78,7 @@ export function TrackList({
           const pinned = l?.pool === 'pinned' && l.complete;
           return (
             <li
+              data-testid="track-row"
               key={t.id}
               className={`group ${COLS} rounded-md px-4 py-2 transition-colors hover:bg-white/10 ${isCurrent ? 'bg-white/5' : ''}`}
             >

@@ -33,7 +33,7 @@ test('tampered catalog data in IndexedDB is not trusted (it is re-verified on lo
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(3);
+  await expect(page.getByTestId('track-row')).toHaveCount(3);
   // Edit the saved manifest: add a fake song without a valid signature.
   await page.evaluate(
     () =>

@@ -62,7 +62,9 @@ test('publish in the app, then a fresh browser subscribes to the exported catalo
   await listener.getByRole('button', { name: 'Subscribe' }).click();
   await expect(listener.getByRole('status').filter({ hasText: 'Subscribed' })).toBeVisible();
   await listener.goto('/');
-  await expect(listener.getByText('Published Tone')).toBeVisible();
+  await expect(
+    listener.getByTestId('track-row').filter({ hasText: 'Published Tone' }),
+  ).toBeVisible();
 
   // ...and the same file is rejected under any other key.
   const stranger = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
