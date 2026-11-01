@@ -22,7 +22,7 @@ The developer is a CS student using this project to learn distributed systems an
 3. **No secret ever reaches the browser.** There are no accounts or database; the only server secret is the optional TURN shared secret. Never put a secret in a `NEXT_PUBLIC_` variable.
 3a. **Browser-only code stays client-side.** WebTorrent, OPFS, IndexedDB, and the audio element are used only in `'use client'` components or hooks (loaded with dynamic import / `ssr: false`). Never import them from server components, Route Handlers, or server utilities.
 4. **Every cache write goes through `CacheManager`.** Nothing writes audio to OPFS/IndexedDB directly. The invariant `usage <= cap` is tested by property tests.
-5. **Never trust catalog or network data without verifying it.** Manifests are accepted only if signed by the pinned channel key; entries without a license and source are dropped; downloaded audio is checked against the catalog's `sha256`; blocked hashes are never fetched, cached or seeded.
+5. **Never trust catalog or network data without verifying it.** Manifests are accepted only if signed by the pinned channel key (the one exception is the separate, clearly labelled Nearby lobby, which is trust-on-first-use: see `docs/decisions.md` 0019); entries without a license and source are dropped; downloaded audio is checked against the catalog's `sha256`; blocked hashes are never fetched, cached or seeded.
 6. **No new dependency without a one-line justification** in the PR/commit message. Prefer the platform (Web APIs) over libraries.
 7. **Do not skip phase gates.** Work in the order in `plan.md`; a phase is done only when its acceptance criteria pass.
 

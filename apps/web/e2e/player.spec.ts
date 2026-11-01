@@ -12,10 +12,10 @@ test.afterAll(async () => {
 test('library lists the catalog and search filters it', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(3);
+  await expect(page.getByTestId('track-row')).toHaveCount(3);
   await page.goto('/search?q=tone%20two');
-  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(1);
-  await expect(page.getByText('E2E Tone Two')).toBeVisible();
+  await expect(page.getByTestId('track-row')).toHaveCount(1);
+  await expect(page.getByTestId('track-row').filter({ hasText: 'E2E Tone Two' })).toBeVisible();
 });
 
 test('plays from the swarm with the seeder only, in under 3 s (AC: < 2 s on broadband)', async ({
@@ -72,7 +72,7 @@ test('a played song is cached, and a SAVED song plays with the network disabled 
   await page.goto('/');
   await page.waitForTimeout(1500);
   // Save "E2E Tone Three" for offline: goes through CacheManager as a pinned track.
-  const row = page.locator('li', { hasText: 'E2E Tone Three' });
+  const row = page.getByTestId('track-row').filter({ hasText: 'E2E Tone Three' });
   await row.getByRole('button', { name: /Save/ }).click();
   await expect(row.getByRole('button', { name: /Offline/ })).toBeVisible({ timeout: 30_000 });
   await waitForCached(page, 1);

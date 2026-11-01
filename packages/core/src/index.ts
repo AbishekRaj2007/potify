@@ -17,3 +17,5 @@ export * from './play-counter';
 export * as queue from './queue';
 export * from './fetch/http-transport';
 export * from './replica-tick';
+export * from './lobby';
+export * from './tags';

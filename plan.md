@@ -44,7 +44,7 @@ A music player where the catalog is global and always online, but audio bytes ar
 
 > Verify current free-tier limits and library APIs (WebTorrent v2 ESM, Supabase, R2, Oracle) in their docs before relying on them; these change.
 
-> **Architecture change (see `docs/decisions.md` 0016):** the project now has no database, accounts, uploads, admin or replica controller. The catalog is a signed manifest each device verifies and stores itself, availability comes from tracker scrapes, and moderation is a signed blocklist. An in-app **Publish** page (`/publish`, decisions 0017) replaces the terminal-only workflow for adding songs. Phases 4, 5, 6 and 7 below describe the original Supabase design and are **superseded**; their checkboxes are kept as history.
+> **Architecture change (see `docs/decisions.md` 0016):** the project now has no database, accounts, uploads, admin or replica controller. The catalog is a signed manifest each device verifies and stores itself, availability comes from tracker scrapes, and moderation is a signed blocklist. A first-visit **welcome flow with a private music folder** (decisions 0020) and a **Nearby** lobby (`/nearby`, decisions 0019) lets devices on the same network share songs with no hosting. An in-app **Publish** page (`/publish`, decisions 0017) replaces the terminal-only workflow for adding songs. Phases 4, 5, 6 and 7 below describe the original Supabase design and are **superseded**; their checkboxes are kept as history.
 
 > Implementation notes (see `docs/decisions.md`): the canonical format chosen is AAC/M4A (0001); WebTorrent is v3.0.x (0002); a few deliberate schema additions are listed in 0005.
 

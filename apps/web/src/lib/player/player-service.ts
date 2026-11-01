@@ -9,6 +9,7 @@ import {
   type FetchHandle,
   type PlayCounterState,
 } from '@swarmplay/core';
+import { isLocalId, resolveLocalFile } from '../music/local-library';
 import { getServices } from '../p2p/services';
 import { setPresenceInputs } from '../presence/inputs';
 import {
@@ -36,6 +37,8 @@ export class PlayerService {
   private loadStartedAt = 0;
   private firstAudioMs: number | null = null;
   private playing = false;
+  /** Blob URL of the local file being played, revoked when the next track loads. */
+  private localUrl: string | null = null;
 
   constructor(private readonly audio: HTMLAudioElement) {
     audio.preload = 'auto';
@@ -200,6 +203,11 @@ export class PlayerService {
     });
     updateMediaMetadata(track);
     this.audio.pause();
+    if (this.localUrl) {
+      URL.revokeObjectURL(this.localUrl);
+      this.localUrl = null;
+    }
+    if (isLocalId(track.id)) return this.loadLocal(track, my);
     try {
       const svc = await getServices();
       if (my !== this.token) return;
@@ -232,9 +240,31 @@ export class PlayerService {
     }
   }
 
+  /**
+   * A song from the user's own music folder: played straight from the file. No swarm, cache or sharing involved
+   * (it is private), and it isn't counted in stats. The file is resolved FIRST, while the click that started
+   * playback is still a fresh user gesture, in case the browser must ask for folder access again.
+   */
+  private async loadLocal(track: CatalogTrack, my: number): Promise<void> {
+    const file = await resolveLocalFile(track.id);
+    if (my !== this.token) return;
+    if (!file) {
+      patchPlayer({
+        status: 'error',
+        error:
+          'Could not open that file. Allow access to your music folder again (My music page), or add the folder again.',
+      });
+      return;
+    }
+    this.localUrl = URL.createObjectURL(file);
+    patchPlayer({ transport: 'cache' });
+    this.audio.src = this.localUrl;
+    await this.audio.play().catch(() => patchPlayer({ status: 'paused' }));
+  }
+
   private async prefetchNext(my: number): Promise<void> {
     const nxt = nextTrack(usePlayer.getState());
-    if (!nxt || my !== this.token) return;
+    if (!nxt || my !== this.token || isLocalId(nxt.id)) return; // local files have no swarm to warm up
     this.prefetchAbort = new AbortController();
     try {
       const svc = await getServices();

@@ -8,7 +8,8 @@ import { useCatalog } from '@/lib/catalog/store';
  * slip songs into your library.
  */
 export function ChannelsSection() {
-  const { channels, refreshing, refresh, addChannel, removeChannel, tracks } = useCatalog();
+  const { channels: all, refreshing, refresh, addChannel, removeChannel, tracks } = useCatalog();
+  const channels = all.filter((c) => !c.lobby); // people met on the same network are listed on the Nearby page
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -32,9 +33,9 @@ export function ChannelsSection() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="bg-surface space-y-4 rounded-lg p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Catalog channels</h2>
+        <h2 className="text-xl font-bold tracking-tight">Catalog channels</h2>
         <button className="btn" disabled={refreshing} onClick={() => void refresh()}>
           {refreshing ? 'Checking…' : 'Check for updates'}
         </button>

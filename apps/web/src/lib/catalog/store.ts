@@ -6,7 +6,7 @@ import {
   type ChannelInfo,
   type SignedManifest,
 } from '@swarmplay/core';
-import { idbAll, idbDelete, idbPut } from '../p2p/idb';
+import { idbAll, idbDelete, idbGet, idbPut } from '../p2p/idb';
 
 /**
  * The on-device catalog: there is no server database. Each subscribed *channel* is a signed manifest
@@ -19,6 +19,8 @@ export interface ChannelRecord {
   manifestUrl: string;
   /** The built-in channel served with the app. It can be refreshed but not removed. */
   builtin: boolean;
+  /** Heard from someone on the same network (the nearby lobby), not subscribed to by address. */
+  lobby?: boolean;
   seq: number;
   signed: SignedManifest | null;
   lastFetchedAt: number | null;
@@ -30,12 +32,17 @@ interface CatalogState {
   refreshing: boolean;
   channels: ChannelRecord[];
   tracks: CatalogTrack[];
+  /** Songs shared by people on the same network. A separate list: nobody vouched for these in advance. */
+  nearbyTracks: CatalogTrack[];
   /** infohash -> channel info (used for the "report" link). */
   channelOf: Record<string, ChannelInfo>;
   blocked: ReadonlySet<string>;
   load(): Promise<void>;
   refresh(): Promise<void>;
   addChannel(manifestUrl: string, publicKey: string): Promise<{ ok: boolean; message?: string }>;
+  /** A catalog arrived from a nearby device. `changed` tells the caller whether it is news worth passing on. */
+  ingestNearby(raw: unknown, ownKey?: string): Promise<{ ok: boolean; changed: boolean }>;
+  forgetNearby(publicKey: string, ignore?: boolean): Promise<void>;
   removeChannel(publicKey: string): Promise<void>;
 }
 
@@ -76,27 +83,32 @@ async function update(rec: ChannelRecord): Promise<ChannelRecord> {
   }
 }
 
-/** Rebuild the merged track list from each channel's saved manifest. Re-verifies: IndexedDB isn't trusted blindly. */
+/** Rebuild the merged track lists from each channel's saved manifest. Re-verifies: IndexedDB isn't trusted blindly. */
 async function derive(channels: ChannelRecord[]) {
   const tracks: CatalogTrack[] = [];
+  const nearbyTracks: CatalogTrack[] = [];
   const channelOf: Record<string, ChannelInfo> = {};
   const blocked = new Set<string>();
   const seen = new Set<string>();
   const verified: Array<{ rec: ChannelRecord; v: Awaited<ReturnType<typeof verifyManifest>> }> = [];
   for (const rec of channels)
     if (rec.signed) verified.push({ rec, v: await verifyManifest(rec.signed, rec.publicKey) });
-  // A channel can only ever REMOVE content (blocklist), so the union applies to every channel.
-  for (const { v } of verified) if (v.ok) v.value.blocked.forEach((h) => blocked.add(h));
-  for (const { v } of verified) {
-    if (!v.ok) continue;
-    for (const t of v.value.tracks) {
-      if (seen.has(t.infohash) || blocked.has(t.sha256)) continue;
-      seen.add(t.infohash);
-      tracks.push(t);
-      channelOf[t.infohash] = v.value.manifest.channel;
+  // Only channels the user subscribed to can block. A channel can only ever REMOVE content, so their union
+  // applies to everything, nearby songs included. Nearby publishers are strangers and get no such power.
+  for (const { rec, v } of verified)
+    if (v.ok && !rec.lobby) v.value.blocked.forEach((h) => blocked.add(h));
+  for (const lobby of [false, true]) {
+    for (const { rec, v } of verified) {
+      if (!v.ok || Boolean(rec.lobby) !== lobby) continue;
+      for (const t of v.value.tracks) {
+        if (seen.has(t.infohash) || blocked.has(t.sha256)) continue;
+        seen.add(t.infohash);
+        (lobby ? nearbyTracks : tracks).push(t);
+        channelOf[t.infohash] = v.value.manifest.channel;
+      }
     }
   }
-  return { tracks, channelOf, blocked: blocked as ReadonlySet<string> };
+  return { tracks, nearbyTracks, channelOf, blocked: blocked as ReadonlySet<string> };
 }
 
 async function builtin(): Promise<ChannelRecord | null> {
@@ -138,6 +150,7 @@ export const useCatalog = create<CatalogState>((set, get) => {
     refreshing: false,
     channels: [],
     tracks: [],
+    nearbyTracks: [],
     channelOf: {},
     blocked: new Set(),
 
@@ -161,6 +174,10 @@ export const useCatalog = create<CatalogState>((set, get) => {
       try {
         const next: ChannelRecord[] = [];
         for (const rec of get().channels) {
+          if (rec.lobby) {
+            next.push(rec); // nearby catalogs are only ever refreshed by the people who share them
+            continue;
+          }
           const upd = await update(rec);
           next.push(upd);
           await persist(upd);
@@ -203,6 +220,54 @@ export const useCatalog = create<CatalogState>((set, get) => {
       await persist(rec);
       await commit([...get().channels, rec]);
       return { ok: true };
+    },
+
+    async ingestNearby(raw, ownKey) {
+      const MAX_NEARBY_CHANNELS = 50;
+      const MAX_NEARBY_TRACKS = 300;
+      const key = (raw as { manifest?: { channel?: { publicKey?: unknown } } } | null)?.manifest
+        ?.channel?.publicKey;
+      if (typeof key !== 'string' || !KEY_RE.test(key) || key === ownKey)
+        return { ok: false, changed: false };
+      const ignored = ((await idbGet<string[]>('settings', 'nearbyIgnored').catch(
+        () => undefined,
+      )) ?? []) as string[];
+      if (ignored.includes(key)) return { ok: false, changed: false };
+      const existing = get().channels.find((c) => c.publicKey === key);
+      if (existing && !existing.lobby) return { ok: false, changed: false }; // a subscribed channel keeps its own, pinned, source
+      if (!existing && get().channels.filter((c) => c.lobby).length >= MAX_NEARBY_CHANNELS)
+        return { ok: false, changed: false };
+      // Trust on first use: the key is whatever the sender claims, so this only proves the catalog is intact and
+      // really from that key, never that the publisher is honest. Licenses and sources are still required per song.
+      const v = await verifyManifest(raw, key);
+      if (!v.ok || v.value.tracks.length > MAX_NEARBY_TRACKS) return { ok: false, changed: false };
+      if (existing && v.value.manifest.seq <= existing.seq) return { ok: true, changed: false };
+      const rec: ChannelRecord = {
+        publicKey: key,
+        name: v.value.manifest.channel.name,
+        manifestUrl: '',
+        builtin: false,
+        lobby: true,
+        seq: v.value.manifest.seq,
+        signed: raw as SignedManifest,
+        lastFetchedAt: Date.now(),
+        lastError: null,
+      };
+      await persist(rec);
+      await commit([...get().channels.filter((c) => c.publicKey !== key), rec]);
+      return { ok: true, changed: true };
+    },
+
+    async forgetNearby(publicKey, ignore = false) {
+      await idbDelete('channels', publicKey).catch(() => undefined);
+      if (ignore) {
+        const cur = ((await idbGet<string[]>('settings', 'nearbyIgnored').catch(() => undefined)) ??
+          []) as string[];
+        await idbPut('settings', 'nearbyIgnored', [...new Set([...cur, publicKey])]).catch(
+          () => undefined,
+        );
+      }
+      await commit(get().channels.filter((c) => c.publicKey !== publicKey));
     },
 
     async removeChannel(publicKey) {

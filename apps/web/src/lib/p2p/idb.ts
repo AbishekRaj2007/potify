@@ -9,11 +9,13 @@
  *   channels     : subscribed catalog channels with their last verified signed manifest
  *   wishlist     : songs the user asked for that no peer had yet
  *   publisher / publisher_files : the in-app Publish tool's key, settings, song list and audio files
+ *   local_library: metadata of the music folder the user added + its folder handle (private, never shared)
  *   play_log     : local play history (counted plays) used by the stats page
  *   blobs        : audio bytes, ONLY used when OPFS is unavailable (see blob-store.ts)
  */
 const DB_NAME = 'swarmplay';
-const DB_VERSION = 3;
+// v5: creates `play_log` (it was missing in v3/v4) and drops the legacy `outbox`. Bump again for every schema change.
+const DB_VERSION = 5;
 const STORES = [
   'local_tracks',
   'local_meta',
@@ -24,6 +26,7 @@ const STORES = [
   'wishlist',
   'publisher',
   'publisher_files',
+  'local_library',
 ] as const;
 export type StoreName = (typeof STORES)[number] | 'play_log';
 
@@ -35,8 +38,9 @@ export function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
-      if (!db.objectStoreNames.contains('outbox'))
-        db.createObjectStore('outbox', { autoIncrement: true });
+      if (!db.objectStoreNames.contains('play_log'))
+        db.createObjectStore('play_log', { autoIncrement: true });
+      if (db.objectStoreNames.contains('outbox')) db.deleteObjectStore('outbox'); // legacy
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB unavailable'));

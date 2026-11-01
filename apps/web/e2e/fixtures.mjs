@@ -92,6 +92,53 @@ function setup() {
     '128k',
     join(work, 'convert', 'tone.mp3'),
   ]);
+  // A distinct song for the nearby-lobby test (same encoder settings as the real library).
+  run('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=660:duration=12',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '128k',
+    '-movflags',
+    '+faststart',
+    '-map_metadata',
+    '-1',
+    join(work, 'convert', 'nearby.m4a'),
+  ]);
+  // A small TAGGED music folder (with a sub-folder and a non-audio file) for the welcome / My music tests.
+  const album = join(work, 'music', 'Album One');
+  mkdirSync(album, { recursive: true });
+  const tagged = (file, title, hz, codec) =>
+    run('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=${hz}:duration=6`,
+      '-c:a',
+      codec,
+      '-metadata',
+      `title=${title}`,
+      '-metadata',
+      'artist=Band One',
+      '-metadata',
+      'album=Album One',
+      ...(file.endsWith('.m4a') ? ['-movflags', '+faststart'] : []),
+      file,
+    ]);
+  tagged(join(album, '01 alpha.mp3'), 'Alpha Song', 700, 'libmp3lame');
+  tagged(join(album, '02 beta.m4a'), 'Beta Song', 800, 'aac');
+  writeFileSync(join(work, 'music', 'notes.txt'), 'not audio');
   writeFileSync(fixtureEnv.SEED_JSON, JSON.stringify({ version: 1, tracks }));
   run('pnpm', ['--filter', '@swarmplay/seeder', 'build-catalog'], fixtureEnv);
   run('pnpm', ['--filter', '@swarmplay/seeder', 'channel', 'keygen'], fixtureEnv);

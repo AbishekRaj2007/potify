@@ -12,6 +12,10 @@ import { MemoryChunkStore } from './memory-store';
 import { getWebTorrentClient } from './swarm-client';
 import type { WtTorrent, WtWire } from './wt-types';
 
+/** A magnet link: the swarm itself supplies the torrent metadata (used for songs shared nearby, which have no hosted .torrent file). */
+export const magnetFor = (infohash: string): string =>
+  `magnet:?xt=urn:btih:${infohash}${publicEnv.trackers.map((t) => `&tr=${encodeURIComponent(t)}`).join('')}`;
+
 /** .torrent bytes, cached in IndexedDB so seeding after a reload (and offline) needs no network. */
 export async function loadTorrentBytes(
   track: CatalogTrack,
@@ -74,15 +78,26 @@ export function createBrowserSwarmTransport(): Transport {
     const client = await getWebTorrentClient();
     const existing = inflight.get(track.infohash) ?? (await client.get(track.infohash));
     if (existing && !existing.destroyed) return existing;
-    const bytes = await loadTorrentBytes(track, signal);
+    // Hosted .torrent (or one we saved earlier) if there is one; otherwise ask the swarm by its infohash.
+    const saved = await idbGet<Uint8Array>('torrents', track.infohash);
+    const source: Uint8Array | string =
+      saved ??
+      (track.torrentUrl ? await loadTorrentBytes(track, signal) : magnetFor(track.infohash));
     // `deselect` starts with NO pieces wanted: a prefetch then asks only for the head of the file
     // instead of WebTorrent's default of downloading the whole torrent in the background.
-    const t = client.add(bytes, {
+    const t = client.add(source, {
       store: MemoryChunkStore,
       announce: publicEnv.trackers,
       deselect: headOnly,
     });
     inflight.set(track.infohash, t);
+    if (typeof source === 'string') {
+      // Keep the metadata we just learned so this device can seed the song after a reload.
+      t.once('ready', (() => {
+        if (t.torrentFile)
+          void idbPut('torrents', track.infohash, t.torrentFile).catch(() => undefined);
+      }) as never);
+    }
     return t;
   }
 

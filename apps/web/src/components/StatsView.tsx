@@ -59,9 +59,12 @@ export function StatsView() {
     <div className="space-y-6">
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
-          <div key={c.label} className="card">
+          <div
+            key={c.label}
+            className="bg-surface hover:bg-surface-2 rounded-lg p-5 transition-colors"
+          >
             <dt className="text-muted text-sm">{c.label}</dt>
-            <dd className="mt-1 text-3xl font-semibold tabular-nums">{c.value}</dd>
+            <dd className="mt-1 text-4xl font-extrabold tracking-tight tabular-nums">{c.value}</dd>
             <p className="text-muted mt-1 text-xs">{c.hint}</p>
           </div>
         ))}

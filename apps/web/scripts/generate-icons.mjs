@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates the PWA icons (simple gradient disc with a play triangle) as PNGs using only node:zlib.
+// Generates the PWA icons (a green disc with three sound-wave bars, matching the in-app logo) as PNGs using only node:zlib.
 // Output is committed in public/icons, so this only needs re-running if you change the artwork.
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -38,15 +38,19 @@ function png(size, { maskable }) {
     for (let x = 0; x < size; x++) {
       const o = y * (size * 4 + 1) + 1 + x * 4;
       const d = Math.hypot(x - cx, y - cy);
-      let px = [14, 15, 19, maskable ? 255 : 0];
-      if (maskable || d <= r) {
-        const t = (x + y) / (2 * size);
-        px = [Math.round(124 - 50 * t), Math.round(156 - 70 * t), Math.round(255 - 40 * t), 255];
-      }
-      // play triangle
-      const tx = (x - cx) / size,
-        ty = (y - cy) / size;
-      if (tx > -0.12 && tx < 0.2 && Math.abs(ty) < (0.2 - tx) * 0.62 + 0.0) px = [11, 16, 32, 255];
+      let px = [0, 0, 0, maskable ? 255 : 0];
+      if (maskable || d <= r) px = [30, 215, 96, 255]; // #1ed760
+      // three vertical bars (the "swarm wave" mark)
+      const u = (x - cx) / size;
+      const v = (y - cy) / size;
+      const bars = [
+        [-0.17, 0.2],
+        [-0.06, 0.3],
+        [0.05, 0.36],
+        [0.16, 0.2],
+      ];
+      for (const [bx, h] of bars)
+        if (Math.abs(u - bx) < 0.035 && Math.abs(v) < h / 2) px = [0, 0, 0, 255];
       raw.set(px, o);
     }
   }

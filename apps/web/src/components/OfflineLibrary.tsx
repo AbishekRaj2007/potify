@@ -34,23 +34,27 @@ export function OfflineLibrary() {
     <div className="space-y-8">
       <StorageBar />
       <section>
-        <h2 className="mb-2 font-medium">Saved for offline ({pinned.length})</h2>
+        <h2 className="mb-3 text-2xl font-bold tracking-tight">
+          Saved for offline ({pinned.length})
+        </h2>
         <TrackList tracks={pinned} emptyText="Nothing saved yet. Press “Save” on any song." />
       </section>
       <section>
-        <h2 className="mb-2 font-medium">Recently played, kept on this device ({cached.length})</h2>
-        <p className="text-muted mb-2 text-xs">
+        <h2 className="mb-3 text-2xl font-bold tracking-tight">
+          Recently played, kept on this device ({cached.length})
+        </h2>
+        <p className="text-muted mb-3 text-sm">
           These can be removed automatically when space is needed.
         </p>
         <TrackList tracks={cached} emptyText="Songs you play are kept here for a while." />
       </section>
       {wishlist.length > 0 ? (
         <section>
-          <h2 className="mb-2 font-medium">Wishlist ({wishlist.length})</h2>
-          <p className="text-muted mb-2 text-xs">
+          <h2 className="mb-3 text-2xl font-bold tracking-tight">Wishlist ({wishlist.length})</h2>
+          <p className="text-muted mb-3 text-sm">
             Nobody is sharing these right now. They download automatically when someone is.
           </p>
-          <ul className="divide-border divide-y text-sm">
+          <ul className="divide-y divide-white/10 text-sm">
             {wishlist.map((t) => (
               <li key={t.infohash} className="flex items-center justify-between py-2">
                 <span>
