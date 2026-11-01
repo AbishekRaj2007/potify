@@ -152,3 +152,74 @@ body {
 select.input {
   appearance: auto;
 }
+
+/*
+ * Progress / volume slider: a thin bar that fills white, turns green on hover and reveals its thumb.
+ * `--val` (0-100%) is set inline by the component.
+ */
+.sp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  width: 100%;
+  border-radius: 2px;
+  cursor: pointer;
+  background: linear-gradient(to right, var(--fill, #fff) var(--val, 0%), #4d4d4d var(--val, 0%));
+}
+.sp-range:hover {
+  --fill: var(--color-accent);
+}
+.sp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.sp-range:hover::-webkit-slider-thumb,
+.sp-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.sp-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 0;
+}
+.sp-range:hover::-moz-range-thumb {
+  opacity: 1;
+}
+.sp-range::-moz-range-track {
+  background: transparent;
+}
+
+/* Transport icon buttons (shuffle, previous, next, repeat, volume, queue). */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  color: var(--color-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    transform 0.1s;
+}
+.icon-btn:hover:not(:disabled) {
+  color: #fff;
+  transform: scale(1.06);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn[aria-pressed='true'] {
+  color: var(--color-accent);
+}
