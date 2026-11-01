@@ -14,7 +14,8 @@
  *   blobs        : audio bytes, ONLY used when OPFS is unavailable (see blob-store.ts)
  */
 const DB_NAME = 'swarmplay';
-const DB_VERSION = 4;
+// v5: creates `play_log` (it was missing in v3/v4) and drops the legacy `outbox`. Bump again for every schema change.
+const DB_VERSION = 5;
 const STORES = [
   'local_tracks',
   'local_meta',
@@ -37,8 +38,9 @@ export function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
-      if (!db.objectStoreNames.contains('outbox'))
-        db.createObjectStore('outbox', { autoIncrement: true });
+      if (!db.objectStoreNames.contains('play_log'))
+        db.createObjectStore('play_log', { autoIncrement: true });
+      if (db.objectStoreNames.contains('outbox')) db.deleteObjectStore('outbox'); // legacy
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB unavailable'));

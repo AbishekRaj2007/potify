@@ -1,15 +1,19 @@
+import { DownloadIcon } from '@/components/icons';
 import { OfflineLibrary } from '@/components/OfflineLibrary';
+import { PageShell } from '@/components/PageShell';
 
-export const metadata = { title: 'Offline library' };
+export const metadata = { title: 'Offline' };
 
 export default function OfflinePage() {
   return (
-    <>
-      <h1 className="mb-1 text-2xl font-semibold">Offline library</h1>
-      <p className="text-muted mb-5 text-sm">
-        Songs saved on this device. They play with no network.
-      </p>
+    <PageShell
+      kind="Library"
+      title="Offline"
+      tint="#4000f4"
+      Icon={DownloadIcon}
+      meta="Songs saved on this device. They play with no network."
+    >
       <OfflineLibrary />
-    </>
+    </PageShell>
   );
 }

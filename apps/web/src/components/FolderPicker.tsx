@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { canPickFolder, useLocalLibrary } from '@/lib/music/local-library';
 
 /**
@@ -18,8 +18,11 @@ export function FolderPicker({
   const input = useRef<HTMLInputElement>(null);
   const scanning = useLocalLibrary((s) => s.scanning);
   const [msg, setMsg] = useState('');
+  // Known only in the browser: set after mount so the server-rendered HTML matches the first client render.
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(canPickFolder()), []);
 
-  async function native() {
+  async function pickNative() {
     setMsg('');
     const n = await useLocalLibrary.getState().pickFolder();
     setMsg(n ? `Found ${n} song${n === 1 ? '' : 's'}.` : 'No songs were added.');
@@ -41,11 +44,11 @@ export function FolderPicker({
         <button
           className={`btn ${primary ? 'btn-primary' : ''}`}
           disabled={scanning}
-          onClick={() => (canPickFolder() ? void native() : input.current?.click())}
+          onClick={() => (native ? void pickNative() : input.current?.click())}
         >
           {scanning ? 'Reading your music…' : label}
         </button>
-        {canPickFolder() ? (
+        {native ? (
           <button
             className="text-muted hover:text-fg text-xs underline"
             onClick={() => input.current?.click()}
