@@ -6,6 +6,7 @@ import { useSettings } from '@/lib/p2p/settings-store';
 import { useNotices } from '@/lib/presence/network-store';
 import { ChannelsSection } from './ChannelsSection';
 import { StorageBar } from './StorageBar';
+import { Toggle } from './Toggle';
 import { notifyCacheChanged } from './use-local-tracks';
 
 const MB = 1024 * 1024;
@@ -52,8 +53,8 @@ export function SettingsForm() {
 
       <ChannelsSection />
 
-      <section className="card space-y-4">
-        <h2 className="font-medium">Storage</h2>
+      <section className="bg-surface space-y-4 rounded-lg p-5">
+        <h2 className="text-xl font-bold tracking-tight">Storage</h2>
         <label className="block text-sm">
           Maximum cache size: <strong>{Math.round(settings.maxCacheBytes / MB)} MB</strong>
           <input
@@ -107,24 +108,15 @@ export function SettingsForm() {
         </p>
       </section>
 
-      <section className="card space-y-4">
-        <h2 className="font-medium">Help the network</h2>
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="accent-accent mt-1 h-4 w-4"
-            checked={settings.helpNetwork}
-            onChange={(e) => void save({ helpNetwork: e.target.checked })}
-          />
-          <span>
-            Share songs with other listeners while this tab is open.
-            <br />
-            <span className="text-muted text-xs">
-              Off by default when your device asks to save data. Tabs in the background stop
-              sharing.
-            </span>
-          </span>
-        </label>
+      <section className="bg-surface space-y-4 rounded-lg p-5">
+        <h2 className="text-xl font-bold tracking-tight">Help the network</h2>
+        <Toggle
+          checked={settings.helpNetwork}
+          onChange={(v) => void save({ helpNetwork: v })}
+          hint="Off by default when your device asks to save data. Tabs in the background stop sharing."
+        >
+          Share songs with other listeners while this tab is open
+        </Toggle>
         <label className="block text-sm">
           Monthly upload limit:{' '}
           <strong>{(settings.monthlyUploadCapBytes / GB).toFixed(1)} GB</strong>
@@ -162,8 +154,8 @@ export function SettingsForm() {
         </p>
       </section>
 
-      <section className="card space-y-3">
-        <h2 className="font-medium">Reset</h2>
+      <section className="bg-surface space-y-3 rounded-lg p-5">
+        <h2 className="text-xl font-bold tracking-tight">Reset</h2>
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={() => void clear(false)}>
             Clear cache

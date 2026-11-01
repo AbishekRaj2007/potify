@@ -33,9 +33,9 @@ export function ChannelsSection() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="bg-surface space-y-4 rounded-lg p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Catalog channels</h2>
+        <h2 className="text-xl font-bold tracking-tight">Catalog channels</h2>
         <button className="btn" disabled={refreshing} onClick={() => void refresh()}>
           {refreshing ? 'Checking…' : 'Check for updates'}
         </button>

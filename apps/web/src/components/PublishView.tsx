@@ -6,8 +6,8 @@ import { LICENSE_LABEL } from '@/lib/license-labels';
 import { usePublisher } from '@/lib/publisher/store';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="card space-y-3">
-    <h2 className="font-medium">{title}</h2>
+  <section className="bg-surface space-y-3 rounded-lg p-5">
+    <h2 className="text-xl font-bold tracking-tight">{title}</h2>
     {children}
   </section>
 );
