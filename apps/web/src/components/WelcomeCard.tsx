@@ -9,21 +9,36 @@ import { FolderPicker } from './FolderPicker';
  * First visit: add your music (or skip), then choose whether to join the nearby lobby. Both are choices, not defaults:
  * the folder stays private, and joining the lobby tells a public STUN server and tracker (via a hash) which network you are on.
  */
-export function WelcomeCard() {
-  const [step, setStep] = useState<'hidden' | 'music' | 'lobby' | 'done'>('hidden');
+/** A cookie mirror of "welcome done", so the SERVER can leave the card out (or render it) and the page never shifts. */
+const WELCOME_COOKIE = 'swarmplay_welcome';
+const markDone = () => {
+  document.cookie = `${WELCOME_COOKIE}=1; path=/; max-age=31536000; samesite=lax`;
+};
+
+export function WelcomeCard({ initialVisible = false }: { initialVisible?: boolean }) {
+  const [step, setStep] = useState<'hidden' | 'music' | 'lobby' | 'done'>(
+    initialVisible ? 'music' : 'hidden',
+  );
   const [count, setCount] = useState(0);
   const lobby = useLobby();
   const tracks = useLocalLibrary((s) => s.tracks.length);
 
   useEffect(() => {
+    // People who finished the welcome before the cookie existed: remember it there too and hide the card.
     void idbGet<boolean>('settings', 'welcomeDone').then(
-      (done) => setStep(done ? 'hidden' : 'music'),
-      () => setStep('hidden'),
+      (done) => {
+        if (done) {
+          markDone();
+          setStep('hidden');
+        }
+      },
+      () => undefined,
     );
   }, []);
 
   const finish = () => {
     void idbPut('settings', 'welcomeDone', true).catch(() => undefined);
+    markDone();
     setStep('hidden');
   };
 

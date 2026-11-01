@@ -254,3 +254,16 @@ select.input {
     height: 100%;
   }
 }
+
+/* Loading placeholders: soft shimmering blocks instead of "Loading…". */
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #242424 25%, #2f2f2f 50%, #242424 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}

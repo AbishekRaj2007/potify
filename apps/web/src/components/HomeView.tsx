@@ -33,6 +33,28 @@ export function HomeView() {
     <>
       <h1 className="mb-5 text-3xl font-bold tracking-tight">{hello}</h1>
 
+      {!ready ? (
+        <div aria-hidden>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton h-16 !rounded-md" />
+            ))}
+          </div>
+          <div className="mt-8">
+            <div className="skeleton mb-3 h-8 w-48" />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="bg-surface rounded-lg p-4">
+                  <div className="skeleton mb-3 aspect-square w-full" />
+                  <div className="skeleton mb-2 h-4 w-2/3" />
+                  <div className="skeleton h-5 w-1/2" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {quick.length > 0 ? (
         <div
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
@@ -111,36 +133,37 @@ export function HomeView() {
         </Shelf>
       ) : null}
 
-      <section className="mt-10">
-        <h2 className="mb-3 text-2xl font-bold tracking-tight">Library</h2>
-        {!ready ? (
-          <p className="text-muted py-8">Loading…</p>
-        ) : empty ? (
-          <div className="bg-surface rounded-lg p-8 text-center">
-            <p className="text-xl font-bold">Nothing to play yet</p>
-            <p className="text-muted mx-auto mt-2 max-w-md text-sm">
-              Add your own music folder, join the nearby lobby to hear what people on your network
-              share, or subscribe to a channel.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link href="/music" className="btn btn-primary">
-                Add your music
-              </Link>
-              <Link href="/nearby" className="btn">
-                Open Nearby
-              </Link>
-              <Link href="/settings" className="btn">
-                Add a channel
-              </Link>
+      {/* Not rendered before the catalog is ready: a visible Library that later gets pushed down is the layout shift. */}
+      {ready ? (
+        <section className="mt-10">
+          <h2 className="mb-3 text-2xl font-bold tracking-tight">Library</h2>
+          {empty ? (
+            <div className="bg-surface rounded-lg p-8 text-center">
+              <p className="text-xl font-bold">Nothing to play yet</p>
+              <p className="text-muted mx-auto mt-2 max-w-md text-sm">
+                Add your own music folder, join the nearby lobby to hear what people on your network
+                share, or subscribe to a channel.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <Link href="/music" className="btn btn-primary">
+                  Add your music
+                </Link>
+                <Link href="/nearby" className="btn">
+                  Open Nearby
+                </Link>
+                <Link href="/settings" className="btn">
+                  Add a channel
+                </Link>
+              </div>
             </div>
-          </div>
-        ) : (
-          <TrackList
-            tracks={tracks}
-            emptyText="No songs in your channels yet. Add a channel in Settings."
-          />
-        )}
-      </section>
+          ) : (
+            <TrackList
+              tracks={tracks}
+              emptyText="No songs in your channels yet. Add a channel in Settings."
+            />
+          )}
+        </section>
+      ) : null}
     </>
   );
 }

@@ -4,6 +4,10 @@ A web music player with **no server, no database and no accounts**. Songs are se
 
 > Legal content only. A track is only listed if it carries a license and a source link, and the catalog is a signed list from a publisher you chose to trust. See [`catalog/README.md`](catalog/README.md).
 
+![Swarmplay home page](docs/screenshots/home-queue.png)
+
+The interface follows the layout and feel of Spotify's web player (our own logo and wording, no Spotify assets): see [`docs/ui.md`](docs/ui.md).
+
 ## How it works
 
 ```

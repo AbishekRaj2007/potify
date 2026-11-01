@@ -170,3 +170,14 @@ Requested: on entry, add a whole music folder (or skip) and have everyone join o
 - **Persistence:** with the native folder picker (Chromium) the folder handle and the track list are stored in IndexedDB; after a visit the browser asks to re-allow reading. With the compatibility input (Firefox/Safari, tests) files exist only in memory, so a reload clears the list.
 - **Bug found by the E2E test:** opening My music replaced a just-picked in-memory folder with the (empty) saved list; `load()` now keeps a folder chosen in the same visit.
 - Tests: tag parser unit tests (MP3 v2.3/2.4/UTF-16, M4A with the index at the start or end, FLAC, Opus/Vorbis, truncated and hostile input); E2E for the welcome flow, tag-based listing, local playback, the lobby choice being remembered, privacy of the folder (a lobby peer sees nothing), sharing refused without the rights confirmation, and a lobby peer playing a shared song from the sharer.
+
+## 0021 Spotify-style interface
+
+Requested: make the web app look like Spotify's web player. Built in 11 small steps (tokens, shell, player bar, song table, home, search, song page, library pages, forms, queue/toasts/phone layout, polish).
+
+- **Inspired, not copied.** The layout, spacing, colours and interaction patterns follow the original (rounded panels on a black canvas, three-column player bar, hover-to-play rows, shelves of cards, coloured browse tiles). The logo, font, wording and artwork are not Spotify's: the mark is our own, a system font stack replaces the proprietary typeface, and cover art stays hash-generated gradients. Using the real logo or marks would imply an affiliation we don't have.
+- **Dark only.** The original has no light theme, so the light variant was dropped; this removes a second set of tokens to keep in sync.
+- **Tokens, not one-offs.** All colours live in `globals.css`. A token named `base` collided with Tailwind's `text-base` (it set `color: black` on every text-base element), so it is `canvas`. Raw hex values remain only for page tint colours (the coloured headers).
+- **Stable accessible names.** The browser tests find controls by their names, so the redesign kept them (and added a `data-testid` on table rows because Home now shows a song in several places).
+- **Bugs found while checking pages in a real browser** (not UI bugs, but real): the `play_log` IndexedDB store had never been created, so play stats were silently never recorded; and the folder picker rendered different HTML on server and client. Both fixed with a schema bump to v5 and a test that every store exists.
+- Screenshots in `docs/screenshots` are taken from the running app with the dev-only controls hidden.

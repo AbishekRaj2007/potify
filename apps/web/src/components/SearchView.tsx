@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { searchTracks } from '@/lib/catalog/search';
 import { useCatalog } from '@/lib/catalog/store';
 import { Cover } from './Cover';
+import { ListSkeleton } from './ListSkeleton';
 import { PlayFab } from './Shelf';
 import { TrackList } from './TrackList';
 import { getPlayer } from '@/lib/player/player-service';
@@ -60,7 +61,7 @@ export function SearchView({ query = '' }: { query?: string }) {
   return (
     <>
       <h1 className="sr-only">Search results</h1>
-      {!ready ? <p className="text-muted py-8">Loading…</p> : null}
+      {!ready ? <ListSkeleton /> : null}
       {ready && shown.length === 0 ? (
         <div className="py-16 text-center">
           <p className="text-2xl font-bold">No results found for “{q}”</p>
