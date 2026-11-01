@@ -29,11 +29,15 @@ export function WelcomeCard() {
 
   if (step === 'hidden') return null;
   return (
-    <section aria-label="Welcome" className="card mb-6 space-y-3">
+    <section
+      aria-label="Welcome"
+      className="mb-6 space-y-3 rounded-lg p-6 shadow-xl shadow-black/30"
+      style={{ background: 'linear-gradient(135deg, #5b3a9b 0%, #2a1f45 55%, #181818 100%)' }}
+    >
       {step === 'music' ? (
         <>
-          <h2 className="font-medium">Welcome. Add your music?</h2>
-          <p className="text-muted text-sm">
+          <h2 className="text-2xl font-extrabold tracking-tight">Welcome. Add your music?</h2>
+          <p className="max-w-2xl text-sm text-white/80">
             Pick a folder of music on this device to listen to it here. It stays{' '}
             <strong>private</strong>: nothing is uploaded or shared unless you choose to share songs
             later.
@@ -53,8 +57,8 @@ export function WelcomeCard() {
       ) : null}
       {step === 'lobby' ? (
         <>
-          <h2 className="font-medium">Join the nearby lobby?</h2>
-          <p className="text-muted text-sm">
+          <h2 className="text-2xl font-extrabold tracking-tight">Join the nearby lobby?</h2>
+          <p className="max-w-2xl text-sm text-white/80">
             {count || tracks ? `Your ${count || tracks} songs stay private either way. ` : ''}
             People on the same wifi who join can share songs and see what others share. Joining
             tells a public server (through a hash) which network you are on. You can leave any time
@@ -78,8 +82,8 @@ export function WelcomeCard() {
       ) : null}
       {step === 'done' ? (
         <>
-          <h2 className="font-medium">You are set</h2>
-          <p className="text-muted text-sm">
+          <h2 className="text-2xl font-extrabold tracking-tight">You are set</h2>
+          <p className="max-w-2xl text-sm text-white/80">
             {tracks ? 'Your songs are on the “My music” page. ' : ''}Songs people share appear on
             the Nearby page.
           </p>

@@ -20,6 +20,7 @@ import {
 } from './icons';
 import { NowPlayingBar } from './NowPlayingBar';
 import { PlayerProvider } from './PlayerProvider';
+import { QueuePanel } from './QueuePanel';
 import { Toasts } from './Toasts';
 import { TopSearch } from './TopSearch';
 
@@ -193,6 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <TopBar />
             <div className="px-4 pt-2 pb-10 md:px-6">{children}</div>
           </main>
+          <QueuePanel />
         </div>
 
         <NowPlayingBar />

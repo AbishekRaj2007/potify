@@ -16,7 +16,6 @@ import {
   SkipForwardIcon,
   VolumeIcon,
 } from './icons';
-import { QueuePanel } from './QueuePanel';
 
 const fmt = (s: number) => {
   if (!Number.isFinite(s) || s < 0) return '0:00';
@@ -55,7 +54,6 @@ export function NowPlayingBar() {
 
   return (
     <>
-      <QueuePanel open={s.queueOpen} />
       <section aria-label="Now playing" className="bg-canvas shrink-0 px-2 pt-1 pb-2 md:px-4">
         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 md:h-[72px] md:grid-cols-[minmax(0,30%)_minmax(0,40%)_minmax(0,30%)]">
           {/* left: what is playing */}
