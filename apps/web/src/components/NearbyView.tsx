@@ -4,6 +4,7 @@ import { ALLOWED_LICENSES } from '@swarmplay/core';
 import { useCatalog } from '@/lib/catalog/store';
 import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useLobby } from '@/lib/lobby/lobby';
+import { usePublicSwarm } from '@/lib/lobby/public-swarm';
 import { usePublisher } from '@/lib/publisher/store';
 import { PublicSwarmSection } from './PublicSwarmSection';
 import { TrackList } from './TrackList';
@@ -35,6 +36,7 @@ export function NearbyView() {
   });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [alsoPublic, setAlsoPublic] = useState(false);
 
   useEffect(() => {
     void pub.load();
@@ -55,9 +57,12 @@ export function NearbyView() {
       file,
       { ...form, seedNow: true },
       (t) => setMsg({ ok: true, text: t }),
-      { nearby: true },
+      { nearby: true, public: alsoPublic },
     );
-    if (r.ok) await useLobby.getState().publishOwn();
+    if (r.ok) {
+      await useLobby.getState().publishOwn();
+      if (alsoPublic) await usePublicSwarm.getState().syncOwn();
+    }
     setBusy(false);
     setMsg({
       ok: r.ok,
@@ -232,6 +237,18 @@ export function NearbyView() {
                 correct.
               </span>
             </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="accent-accent mt-1 h-4 w-4"
+                checked={alsoPublic}
+                onChange={(e) => setAlsoPublic(e.target.checked)}
+              />
+              <span>
+                Also offer this song to the <strong>public swarm</strong> (anyone, anywhere who has
+                joined it). Off by default; you can change it per song below.
+              </span>
+            </label>
           </fieldset>
           <button className="btn btn-primary" disabled={busy}>
             Share on this network
@@ -261,11 +278,22 @@ export function NearbyView() {
                     {t.track.title} <span className="text-muted">· {t.track.artist}</span>
                   </span>
                   <button
+                    className="text-muted hover:text-fg text-xs underline"
+                    onClick={() =>
+                      void pub
+                        .setPublic(t.track.infohash, !t.public)
+                        .then(() => usePublicSwarm.getState().syncOwn())
+                    }
+                  >
+                    {t.public ? 'Public: stop' : 'Make public'}
+                  </button>
+                  <button
                     className="text-bad text-xs underline"
                     onClick={() =>
                       void pub
                         .removeTrack(t.track.infohash)
                         .then(() => useLobby.getState().publishOwn())
+                        .then(() => usePublicSwarm.getState().syncOwn())
                     }
                   >
                     Stop sharing
