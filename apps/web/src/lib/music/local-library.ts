@@ -1,12 +1,7 @@
 'use client';
 import { create } from 'zustand';
-import {
-  MAX_TAG_READ_BYTES,
-  parseTags,
-  sha256Hex,
-  tagsFromFilename,
-  type CatalogTrack,
-} from '@swarmplay/core';
+import { sha256Hex, type CatalogTrack } from '@swarmplay/core';
+import { readFileTags } from './tags';
 import { idbGet, idbPut, idbDelete } from '../p2p/idb';
 
 /**
@@ -61,24 +56,6 @@ export const toCatalogTrack = (t: LocalTrack): CatalogTrack => ({
   status: 'active',
 });
 
-async function readTags(file: File, name: string) {
-  const head = new Uint8Array(
-    await file.slice(0, Math.min(file.size, MAX_TAG_READ_BYTES)).arrayBuffer(),
-  );
-  // MP4 files often keep their index (and tags) at the END, so read the tail too.
-  const tail =
-    file.size > MAX_TAG_READ_BYTES
-      ? new Uint8Array(await file.slice(file.size - MAX_TAG_READ_BYTES).arrayBuffer())
-      : undefined;
-  const t = parseTags(head, tail);
-  const f = tagsFromFilename(name);
-  return {
-    title: t.title ?? f.title ?? name,
-    artist: t.artist ?? f.artist ?? 'Unknown artist',
-    album: t.album,
-  };
-}
-
 async function toTrack(file: File, path: string[]): Promise<LocalTrack> {
   const id =
     'local:' +
@@ -92,7 +69,7 @@ async function toTrack(file: File, path: string[]): Promise<LocalTrack> {
     id,
     path,
     size: file.size,
-    ...(await readTags(file, path[path.length - 1] ?? file.name)),
+    ...(await readFileTags(file, path[path.length - 1] ?? file.name)),
   };
 }
 

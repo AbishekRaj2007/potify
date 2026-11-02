@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { ALLOWED_LICENSES } from '@swarmplay/core';
 import { canPickFolder, downloadFiles, writeToFolder } from '@/lib/publisher/export';
 import { LICENSE_LABEL } from '@/lib/license-labels';
+import { useTaggedFiles } from '@/lib/music/tagged-files';
 import { usePublisher } from '@/lib/publisher/store';
+import { TaggedFiles } from './TaggedFiles';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="bg-surface space-y-3 rounded-lg p-5">
@@ -35,11 +37,8 @@ export function PublishView() {
   }, [p]);
 
   const [keyJson, setKeyJson] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const tagged = useTaggedFiles();
   const [form, setForm] = useState({
-    title: '',
-    artist: '',
-    album: '',
     license: 'CC-BY-4.0',
     licenseUrl: '',
     sourceUrl: '',
@@ -56,23 +55,32 @@ export function PublishView() {
 
   async function addSong(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return say('add', false, 'Choose an audio file first.');
+    if (tagged.items.length === 0) return say('add', false, 'Choose audio files first.');
     setBusy(true);
-    say('add', true, 'Hashing and packaging…');
-    const r = await p.addTrack(file, form, (t) => say('add', true, t));
+    let added = 0;
+    for (const [i, it] of tagged.items.entries()) {
+      const label = `${i + 1} of ${tagged.items.length}`;
+      say('add', true, `${label}: hashing and packaging…`);
+      const r = await p.addTrack(
+        it.file,
+        { ...form, title: it.title, artist: it.artist, album: it.album ?? '' },
+        (t) => say('add', true, `${label}: ${t}`),
+      );
+      if (!r.ok) {
+        setBusy(false);
+        return say('add', false, `“${it.title}”: ${r.message ?? 'Could not add that file.'}`);
+      }
+      added += 1;
+    }
     setBusy(false);
     say(
       'add',
-      r.ok,
-      r.ok
-        ? `Added “${form.title}”. Export when you are ready.`
-        : (r.message ?? 'Could not add that file.'),
+      true,
+      `Added ${added === 1 ? `“${tagged.items[0]?.title}”` : `${added} songs`}. Export when you are ready.`,
     );
-    if (r.ok) {
-      setFile(null);
-      setForm({ ...form, title: '', artist: '', album: '', attested: false });
-      (document.getElementById('publish-file') as HTMLInputElement | null)?.form?.reset();
-    }
+    tagged.clear();
+    setForm({ ...form, attested: false });
+    (document.getElementById('publish-file') as HTMLInputElement | null)?.form?.reset();
   }
 
   async function doGithub() {
@@ -237,46 +245,12 @@ export function PublishView() {
 
       <Section title="3. Add a song">
         <form onSubmit={addSong} className="space-y-3" aria-busy={busy}>
-          <label className="block text-sm">
-            Audio file (MP3, M4A, WAV, FLAC, OGG or WebM, up to 100 MB)
-            <input
-              id="publish-file"
-              type="file"
-              accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm"
-              className="input mt-1"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Title
-            <input
-              className="input mt-1"
-              value={form.title}
-              onChange={set('title')}
-              maxLength={200}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Artist
-            <input
-              className="input mt-1"
-              value={form.artist}
-              onChange={set('artist')}
-              maxLength={200}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Album (optional)
-            <input
-              className="input mt-1"
-              value={form.album}
-              onChange={set('album')}
-              maxLength={200}
-            />
-          </label>
+          <TaggedFiles
+            id="publish-file"
+            items={tagged.items}
+            onPick={tagged.pick}
+            onEdit={tagged.edit}
+          />
           <fieldset className="space-y-3 rounded-lg border border-[var(--color-border)] p-3">
             <legend className="px-1 text-sm font-medium">License (required)</legend>
             <label className="block text-sm">

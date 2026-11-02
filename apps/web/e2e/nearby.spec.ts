@@ -23,8 +23,9 @@ test('two devices on one network share a song through the lobby; another network
   // Share a song (license + source + attestation are required, as everywhere else).
   await alice.getByLabel(/Your name on this network/).fill('Alice');
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
-  await alice.getByLabel('Title', { exact: true }).fill('Nearby Tone');
-  await alice.getByLabel('Artist', { exact: true }).fill('Alice Band');
+  // Title and artist come from the file's own tags: nothing to type.
+  await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone');
+  await expect(alice.getByLabel('Artist', { exact: true })).toHaveValue('Alice Band');
   await alice
     .getByLabel('Link to the license text')
     .fill('https://creativecommons.org/publicdomain/zero/1.0/');

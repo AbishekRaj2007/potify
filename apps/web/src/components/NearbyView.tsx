@@ -4,9 +4,11 @@ import { ALLOWED_LICENSES } from '@swarmplay/core';
 import { useCatalog } from '@/lib/catalog/store';
 import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useLobby } from '@/lib/lobby/lobby';
+import { useTaggedFiles } from '@/lib/music/tagged-files';
 import { usePublicSwarm } from '@/lib/lobby/public-swarm';
 import { usePublisher } from '@/lib/publisher/store';
 import { PublicSwarmSection } from './PublicSwarmSection';
+import { TaggedFiles } from './TaggedFiles';
 import { TrackList } from './TrackList';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -24,11 +26,8 @@ export function NearbyView() {
   const lobby = useLobby();
   const pub = usePublisher();
   const { nearbyTracks, channels, forgetNearby } = useCatalog();
-  const [file, setFile] = useState<File | null>(null);
+  const tagged = useTaggedFiles();
   const [form, setForm] = useState({
-    title: '',
-    artist: '',
-    album: '',
     license: 'CC-BY-4.0',
     licenseUrl: '',
     sourceUrl: '',
@@ -49,32 +48,38 @@ export function NearbyView() {
 
   async function share(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return setMsg({ ok: false, text: 'Choose an audio file first.' });
+    if (tagged.items.length === 0) return setMsg({ ok: false, text: 'Choose audio files first.' });
     setBusy(true);
-    setMsg({ ok: true, text: 'Preparing…' });
     await pub.ensureKeys(); // your identity on this network: a key generated here, kept in this browser
-    const r = await pub.addTrack(
-      file,
-      { ...form, seedNow: true },
-      (t) => setMsg({ ok: true, text: t }),
-      { nearby: true, public: alsoPublic },
-    );
-    if (r.ok) {
-      await useLobby.getState().publishOwn();
-      if (alsoPublic) await usePublicSwarm.getState().syncOwn();
+    let shared = 0;
+    for (const [i, it] of tagged.items.entries()) {
+      const label = `${i + 1} of ${tagged.items.length}`;
+      setMsg({ ok: true, text: `Preparing ${label}…` });
+      const r = await pub.addTrack(
+        it.file,
+        { ...form, title: it.title, artist: it.artist, album: it.album ?? '', seedNow: true },
+        (t) => setMsg({ ok: true, text: `${label}: ${t}` }),
+        { nearby: true, public: alsoPublic },
+      );
+      if (!r.ok) {
+        setBusy(false);
+        return setMsg({
+          ok: false,
+          text: `“${it.title}”: ${r.message ?? 'Could not share that file.'}`,
+        });
+      }
+      shared += 1;
     }
+    await useLobby.getState().publishOwn();
+    if (alsoPublic) await usePublicSwarm.getState().syncOwn();
     setBusy(false);
     setMsg({
-      ok: r.ok,
-      text: r.ok
-        ? `Sharing “${form.title}”. Keep this tab open so others can get it.`
-        : (r.message ?? 'Could not share that file.'),
+      ok: true,
+      text: `Sharing ${shared === 1 ? `“${tagged.items[0]?.title}”` : `${shared} songs`}. Keep this tab open so others can get them.`,
     });
-    if (r.ok) {
-      setFile(null);
-      setForm({ ...form, title: '', artist: '', album: '', attested: false });
-      (document.getElementById('nearby-file') as HTMLInputElement | null)?.form?.reset();
-    }
+    tagged.clear();
+    setForm({ ...form, attested: false });
+    (document.getElementById('nearby-file') as HTMLInputElement | null)?.form?.reset();
   }
 
   const set =
@@ -151,46 +156,12 @@ export function NearbyView() {
               placeholder="e.g. Abishek"
             />
           </label>
-          <label className="block text-sm">
-            Audio file (MP3, M4A, WAV, FLAC, OGG or WebM, up to 100 MB)
-            <input
-              id="nearby-file"
-              type="file"
-              accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm"
-              className="input mt-1"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Title
-            <input
-              className="input mt-1"
-              value={form.title}
-              onChange={set('title')}
-              maxLength={200}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Artist
-            <input
-              className="input mt-1"
-              value={form.artist}
-              onChange={set('artist')}
-              maxLength={200}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            Album (optional)
-            <input
-              className="input mt-1"
-              value={form.album}
-              onChange={set('album')}
-              maxLength={200}
-            />
-          </label>
+          <TaggedFiles
+            id="nearby-file"
+            items={tagged.items}
+            onPick={tagged.pick}
+            onEdit={tagged.edit}
+          />
           <fieldset className="space-y-3 rounded-lg border border-[var(--color-border)] p-3">
             <legend className="px-1 text-sm font-medium">License (required)</legend>
             <label className="block text-sm">

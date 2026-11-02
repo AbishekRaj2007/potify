@@ -22,8 +22,7 @@ test('public swarm: a song shared publicly reaches a device on another network, 
 
   await alice.getByLabel(/Your name on this network/).fill('Alice');
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
-  await alice.getByLabel('Title', { exact: true }).fill('Public Tone');
-  await alice.getByLabel('Artist', { exact: true }).fill('Alice Band');
+  await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone'); // read from the file
   await alice
     .getByLabel('Link to the license text')
     .fill('https://creativecommons.org/publicdomain/zero/1.0/');
@@ -40,13 +39,13 @@ test('public swarm: a song shared publicly reaches a device on another network, 
   await bob.goto('/nearby');
   await bob.getByRole('button', { name: 'Join the public swarm' }).click();
   const publicSection = bob.getByRole('region', { name: 'Public swarm' });
-  await expect(publicSection.getByRole('button', { name: 'Play Public Tone' })).toBeVisible({
+  await expect(publicSection.getByRole('button', { name: 'Play Nearby Tone' })).toBeVisible({
     timeout: 90_000,
   });
   await expect(publicSection.getByText(/Unverified/).first()).toBeVisible();
 
   // It plays from Alice's browser (no web seed exists for it).
-  await publicSection.getByRole('button', { name: 'Play Public Tone' }).click();
+  await publicSection.getByRole('button', { name: 'Play Nearby Tone' }).click();
   await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
     timeout: 60_000,
   });
@@ -57,7 +56,7 @@ test('public swarm: a song shared publicly reaches a device on another network, 
 
   // Blocking the sharer removes their songs and keeps them gone.
   await publicSection.getByRole('button', { name: 'Block' }).click();
-  await expect(publicSection.getByRole('button', { name: 'Play Public Tone' })).toHaveCount(0);
+  await expect(publicSection.getByRole('button', { name: 'Play Nearby Tone' })).toHaveCount(0);
 
   // A song NOT marked public is not in the public catalog: the lobby-only song stays out of the swarm.
   await expect(alice.getByText('You are sharing (1)')).toBeVisible();

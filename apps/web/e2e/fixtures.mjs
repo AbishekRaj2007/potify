@@ -110,6 +110,10 @@ function setup() {
     '+faststart',
     '-map_metadata',
     '-1',
+    '-metadata',
+    'title=Nearby Tone',
+    '-metadata',
+    'artist=Alice Band',
     join(work, 'convert', 'nearby.m4a'),
   ]);
   // A small TAGGED music folder (with a sub-folder and a non-audio file) for the welcome / My music tests.
