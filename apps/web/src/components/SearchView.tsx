@@ -25,10 +25,13 @@ const BROWSE: Array<{ label: string; href: string; color: string }> = [
 ];
 
 export function SearchView({ query = '' }: { query?: string }) {
-  const { tracks, nearbyTracks, ready } = useCatalog();
+  const { tracks, nearbyTracks, publicTracks, ready } = useCatalog();
   const current = usePlayer(currentTrack);
   const status = usePlayer((s) => s.status);
-  const all = useMemo(() => [...tracks, ...nearbyTracks], [tracks, nearbyTracks]);
+  const all = useMemo(
+    () => [...tracks, ...nearbyTracks, ...publicTracks],
+    [tracks, nearbyTracks, publicTracks],
+  );
   const shown = useMemo(() => searchTracks(all, query), [all, query]);
   const q = query.trim().slice(0, 100);
 
