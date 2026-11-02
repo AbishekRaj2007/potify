@@ -5,6 +5,7 @@ import { useCatalog } from '@/lib/catalog/store';
 import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useLobby } from '@/lib/lobby/lobby';
 import { usePublisher } from '@/lib/publisher/store';
+import { PublicSwarmSection } from './PublicSwarmSection';
 import { TrackList } from './TrackList';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -41,7 +42,7 @@ export function NearbyView() {
   }, [pub]);
 
   const mine = pub.tracks.filter((t) => t.nearby);
-  const publishers = channels.filter((c) => c.lobby);
+  const publishers = channels.filter((c) => c.lobby && !c.public);
   const joined = lobby.status === 'on';
 
   async function share(e: React.FormEvent) {
@@ -321,6 +322,7 @@ export function NearbyView() {
           </div>
         ) : null}
       </Section>
+      <PublicSwarmSection />
     </div>
   );
 }
