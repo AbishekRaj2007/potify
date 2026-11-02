@@ -15,9 +15,7 @@ export function PublicSwarmSection() {
 
   return (
     <section className="bg-surface space-y-3 rounded-lg p-5" aria-label="Public swarm">
-      <h2 className="text-xl font-bold tracking-tight">
-        4. The public swarm ({publicTracks.length})
-      </h2>
+      <h2 className="text-xl font-bold tracking-tight">The public swarm ({publicTracks.length})</h2>
       <p className="text-muted text-xs">
         Everyone who joins, anywhere, is put in a room automatically (rooms hold about 24 devices;
         new ones open as people arrive). You see what members choose to share publicly. Members can

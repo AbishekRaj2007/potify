@@ -20,7 +20,6 @@ test('public swarm: a song shared publicly reaches a device on another network, 
   await alice.getByRole('button', { name: 'Join the public swarm' }).click();
   await expect(alice.getByTestId('public-status')).toContainText('In room 0', { timeout: 60_000 });
 
-  await alice.getByLabel(/Your name on this network/).fill('Alice');
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
   await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone'); // read from the file
   await alice
@@ -28,8 +27,8 @@ test('public swarm: a song shared publicly reaches a device on another network, 
     .fill('https://creativecommons.org/publicdomain/zero/1.0/');
   await alice.getByLabel('Where it came from').fill('https://example.org/alice');
   await alice.getByLabel(/I have the right to share/).check();
-  await alice.getByLabel(/Also offer this song to the/).check();
-  await alice.getByRole('button', { name: 'Share on this network' }).click();
+  await alice.getByLabel(/Also offer them to the public swarm/).check();
+  await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({
     timeout: 40_000,
   });

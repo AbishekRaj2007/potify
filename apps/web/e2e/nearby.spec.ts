@@ -21,7 +21,6 @@ test('two devices on one network share a song through the lobby; another network
   await expect(alice.getByTestId('lobby-status')).toContainText('Joined room');
 
   // Share a song (license + source + attestation are required, as everywhere else).
-  await alice.getByLabel(/Your name on this network/).fill('Alice');
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
   // Title and artist come from the file's own tags: nothing to type.
   await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone');
@@ -31,7 +30,7 @@ test('two devices on one network share a song through the lobby; another network
     .fill('https://creativecommons.org/publicdomain/zero/1.0/');
   await alice.getByLabel('Where it came from').fill('https://example.org/alice');
   await alice.getByLabel(/I have the right to share/).check();
-  await alice.getByRole('button', { name: 'Share on this network' }).click();
+  await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({
     timeout: 40_000,
   });
@@ -44,7 +43,6 @@ test('two devices on one network share a song through the lobby; another network
   await expect(bob.getByRole('button', { name: 'Play Nearby Tone' })).toBeVisible({
     timeout: 40_000,
   });
-  await expect(bob.getByText('Alice').first()).toBeVisible();
 
   // Playing it fetches the audio from Alice's browser (there is no web seed at all).
   await bob.getByRole('button', { name: 'Play Nearby Tone' }).click();

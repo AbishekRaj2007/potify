@@ -2,6 +2,8 @@
 import { useCallback, useState } from 'react';
 import { readFileTags, type FileDetails } from './tags';
 
+const AUDIO_EXT = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|webm)$/i;
+
 export interface TaggedFile extends FileDetails {
   file: File;
 }
@@ -10,7 +12,8 @@ export interface TaggedFile extends FileDetails {
 export function useTaggedFiles() {
   const [items, setItems] = useState<TaggedFile[]>([]);
   const pick = useCallback(async (list: FileList | null) => {
-    const files = [...(list ?? [])].slice(0, 50);
+    // A picked folder can hold covers, notes, etc.: keep only audio.
+    const files = [...(list ?? [])].filter((f) => AUDIO_EXT.test(f.name)).slice(0, 200);
     const read = await Promise.all(
       files.map(async (file) => ({ file, ...(await readFileTags(file).catch(() => null)) })),
     );
