@@ -347,11 +347,14 @@ export const usePublisher = create<PublisherState>((set, get) => {
           licenseUrl: meta.licenseUrl.trim(),
           sourceUrl: meta.sourceUrl.trim(),
         };
-        await idbPut(
-          'publisher_files',
-          p.sha256,
-          new Blob([p.bytes as unknown as BlobPart], { type: 'audio/mp4' }),
-        );
+        // Songs shared nearby/publicly live in the cache (CacheManager), so a second copy would only double the
+        // storage. Only songs meant for a hosted catalog need the packaged file kept for export. Stored as bytes, not a
+        // Blob, because Safari often fails to store Blobs in IndexedDB.
+        if (!opts?.nearby)
+          await idbPut('publisher_files', p.sha256, {
+            type: 'audio/mp4',
+            bytes: p.bytes.slice().buffer,
+          });
         set({
           tracks: [
             ...get().tracks,
@@ -468,12 +471,17 @@ export const usePublisher = create<PublisherState>((set, get) => {
       for (const pt of tracks) {
         let t = pt.track;
         if (pt.hasFile) {
-          const blob = await idbGet<Blob>('publisher_files', t.sha256);
-          if (!blob)
+          const stored = await idbGet<Blob | { type: string; bytes: ArrayBuffer }>(
+            'publisher_files',
+            t.sha256,
+          );
+          if (!stored)
             throw new Error(
               `The audio file for "${t.title}" is missing from this browser. Remove it and add it again.`,
             );
-          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const bytes = new Uint8Array(
+            stored instanceof Blob ? await stored.arrayBuffer() : stored.bytes,
+          );
           // Re-package with the CURRENT hosting address so the web seed URL inside the torrent is right.
           const { torrent } = await buildTorrent(bytes, t.sha256, `${base}/${t.sha256}.m4a`);
           t = {

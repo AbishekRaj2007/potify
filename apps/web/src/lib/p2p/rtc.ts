@@ -24,11 +24,22 @@ import { publicEnv } from '../env';
  * Loaded lazily so the library is only downloaded when this path is used.
  */
 const load = () => import('trystero/nostr');
+/**
+ * Relays used to introduce peers. The library's built-in list contains relays that are dead or whose certificates
+ * fail (seen in practice), and every failed one is noise and lost chances to connect, so we name a few large, long-lived
+ * public relays ourselves. Override with NEXT_PUBLIC_NOSTR_RELAYS (e.g. your own relay).
+ */
+const DEFAULT_RELAYS = [
+  'wss://relay.damus.io',
+  'wss://nos.lol',
+  'wss://relay.primal.net',
+  'wss://relay.snort.social',
+];
+const relayUrls = publicEnv.nostrRelays.length > 0 ? publicEnv.nostrRelays : DEFAULT_RELAYS;
 const config = {
   appId: RTC_APP_ID,
   maxReceiveBytes: RTC_MAX_FILE_BYTES + 1024 * 1024,
-  // Your own relay (or a local one for tests) when configured; otherwise the library's public relays.
-  ...(publicEnv.nostrRelays.length > 0 ? { relayConfig: { urls: publicEnv.nostrRelays } } : {}),
+  relayConfig: { urls: relayUrls, redundancy: relayUrls.length },
 };
 const FILE = 'file'; // action name for "send me the song of this room"
 /** How long to wait for a peer to show up in the song's room before giving up (relays plus the WebRTC handshake take a few seconds). */

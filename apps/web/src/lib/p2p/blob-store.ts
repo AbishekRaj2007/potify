@@ -58,11 +58,15 @@ class OpfsBlobStore implements BlobStore {
 
 class IdbBlobStore implements BlobStore {
   readonly kind = 'idb' as const;
+  // Stored as raw bytes, not a Blob: Safari/WebKit often fails to store Blobs in IndexedDB ("Error preparing Blob/File
+  // data to be stored in object store"), while an ArrayBuffer is reliable everywhere. Old Blob rows are still read.
   async write(name: string, data: Uint8Array, type: string) {
-    await idbPut('blobs', name, new Blob([data as unknown as BlobPart], { type }));
+    await idbPut('blobs', name, { type, bytes: data.slice().buffer });
   }
   async read(name: string) {
-    return (await idbGet<Blob>('blobs', name)) ?? null;
+    const v = await idbGet<Blob | { type: string; bytes: ArrayBuffer }>('blobs', name);
+    if (!v) return null;
+    return v instanceof Blob ? v : new Blob([v.bytes], { type: v.type });
   }
   async remove(name: string) {
     await idbDelete('blobs', name);

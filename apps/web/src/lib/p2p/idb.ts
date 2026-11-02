@@ -64,8 +64,10 @@ function run<T>(
         const tx = db.transaction(store, mode);
         const req = fn(tx.objectStore(store));
         tx.oncomplete = () => resolve(req.result);
-        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+        const why = () =>
+          tx.error ? `${tx.error.name}: ${tx.error.message}` : 'the browser gave no reason';
+        tx.onerror = () => reject(new Error(`Your browser could not save data (${why()}).`));
+        tx.onabort = () => reject(new Error(`Your browser cancelled saving data (${why()}).`));
       }),
   );
 }
