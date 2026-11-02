@@ -15,7 +15,7 @@ const greeting = (h: number) =>
 
 /** Home: greeting, quick-play tiles, shelves, then the whole library as a table. */
 export function HomeView() {
-  const { tracks, nearbyTracks, ready } = useCatalog();
+  const { tracks, nearbyTracks, publicTracks, ready } = useCatalog();
   const local = useLocalLibrary();
   const current = usePlayer(currentTrack);
   const status = usePlayer((s) => s.status);
@@ -27,7 +27,12 @@ export function HomeView() {
 
   const mine = useMemo(() => local.tracks.map(toCatalogTrack), [local.tracks]);
   const quick = tracks.slice(0, 6);
-  const empty = ready && tracks.length === 0 && nearbyTracks.length === 0 && mine.length === 0;
+  const empty =
+    ready &&
+    tracks.length === 0 &&
+    nearbyTracks.length === 0 &&
+    publicTracks.length === 0 &&
+    mine.length === 0;
 
   return (
     <>
@@ -114,6 +119,20 @@ export function HomeView() {
               subtitle={t.artist}
               href={`/track/${t.id}`}
               onPlay={() => void getPlayer()?.play(t, nearbyTracks)}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {publicTracks.length > 0 ? (
+        <Shelf title="Public swarm (unverified)" href="/nearby">
+          {publicTracks.slice(0, 12).map((t) => (
+            <TrackCard
+              key={t.id}
+              track={t}
+              subtitle={t.artist}
+              href={`/track/${t.id}`}
+              onPlay={() => void getPlayer()?.play(t, publicTracks)}
             />
           ))}
         </Shelf>

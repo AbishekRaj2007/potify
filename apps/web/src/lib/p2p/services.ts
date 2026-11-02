@@ -12,6 +12,8 @@ import {
 import { createBrowserSwarmTransport } from './browser-transport';
 import { BrowserCacheStorage } from './cache-storage';
 import { idbGet } from './idb';
+import { createRtcTransport } from './rtc';
+import { probeTrackers, torrentsBlocked } from './tracker-probe';
 import { SeedingController } from './seeding';
 import { useSettings } from './settings-store';
 import { BrowserTrackCache } from './track-cache';
@@ -77,11 +79,15 @@ async function create(): Promise<Services> {
   const seeding = new SeedingController(cache);
   await seeding.init();
 
+  void probeTrackers(); // learn early whether this network blocks torrent trackers (decides the peer path order)
+
   const reportListeners = new Set<(r: FetchReport) => void>();
 
   const fetcher = new TrackFetcher({
     cache: new BrowserTrackCache(cache),
     swarm: createBrowserSwarmTransport(),
+    rtc: createRtcTransport(),
+    preferRtc: torrentsBlocked,
     http: createHttpTransport(),
     isBlocked: (h) => useCatalog.getState().blocked.has(h),
     sha256: sha256Hex,

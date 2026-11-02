@@ -68,6 +68,7 @@ Keep **business logic in `packages/core`** so the web app, seeder, and simulator
 pnpm install                # install all workspaces
 pnpm dev                    # run the web app (apps/web) on http://localhost:3100
 pnpm tracker                # local WebSocket tracker on :8000 (dev only)
+pnpm relay                  # tiny local Nostr relay on :8001 (tests; set NEXT_PUBLIC_NOSTR_RELAYS=ws://localhost:8001)
 pnpm seeder                 # run the local seeder (apps/seeder)
 pnpm test                   # unit + property tests (Vitest)
 pnpm test:e2e               # Playwright E2E

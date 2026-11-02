@@ -1,6 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import {
+  PUBLIC_LIMITS,
   verifyManifest,
   type CatalogTrack,
   type ChannelInfo,
@@ -21,6 +22,8 @@ export interface ChannelRecord {
   builtin: boolean;
   /** Heard from someone on the same network (the nearby lobby), not subscribed to by address. */
   lobby?: boolean;
+  /** ...and specifically from the opt-in public swarm (strangers anywhere), which gets stricter limits and an "unverified" label. */
+  public?: boolean;
   seq: number;
   signed: SignedManifest | null;
   lastFetchedAt: number | null;
@@ -34,6 +37,8 @@ interface CatalogState {
   tracks: CatalogTrack[];
   /** Songs shared by people on the same network. A separate list: nobody vouched for these in advance. */
   nearbyTracks: CatalogTrack[];
+  /** Songs from the public swarm: strangers anywhere. Kept apart from nearby songs and labelled unverified. */
+  publicTracks: CatalogTrack[];
   /** infohash -> channel info (used for the "report" link). */
   channelOf: Record<string, ChannelInfo>;
   blocked: ReadonlySet<string>;
@@ -42,6 +47,8 @@ interface CatalogState {
   addChannel(manifestUrl: string, publicKey: string): Promise<{ ok: boolean; message?: string }>;
   /** A catalog arrived from a nearby device. `changed` tells the caller whether it is news worth passing on. */
   ingestNearby(raw: unknown, ownKey?: string): Promise<{ ok: boolean; changed: boolean }>;
+  /** A catalog arrived from the public swarm (stricter limits than nearby). */
+  ingestPublic(raw: unknown, ownKey?: string): Promise<{ ok: boolean; changed: boolean }>;
   forgetNearby(publicKey: string, ignore?: boolean): Promise<void>;
   removeChannel(publicKey: string): Promise<void>;
 }
@@ -87,6 +94,7 @@ async function update(rec: ChannelRecord): Promise<ChannelRecord> {
 async function derive(channels: ChannelRecord[]) {
   const tracks: CatalogTrack[] = [];
   const nearbyTracks: CatalogTrack[] = [];
+  const publicTracks: CatalogTrack[] = [];
   const channelOf: Record<string, ChannelInfo> = {};
   const blocked = new Set<string>();
   const seen = new Set<string>();
@@ -97,18 +105,20 @@ async function derive(channels: ChannelRecord[]) {
   // applies to everything, nearby songs included. Nearby publishers are strangers and get no such power.
   for (const { rec, v } of verified)
     if (v.ok && !rec.lobby) v.value.blocked.forEach((h) => blocked.add(h));
-  for (const lobby of [false, true]) {
+  // Order matters for duplicates: subscribed channels win, then nearby (someone on your network), then the public swarm.
+  const rank = (r: ChannelRecord) => (r.public ? 2 : r.lobby ? 1 : 0);
+  for (const level of [0, 1, 2]) {
     for (const { rec, v } of verified) {
-      if (!v.ok || Boolean(rec.lobby) !== lobby) continue;
+      if (!v.ok || rank(rec) !== level) continue;
       for (const t of v.value.tracks) {
         if (seen.has(t.infohash) || blocked.has(t.sha256)) continue;
         seen.add(t.infohash);
-        (lobby ? nearbyTracks : tracks).push(t);
+        (level === 2 ? publicTracks : level === 1 ? nearbyTracks : tracks).push(t);
         channelOf[t.infohash] = v.value.manifest.channel;
       }
     }
   }
-  return { tracks, nearbyTracks, channelOf, blocked: blocked as ReadonlySet<string> };
+  return { tracks, nearbyTracks, publicTracks, channelOf, blocked: blocked as ReadonlySet<string> };
 }
 
 async function builtin(): Promise<ChannelRecord | null> {
@@ -145,12 +155,59 @@ export const useCatalog = create<CatalogState>((set, get) => {
   const persist = (rec: ChannelRecord) =>
     idbPut('channels', rec.publicKey, rec).catch(() => undefined);
 
+  /** Shared by the nearby lobby and the public swarm; `isPublic` selects the stricter limits and the origin label. */
+  const ingestLobby = async (
+    raw: unknown,
+    ownKey: string | undefined,
+    isPublic: boolean,
+  ): Promise<{ ok: boolean; changed: boolean }> => {
+    const MAX_CHANNELS = isPublic ? PUBLIC_LIMITS.maxChannels : 50;
+    const MAX_TRACKS = isPublic ? PUBLIC_LIMITS.maxTracksPerChannel : 300;
+    const key = (raw as { manifest?: { channel?: { publicKey?: unknown } } } | null)?.manifest
+      ?.channel?.publicKey;
+    if (typeof key !== 'string' || !KEY_RE.test(key) || key === ownKey)
+      return { ok: false, changed: false };
+    const ignored = ((await idbGet<string[]>('settings', 'nearbyIgnored').catch(() => undefined)) ??
+      []) as string[];
+    if (ignored.includes(key)) return { ok: false, changed: false };
+    const existing = get().channels.find((c) => c.publicKey === key);
+    if (existing && !existing.lobby) return { ok: false, changed: false }; // a subscribed channel keeps its own, pinned, source
+    // Someone on your own network outranks the same key arriving from strangers.
+    if (existing && isPublic && !existing.public) return { ok: false, changed: false };
+    if (
+      !existing &&
+      get().channels.filter((c) => c.lobby && Boolean(c.public) === isPublic).length >= MAX_CHANNELS
+    )
+      return { ok: false, changed: false };
+    // Trust on first use: the key is whatever the sender claims, so this only proves the catalog is intact and
+    // really from that key, never that the publisher is honest. Licenses and sources are still required per song.
+    const v = await verifyManifest(raw, key);
+    if (!v.ok || v.value.tracks.length > MAX_TRACKS) return { ok: false, changed: false };
+    if (existing && v.value.manifest.seq <= existing.seq) return { ok: true, changed: false };
+    const rec: ChannelRecord = {
+      publicKey: key,
+      name: v.value.manifest.channel.name,
+      manifestUrl: '',
+      builtin: false,
+      lobby: true,
+      public: isPublic || undefined,
+      seq: v.value.manifest.seq,
+      signed: raw as SignedManifest,
+      lastFetchedAt: Date.now(),
+      lastError: null,
+    };
+    await persist(rec);
+    await commit([...get().channels.filter((c) => c.publicKey !== key), rec]);
+    return { ok: true, changed: true };
+  };
+
   return {
     ready: false,
     refreshing: false,
     channels: [],
     tracks: [],
     nearbyTracks: [],
+    publicTracks: [],
     channelOf: {},
     blocked: new Set(),
 
@@ -222,41 +279,8 @@ export const useCatalog = create<CatalogState>((set, get) => {
       return { ok: true };
     },
 
-    async ingestNearby(raw, ownKey) {
-      const MAX_NEARBY_CHANNELS = 50;
-      const MAX_NEARBY_TRACKS = 300;
-      const key = (raw as { manifest?: { channel?: { publicKey?: unknown } } } | null)?.manifest
-        ?.channel?.publicKey;
-      if (typeof key !== 'string' || !KEY_RE.test(key) || key === ownKey)
-        return { ok: false, changed: false };
-      const ignored = ((await idbGet<string[]>('settings', 'nearbyIgnored').catch(
-        () => undefined,
-      )) ?? []) as string[];
-      if (ignored.includes(key)) return { ok: false, changed: false };
-      const existing = get().channels.find((c) => c.publicKey === key);
-      if (existing && !existing.lobby) return { ok: false, changed: false }; // a subscribed channel keeps its own, pinned, source
-      if (!existing && get().channels.filter((c) => c.lobby).length >= MAX_NEARBY_CHANNELS)
-        return { ok: false, changed: false };
-      // Trust on first use: the key is whatever the sender claims, so this only proves the catalog is intact and
-      // really from that key, never that the publisher is honest. Licenses and sources are still required per song.
-      const v = await verifyManifest(raw, key);
-      if (!v.ok || v.value.tracks.length > MAX_NEARBY_TRACKS) return { ok: false, changed: false };
-      if (existing && v.value.manifest.seq <= existing.seq) return { ok: true, changed: false };
-      const rec: ChannelRecord = {
-        publicKey: key,
-        name: v.value.manifest.channel.name,
-        manifestUrl: '',
-        builtin: false,
-        lobby: true,
-        seq: v.value.manifest.seq,
-        signed: raw as SignedManifest,
-        lastFetchedAt: Date.now(),
-        lastError: null,
-      };
-      await persist(rec);
-      await commit([...get().channels.filter((c) => c.publicKey !== key), rec]);
-      return { ok: true, changed: true };
-    },
+    ingestNearby: (raw, ownKey) => ingestLobby(raw, ownKey, false),
+    ingestPublic: (raw, ownKey) => ingestLobby(raw, ownKey, true),
 
     async forgetNearby(publicKey, ignore = false) {
       await idbDelete('channels', publicKey).catch(() => undefined);

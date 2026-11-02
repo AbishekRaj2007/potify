@@ -4,7 +4,9 @@ import { ALLOWED_LICENSES } from '@swarmplay/core';
 import { useCatalog } from '@/lib/catalog/store';
 import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useLobby } from '@/lib/lobby/lobby';
+import { usePublicSwarm } from '@/lib/lobby/public-swarm';
 import { usePublisher } from '@/lib/publisher/store';
+import { PublicSwarmSection } from './PublicSwarmSection';
 import { TrackList } from './TrackList';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -34,6 +36,7 @@ export function NearbyView() {
   });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [alsoPublic, setAlsoPublic] = useState(false);
 
   useEffect(() => {
     void pub.load();
@@ -41,7 +44,7 @@ export function NearbyView() {
   }, [pub]);
 
   const mine = pub.tracks.filter((t) => t.nearby);
-  const publishers = channels.filter((c) => c.lobby);
+  const publishers = channels.filter((c) => c.lobby && !c.public);
   const joined = lobby.status === 'on';
 
   async function share(e: React.FormEvent) {
@@ -54,9 +57,12 @@ export function NearbyView() {
       file,
       { ...form, seedNow: true },
       (t) => setMsg({ ok: true, text: t }),
-      { nearby: true },
+      { nearby: true, public: alsoPublic },
     );
-    if (r.ok) await useLobby.getState().publishOwn();
+    if (r.ok) {
+      await useLobby.getState().publishOwn();
+      if (alsoPublic) await usePublicSwarm.getState().syncOwn();
+    }
     setBusy(false);
     setMsg({
       ok: r.ok,
@@ -111,9 +117,10 @@ export function NearbyView() {
         </div>
         {joined && lobby.trackers && lobby.trackers.reachable === 0 ? (
           <p role="alert" className="text-warn text-sm">
-            This network is blocking the introduction service (0 of {lobby.trackers.total} trackers
-            reachable). Schools, offices and some public wifi filter these. Other devices on this
-            network can&apos;t be found from here; try another network, or mobile data.
+            This network blocks torrent trackers (0 of {lobby.trackers.total} reachable), which
+            schools and offices often do. Nearby falls back to finding devices through Nostr relays
+            over normal HTTPS. If no device shows up, the firewall is also blocking WebRTC; try
+            another network or mobile data.
           </p>
         ) : null}
         {lobby.error ? (
@@ -123,11 +130,12 @@ export function NearbyView() {
         ) : null}
         <p className="text-muted text-xs">
           How it works and what it reveals: your browser asks a public STUN server for your
-          network&apos;s public address and uses a hash of it as the room name; a public tracker
-          introduces devices that arrive at the same room. Devices on the same network (or sharing
-          one carrier-level address) can then connect, see which songs you share, and see your
-          connection&apos;s address, as with any peer-to-peer connection. If a wifi network isolates
-          its devices from each other, the lobby can&apos;t connect them.
+          network&apos;s public address (or, if STUN is blocked, a public HTTPS service) and uses a
+          hash of it as the room name; a public tracker or Nostr relay introduces devices that
+          arrive at the same room. Devices on the same network (or sharing one carrier-level
+          address) can then connect, see which songs you share, and see your connection&apos;s
+          address, as with any peer-to-peer connection. If a wifi network isolates its devices from
+          each other, the lobby can&apos;t connect them.
         </p>
       </Section>
 
@@ -229,6 +237,18 @@ export function NearbyView() {
                 correct.
               </span>
             </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="accent-accent mt-1 h-4 w-4"
+                checked={alsoPublic}
+                onChange={(e) => setAlsoPublic(e.target.checked)}
+              />
+              <span>
+                Also offer this song to the <strong>public swarm</strong> (anyone, anywhere who has
+                joined it). Off by default; you can change it per song below.
+              </span>
+            </label>
           </fieldset>
           <button className="btn btn-primary" disabled={busy}>
             Share on this network
@@ -258,11 +278,22 @@ export function NearbyView() {
                     {t.track.title} <span className="text-muted">· {t.track.artist}</span>
                   </span>
                   <button
+                    className="text-muted hover:text-fg text-xs underline"
+                    onClick={() =>
+                      void pub
+                        .setPublic(t.track.infohash, !t.public)
+                        .then(() => usePublicSwarm.getState().syncOwn())
+                    }
+                  >
+                    {t.public ? 'Public: stop' : 'Make public'}
+                  </button>
+                  <button
                     className="text-bad text-xs underline"
                     onClick={() =>
                       void pub
                         .removeTrack(t.track.infohash)
                         .then(() => useLobby.getState().publishOwn())
+                        .then(() => usePublicSwarm.getState().syncOwn())
                     }
                   >
                     Stop sharing
@@ -319,6 +350,7 @@ export function NearbyView() {
           </div>
         ) : null}
       </Section>
+      <PublicSwarmSection />
     </div>
   );
 }

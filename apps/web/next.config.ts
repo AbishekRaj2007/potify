@@ -26,8 +26,15 @@ const trackerOrigins = list(process.env.NEXT_PUBLIC_TRACKERS ?? 'ws://localhost:
     return null;
   }
 });
+const relayOrigins = list(process.env.NEXT_PUBLIC_NOSTR_RELAYS).map((t) => {
+  try {
+    return new URL(t).origin.replace(/^http/, 'ws');
+  } catch {
+    return null;
+  }
+});
 const dev = isDev ? ['http://localhost:*', 'ws://localhost:*', 'http://127.0.0.1:*'] : [];
-const connectSrc = ["'self'", 'blob:', 'https:', 'wss:', ...trackerOrigins, ...dev]
+const connectSrc = ["'self'", 'blob:', 'https:', 'wss:', ...trackerOrigins, ...relayOrigins, ...dev]
   .filter(Boolean)
   .join(' ');
 const mediaSrc = ["'self'", 'blob:', 'https:', ...(isDev ? ['http://localhost:*'] : [])].join(' ');

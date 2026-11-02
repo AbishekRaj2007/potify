@@ -9,8 +9,11 @@ const fmt = (s: number) =>
   s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '';
 
 export function TrackView({ id }: { id: string }) {
-  const { tracks, nearbyTracks, channelOf, ready } = useCatalog();
-  const track = tracks.find((t) => t.id === id) ?? nearbyTracks.find((t) => t.id === id);
+  const { tracks, nearbyTracks, publicTracks, channelOf, ready } = useCatalog();
+  const track =
+    tracks.find((t) => t.id === id) ??
+    nearbyTracks.find((t) => t.id === id) ??
+    publicTracks.find((t) => t.id === id);
   if (!ready) return <p className="text-muted">Loading…</p>;
   if (!track)
     return (

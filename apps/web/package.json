@@ -23,6 +23,7 @@
     "parse-torrent": "^11.0.24",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "trystero": "0.26.0",
     "webtorrent": "^3.0.21",
     "zustand": "^5.0.16"
   },

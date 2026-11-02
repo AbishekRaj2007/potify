@@ -19,3 +19,7 @@ export * from './fetch/http-transport';
 export * from './replica-tick';
 export * from './lobby';
 export * from './tags';
+export * from './rtc';
+export * from './shards';
+export * from './public-limits';
+export * from './public-swarm';

@@ -181,3 +181,30 @@ Requested: make the web app look like Spotify's web player. Built in 11 small st
 - **Stable accessible names.** The browser tests find controls by their names, so the redesign kept them (and added a `data-testid` on table rows because Home now shows a song in several places).
 - **Bugs found while checking pages in a real browser** (not UI bugs, but real): the `play_log` IndexedDB store had never been created, so play stats were silently never recorded; and the folder picker rendered different HTML on server and client. Both fixed with a schema bump to v5 and a test that every store exists.
 - Screenshots in `docs/screenshots` are taken from the running app with the dev-only controls hidden.
+
+## 0022: A second peer path that does not use BitTorrent (Nostr relays + WebRTC)
+
+**Context.** Firewalls such as Fortinet block BitTorrent trackers (and their signalling), so devices on those networks never found each other and the Nearby lobby stayed empty. The HTTPS web seed kept working, so playback was fine; only device-to-device sharing broke.
+
+**Decision.** Add `trystero` (Nostr strategy). Peers meet through Nostr relays (`wss://` on 443, like normal web traffic), then move data over a direct WebRTC data channel.
+
+- Songs: one room per song (`song:<infohash>`). Holders join the rooms of the songs they cache; a downloader asks the first peer that answers for the whole file. The SHA-256 check still gates what is cached or played, so a lying peer cannot poison the cache.
+- Nearby lobby: also joins a Nostr room named from the hashed network address, running the same `LobbyNode` through an `RtcWire` adapter (`packages/core/src/rtc.ts`). The torrent route stays on beside it; either one is enough.
+- Fetch order: cache, then peers, then web seed, as before. The Nostr path is tried first only for tracks with no web seed (nothing else could serve them) or when a tracker probe says torrents are blocked here; otherwise it would add seconds of discovery to every cold play.
+- The public address lookup falls back to an HTTPS service when STUN (UDP) is blocked.
+
+**Trade-offs.** The whole file comes from one peer and plays once it has fully arrived (no streaming or multi-peer swarming). Public relays are rate-limited and can disappear; a relay sees the room name (a song's infohash, or the hash of a network address). A firewall that also blocks WebRTC defeats this path, and only an HTTPS relay server would help then. One new dependency: `trystero`, for relay signalling and WebRTC room handling, which we would otherwise have to write ourselves.
+
+## 0023: The public swarm (opt-in, one logical lobby split into automatic rooms)
+
+**Context.** Nearby only connects devices on one network. The goal is that anyone, anywhere, who opts in shares one pool of songs, without picking rooms or sharing codes.
+
+**Decision.**
+- Songs already have global per-song rooms (0022), so any device that holds or wants a song meets the others regardless of network. What was missing was discovery of what other people share.
+- New: a public lobby for signed catalogs, split into numbered rooms ("shards", `public:0`, `public:1`, ...). `PublicSwarm` (core) joins shard 0; once its peers have connected, `decideShard` moves it up if the room is full (cap 24, because a WebRTC mesh gets heavy beyond a few dozen peers) or back down when its room has emptied and the lower one has space. Pure rule plus a coordinator tested with a fake world.
+- Opt-in everywhere: a welcome-card choice and a Nearby-page section; off until chosen. Sharing a song publicly is a separate per-song choice, off by default; a song's license, source and rights attestation are required exactly as for nearby sharing.
+- Strangers get stricter handling than nearby: at most 100 catalogs and 100 songs per catalog (nearby: 50 and 300), a per-peer token bucket on catalog messages, a separate "public" list on Home and in Search, an "unverified" label, and a Block button. A catalog from your own network outranks the same publisher heard publicly. Subscribed channels' blocklists still apply to everything; public publishers cannot block anything.
+- Manifests are still verified (signature, license and source per entry, rollback protection). That proves a catalog is intact and from its key, not that the publisher is honest.
+
+**Trade-offs.** Public members can see each other's IP addresses (inherent to WebRTC), and the notices say so. Shards are best-effort: two devices that start at the same moment can both land in a nearly full room, and catalogs only spread inside a shard (songs do not depend on it). Public Nostr relays rate-limit and come and go, so the relay list is configurable (`NEXT_PUBLIC_NOSTR_RELAYS`), and E2E tests use a tiny local relay (`pnpm relay`) instead of the internet so they are deterministic.
+

@@ -24,6 +24,7 @@ const fmt = (s: number) => {
 
 const TRANSPORT_LABEL = {
   cache: 'from your device',
+  rtc: 'from a nearby peer',
   swarm: 'from the swarm',
   http: 'from the web seed',
 } as const;

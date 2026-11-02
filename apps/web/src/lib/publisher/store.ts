@@ -28,6 +28,8 @@ export interface PubTrack {
   exported: boolean;
   /** Shared with people on the same network (the nearby lobby) instead of being exported to a site. */
   nearby?: boolean;
+  /** Also offered to the public swarm (strangers anywhere). Off by default: it is a separate, deliberate choice per song. */
+  public?: boolean;
 }
 
 export interface PubConfig {
@@ -69,10 +71,15 @@ interface PublisherState {
   /** Version counter and display name of the catalog we share on the nearby lobby. */
   nearbySeq: number;
   nearbyName: string;
+  /** Version counter of the catalog we share on the public swarm. */
+  publicSeq: number;
   load(): Promise<void>;
   ensureKeys(): Promise<PubKeys>;
   setNearbyName(name: string): Promise<void>;
   buildNearbyManifest(): Promise<SignedManifest | null>;
+  /** Signed catalog of only the songs marked public (null until one ever was). An empty newer one retracts them. */
+  buildPublicManifest(): Promise<SignedManifest | null>;
+  setPublic(infohash: string, on: boolean): Promise<void>;
   createKeys(): Promise<void>;
   importKeys(json: string): Promise<{ ok: boolean; message?: string }>;
   setConfig(patch: Partial<PubConfig>): Promise<void>;
@@ -80,7 +87,7 @@ interface PublisherState {
     file: File,
     meta: AddMeta,
     onStatus?: (s: string) => void,
-    opts?: { nearby?: boolean },
+    opts?: { nearby?: boolean; public?: boolean },
   ): Promise<{ ok: boolean; message?: string }>;
   removeTrack(infohash: string): Promise<void>;
   setBlocked(list: string[]): Promise<void>;
@@ -115,8 +122,16 @@ const trimBase = (s: string) => s.trim().replace(/\/+$/, '');
 
 export const usePublisher = create<PublisherState>((set, get) => {
   const save = async () => {
-    const { config, tracks, blocked, lastSeq, nearbySeq, nearbyName } = get();
-    await idbPut('publisher', 'state', { config, tracks, blocked, lastSeq, nearbySeq, nearbyName });
+    const { config, tracks, blocked, lastSeq, nearbySeq, nearbyName, publicSeq } = get();
+    await idbPut('publisher', 'state', {
+      config,
+      tracks,
+      blocked,
+      lastSeq,
+      nearbySeq,
+      nearbyName,
+      publicSeq,
+    });
   };
 
   return {
@@ -130,6 +145,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
     lastSeq: 0,
     nearbySeq: 0,
     nearbyName: '',
+    publicSeq: 0,
 
     async load() {
       if (get().loaded) return;
@@ -141,6 +157,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
         lastSeq: number;
         nearbySeq?: number;
         nearbyName?: string;
+        publicSeq?: number;
       }>('publisher', 'state').catch(() => undefined);
       const gh = await idbGet<{ cfg: GithubConfig; token?: string }>('publisher', 'github').catch(
         () => undefined,
@@ -160,6 +177,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
         lastSeq: st?.lastSeq ?? 0,
         nearbySeq: st?.nearbySeq ?? 0,
         nearbyName: st?.nearbyName ?? '',
+        publicSeq: st?.publicSeq ?? 0,
       });
     },
 
@@ -194,6 +212,35 @@ export const usePublisher = create<PublisherState>((set, get) => {
       set({ nearbySeq: seq });
       await save();
       return signManifest(manifest, keys.privateKey);
+    },
+
+    async buildPublicManifest() {
+      const { keys, tracks, nearbyName } = get();
+      if (!keys) return null;
+      const mine = tracks.filter((t) => t.nearby && t.public && t.hasFile);
+      if (mine.length === 0 && get().publicSeq === 0) return null;
+      const seq = get().publicSeq + 1;
+      const manifest: Manifest = {
+        v: 1,
+        channel: { name: nearbyName.trim() || 'A member', publicKey: keys.publicKey },
+        seq,
+        updatedAt: new Date().toISOString(),
+        // Same as nearby: no URLs, these songs live only in the browsers that hold them.
+        tracks: mine.map((t) => ({ ...t.track, webSeedUrl: undefined, torrentUrl: undefined })),
+        blocked: [],
+      };
+      set({ publicSeq: seq });
+      await save();
+      return signManifest(manifest, keys.privateKey);
+    },
+
+    async setPublic(infohash, on) {
+      set({
+        tracks: get().tracks.map((t) =>
+          t.track.infohash === infohash && t.nearby ? { ...t, public: on || undefined } : t,
+        ),
+      });
+      await save();
     },
 
     async createKeys() {
@@ -308,7 +355,13 @@ export const usePublisher = create<PublisherState>((set, get) => {
         set({
           tracks: [
             ...get().tracks,
-            { track, hasFile: true, exported: false, nearby: opts?.nearby },
+            {
+              track,
+              hasFile: true,
+              exported: false,
+              nearby: opts?.nearby,
+              public: opts?.public && opts?.nearby ? true : undefined,
+            },
           ],
         });
         await save();

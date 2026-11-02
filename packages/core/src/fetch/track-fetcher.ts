@@ -67,12 +67,18 @@ export interface FetchReport {
   cached: 'cached' | 'skipped' | 'already' | 'no';
   /** Integrity failures that triggered a retry from the web seed. */
   integrityRetries: number;
-  transport: 'cache' | 'swarm' | 'http';
+  transport: 'cache' | 'rtc' | 'swarm' | 'http';
 }
 
 export interface TrackFetcherDeps {
   cache: TrackCache;
   swarm?: Transport;
+  /**
+   * Peers found without BitTorrent trackers (for networks that block them). Tried BEFORE the swarm when the
+   * track has no web seed (nothing else could serve it) or when `preferRtc()` says torrents are blocked here.
+   */
+  rtc?: Transport;
+  preferRtc?: () => boolean;
   http?: Transport;
   isBlocked: (sha256: string) => boolean;
   /** SHA-256 hex of bytes; injected so core stays platform-agnostic. */
@@ -93,7 +99,7 @@ export interface FetchOptions {
 
 export interface FetchHandle {
   readonly src: string;
-  readonly transport: 'cache' | 'swarm' | 'http';
+  readonly transport: 'cache' | 'rtc' | 'swarm' | 'http';
   /** Call when the <audio> element actually starts producing sound (time-to-first-audio). */
   markFirstAudio(): void;
   /** Resolves after full download + SHA-256 verification + caching (or rejects with a typed error). */
@@ -173,8 +179,21 @@ export class TrackFetcher {
     // 2. Peers (+ web seed mixed in by the swarm), 3. web seed over plain HTTP
     const readyTimeout = this.deps.swarmReadyTimeoutMs ?? 6000;
     let session: TrackSession | null = null;
-    let transport: 'swarm' | 'http' = 'swarm';
-    if (this.deps.swarm) {
+    let transport: 'rtc' | 'swarm' | 'http' = 'swarm';
+    if (this.deps.rtc && (!track.webSeedUrl || this.deps.preferRtc?.())) {
+      let opened: TrackSession | null = null;
+      try {
+        opened = await this.deps.rtc.open(track, { signal: ctrl.signal });
+        await withTimeout(opened.ready, readyTimeout, 'Peer connection', ctrl.signal);
+        session = opened;
+        transport = 'rtc';
+      } catch (e) {
+        opened?.destroy();
+        if (e instanceof FetchAbortedError || ctrl.signal.aborted) throw new FetchAbortedError();
+        // No peer answered: carry on with the swarm, then the web seed.
+      }
+    }
+    if (!session && this.deps.swarm) {
       let opened: TrackSession | null = null;
       try {
         opened = await this.deps.swarm.open(track, { signal: ctrl.signal });
@@ -234,7 +253,7 @@ export class TrackFetcher {
   private async finish(
     track: CatalogTrack,
     first: TrackSession,
-    firstTransport: 'swarm' | 'http',
+    firstTransport: 'rtc' | 'swarm' | 'http',
     signal: AbortSignal,
     ttfaAt: () => number,
     started: number,

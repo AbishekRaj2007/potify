@@ -30,9 +30,17 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: 30_000,
     },
+    // A local Nostr relay, so the torrent-free peer path is tested without depending on public relays.
+    {
+      command: 'pnpm --filter @swarmplay/seeder relay',
+      port: 8001,
+      reuseExistingServer: true,
+      timeout: 30_000,
+    },
     // A PRODUCTION build: offline/PWA behavior must be tested the way users get it (the dev server's HMR socket breaks offline pages).
     {
-      command: 'node e2e/fixtures.mjs setup && NEXT_PUBLIC_DEBUG_PANEL=1 pnpm build && pnpm start',
+      command:
+        'node e2e/fixtures.mjs setup && NEXT_PUBLIC_DEBUG_PANEL=1 NEXT_PUBLIC_NOSTR_RELAYS=ws://localhost:8001 pnpm build && pnpm start',
       port: 3100,
       reuseExistingServer: true,
       timeout: 240_000,

@@ -20,6 +20,8 @@ test('welcome: pick a music folder, songs appear with their tags, privately; the
   // Step 2 is an explicit choice, never a default.
   await expect(page.getByRole('heading', { name: 'Join the nearby lobby?' })).toBeVisible();
   await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.getByRole('heading', { name: 'Join the public swarm?' })).toBeVisible();
+  await page.getByRole('button', { name: 'No thanks' }).click();
   await expect(page.getByRole('region', { name: 'Welcome' })).toHaveCount(0);
 
   // Navigate like a user does (a link): a compatibility-mode folder list lives in memory, so a hard reload would drop it.
@@ -49,6 +51,7 @@ test('"Yes, join nearby" on the welcome card puts you in the lobby', async ({ br
   await page.goto('/');
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: 'Yes, join nearby' }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
   await expect(page.getByTestId('welcome-lobby')).toContainText('You joined the lobby', {
     timeout: 20_000,
   });
@@ -65,6 +68,7 @@ test('my folder is private until songs are deliberately shared with a license; t
   await alice.goto('/');
   await alice.getByTestId('folder-input').setInputFiles(MUSIC);
   await alice.getByRole('button', { name: 'Not now' }).click();
+  await alice.getByRole('button', { name: 'No thanks' }).click();
   await alice.getByRole('link', { name: 'My music' }).click();
   await alice.getByRole('button', { name: 'Join the lobby' }).click();
   await expect(alice.getByText('You are in the nearby lobby')).toBeVisible({ timeout: 20_000 });

@@ -50,7 +50,7 @@ test('two devices on one network share a song through the lobby; another network
   await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
     timeout: 60_000,
   });
-  await expect(nowPlaying(bob)).toContainText('from the swarm');
+  await expect(nowPlaying(bob)).toContainText(/from (the swarm|a nearby peer)/);
   const report = await waitForReport(bob);
   expect(report.peers).toBeGreaterThan(0);
   expect(report.webseed).toBe(0);
@@ -75,6 +75,7 @@ test('without a way to tell which network it is on, the lobby says so instead of
   await page.addInitScript(() => {
     (window as unknown as { RTCPeerConnection?: unknown }).RTCPeerConnection = undefined;
   });
+  await page.route('https://api.ipify.org/**', (route) => route.abort()); // the HTTPS fallback is blocked too
   await page.goto('/nearby');
   await page.getByRole('button', { name: 'Join the lobby' }).click();
   await expect(page.locator('p[role=alert]')).toContainText(/which network you are on/i);
