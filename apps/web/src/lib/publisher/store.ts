@@ -1,6 +1,8 @@
 'use client';
 import { create } from 'zustand';
 import {
+  isHttpUrl,
+  isValidSource,
   generateChannelKeys,
   signManifest,
   verifyManifest,
@@ -322,10 +324,11 @@ export const usePublisher = create<PublisherState>((set, get) => {
       if (!title || !artist) return { ok: false, message: 'Title and artist are required.' };
       if (!meta.attested)
         return { ok: false, message: 'Confirm that you have the right to share this file.' };
-      if (!/^https?:\/\//.test(meta.licenseUrl) || !/^https?:\/\//.test(meta.sourceUrl))
+      if (!isHttpUrl(meta.licenseUrl) || !isValidSource(meta.sourceUrl.trim()))
         return {
           ok: false,
-          message: 'The license link and the source link must both be http(s) addresses.',
+          message:
+            'The license link and the source must be http(s) addresses (or marked as your own work).',
         };
       try {
         const p = await prepareFile(file, onStatus);

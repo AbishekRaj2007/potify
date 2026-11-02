@@ -25,10 +25,7 @@ test('two devices on one network share a song through the lobby; another network
   // Title and artist come from the file's own tags: nothing to type.
   await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone');
   await expect(alice.getByLabel('Artist', { exact: true })).toHaveValue('Alice Band');
-  await alice
-    .getByLabel('Link to the license text')
-    .fill('https://creativecommons.org/publicdomain/zero/1.0/');
-  await alice.getByLabel('Where it came from').fill('https://example.org/alice');
+  // The license link is filled in from the license, and 'My own music' needs no link: nothing to type.
   await alice.getByLabel(/I have the right to share/).check();
   await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({

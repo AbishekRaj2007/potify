@@ -1,4 +1,5 @@
 'use client';
+import { SELF_SOURCE } from '@swarmplay/core';
 import { useCatalog } from '@/lib/catalog/store';
 import { Cover } from './Cover';
 import { TrackActions } from './TrackActions';
@@ -91,6 +92,8 @@ export function TrackView({ id }: { id: string }) {
                 >
                   {track.sourceUrl}
                 </a>
+              ) : track.sourceUrl === SELF_SOURCE ? (
+                "The sharer's own work (they confirmed they have the right to share it)"
               ) : (
                 (track.sourceUrl ?? 'n/a')
               )}

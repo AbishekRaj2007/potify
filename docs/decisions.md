@@ -208,3 +208,11 @@ Requested: make the web app look like Spotify's web player. Built in 11 small st
 - Manifests are still verified (signature, license and source per entry, rollback protection). That proves a catalog is intact and from its key, not that the publisher is honest.
 
 **Trade-offs.** Public members can see each other's IP addresses (inherent to WebRTC), and the notices say so. Shards are best-effort: two devices that start at the same moment can both land in a nearly full room, and catalogs only spread inside a shard (songs do not depend on it). Public Nostr relays rate-limit and come and go, so the relay list is configurable (`NEXT_PUBLIC_NOSTR_RELAYS`), and E2E tests use a tiny local relay (`pnpm relay`) instead of the internet so they are deterministic.
+
+## 0024: No links to type when sharing songs
+
+**Context.** Sharing on Nearby asked for a license link and a source link per batch. The rule (CLAUDE.md, hard rule 1) is that every shared song records a license and a source; it says nothing about how they get filled in.
+
+**Decision.** The license link comes from the chosen license (`LICENSE_URL` in core: the canonical Creative Commons / public-domain text), so it is never typed. The source is a choice: "My own music" records the fixed marker `self:own-work` (`SELF_SOURCE`); "Free-licensed music from elsewhere" shows one link field. The marker is not a URL and manifest verification accepts exactly that string besides http(s) links (tested: `self:other`, other schemes and empty sources are still dropped). Rights are still confirmed with a checkbox for every batch. `artist-granted` is not offered in this form, because it has no canonical text to link. The answers are remembered per device, so repeat imports need no typing.
+
+**Trade-off.** "Own work" is a claim by the sharer with nothing to check it against, exactly as a pasted link would have been; it is shown on the song page as "The sharer's own work (they confirmed they have the right to share it)", and the block/report tools apply as before.

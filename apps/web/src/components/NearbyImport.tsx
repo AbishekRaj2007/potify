@@ -1,22 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ALLOWED_LICENSES } from '@swarmplay/core';
-import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useLobby } from '@/lib/lobby/lobby';
 import { usePublicSwarm } from '@/lib/lobby/public-swarm';
+import { useLicenseChoice } from '@/lib/music/license-sheet';
 import { useTaggedFiles } from '@/lib/music/tagged-files';
 import { usePublisher } from '@/lib/publisher/store';
-
-const REMEMBER_KEY = 'swarmplay.shareDefaults';
-const DEFAULTS = { license: 'CC-BY-4.0', licenseUrl: '', sourceUrl: '' };
-
-const loadDefaults = () => {
-  try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(REMEMBER_KEY) ?? '{}') as object) };
-  } catch {
-    return DEFAULTS;
-  }
-};
+import { LicenseSheet } from './LicenseSheet';
 
 /**
  * Add songs to share: pick files or a whole folder and nothing else. Title, artist and album come from the files' tags.
@@ -27,7 +16,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
   const pub = usePublisher();
   const publicOn = usePublicSwarm((s) => s.status === 'on');
   const tagged = useTaggedFiles();
-  const [form, setForm] = useState(DEFAULTS);
+  const lic = useLicenseChoice();
   const [attested, setAttested] = useState(false);
   const [alsoPublic, setAlsoPublic] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -37,20 +26,17 @@ export function NearbyImport({ joined }: { joined: boolean }) {
 
   useEffect(() => {
     void usePublisher.getState().load();
-    setForm(loadDefaults()); // after mount, so the server render and the first client render match
   }, []);
   useEffect(() => {
     // webkitdirectory is not in React's input typings
     folder.current?.setAttribute('webkitdirectory', '');
   }, []);
 
-  const set =
-    (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      setForm({ ...form, [k]: e.target.value });
-
   async function share(e: React.FormEvent) {
     e.preventDefault();
     if (tagged.items.length === 0) return;
+    const m = lic.meta();
+    if (m.error) return setMsg({ ok: false, text: m.error });
     setBusy(true);
     await pub.ensureKeys(); // your identity on this network: a key generated here, kept in this browser
     let shared = 0;
@@ -60,7 +46,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
       const r = await pub.addTrack(
         it.file,
         {
-          ...form,
+          ...m,
           attested,
           title: it.title,
           artist: it.artist,
@@ -79,11 +65,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
       }
       shared += 1;
     }
-    try {
-      localStorage.setItem(REMEMBER_KEY, JSON.stringify(form));
-    } catch {
-      // storage unavailable: just ask again next time
-    }
+    lic.remember();
     await useLobby.getState().publishOwn();
     if (alsoPublic && publicOn) await usePublicSwarm.getState().syncOwn();
     setBusy(false);
@@ -165,36 +147,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
           </details>
           <fieldset className="space-y-3 rounded-lg border border-[var(--color-border)] p-3">
             <legend className="px-1 text-sm font-medium">License (needed to share)</legend>
-            <select
-              className="input"
-              aria-label="License"
-              value={form.license}
-              onChange={set('license')}
-            >
-              {ALLOWED_LICENSES.map((l) => (
-                <option key={l} value={l}>
-                  {LICENSE_LABEL[l] ?? l}
-                </option>
-              ))}
-            </select>
-            <input
-              type="url"
-              className="input"
-              aria-label="Link to the license text"
-              value={form.licenseUrl}
-              onChange={set('licenseUrl')}
-              placeholder="License link, e.g. https://creativecommons.org/licenses/by/4.0/"
-              required
-            />
-            <input
-              type="url"
-              className="input"
-              aria-label="Where it came from"
-              value={form.sourceUrl}
-              onChange={set('sourceUrl')}
-              placeholder="Source link (artist page, Jamendo, Internet Archive…)"
-              required
-            />
+            <LicenseSheet choice={lic.choice} onChange={lic.setChoice} />
             <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"

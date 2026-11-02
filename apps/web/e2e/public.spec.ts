@@ -22,10 +22,7 @@ test('public swarm: a song shared publicly reaches a device on another network, 
 
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
   await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone'); // read from the file
-  await alice
-    .getByLabel('Link to the license text')
-    .fill('https://creativecommons.org/publicdomain/zero/1.0/');
-  await alice.getByLabel('Where it came from').fill('https://example.org/alice');
+  // The license link is filled in from the license, and 'My own music' needs no link: nothing to type.
   await alice.getByLabel(/I have the right to share/).check();
   await alice.getByLabel(/Also offer them to the public swarm/).check();
   await alice.getByRole('button', { name: 'Share', exact: true }).click();
