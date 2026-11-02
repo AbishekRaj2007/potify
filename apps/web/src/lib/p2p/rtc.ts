@@ -8,6 +8,7 @@ import {
   songRoomId,
   type BytesBySource,
   type CatalogTrack,
+  type JoinedRoom,
   type LobbyNode,
   type TrackSession,
   type Transport,
@@ -165,8 +166,8 @@ export class RtcSeeder {
   }
 }
 
-/** Join a lobby room and run the catalog-gossip node over it. Returns a function that leaves the room. */
-export async function joinLobbyRtc(roomName: string, node: LobbyNode): Promise<() => void> {
+/** Join a room and run the catalog-gossip node over it. The handle reports how many peers are connected and leaves the room. */
+export async function joinLobbyRtc(roomName: string, node: LobbyNode): Promise<JoinedRoom> {
   const { joinRoom } = await load();
   const room = joinRoom(config, roomName);
   const action = room.makeAction<ArrayBuffer>('catalog');
@@ -186,9 +187,12 @@ export async function joinLobbyRtc(roomName: string, node: LobbyNode): Promise<(
   action.onMessage = async (raw, { peerId }) => {
     wires.get(peerId)?.receive(await toBytes(raw));
   };
-  return () => {
-    wires.forEach((w) => w.close());
-    wires.clear();
-    void room.leave().catch(() => undefined);
+  return {
+    peerCount: () => wires.size,
+    leave() {
+      wires.forEach((w) => w.close());
+      wires.clear();
+      void room.leave().catch(() => undefined);
+    },
   };
 }

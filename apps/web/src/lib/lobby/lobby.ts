@@ -106,8 +106,8 @@ export const useLobby = create<LobbyState>((set, get) => ({
           (w) => node?.attach(w),
         );
       });
-      const viaRtc = joinLobbyRtc(lobbyRoomId(roomId), node).then((leave) => {
-        leaveRtc = leave;
+      const viaRtc = joinLobbyRtc(lobbyRoomId(roomId), node).then((room) => {
+        leaveRtc = () => room.leave();
       });
       const [t, r] = await Promise.allSettled([viaTorrent, viaRtc]);
       if (t.status === 'rejected' && r.status === 'rejected')
