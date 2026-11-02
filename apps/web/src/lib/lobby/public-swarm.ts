@@ -108,7 +108,10 @@ export const usePublicSwarm = create<PublicState>((set, get) => ({
   },
 
   async syncOwn() {
-    ownSigned = null; // wired to the "share publicly" choice when songs are shared (see the Nearby page)
+    ownSigned = await usePublisher
+      .getState()
+      .buildPublicManifest()
+      .catch(() => null);
     if (node && ownSigned) node.broadcast(ownSigned);
   },
 
