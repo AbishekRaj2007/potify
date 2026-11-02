@@ -40,7 +40,13 @@ Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the
 
 ## Your own music (private) and the welcome flow
 
-On first visit a welcome card offers to **add a music folder** (or skip) and then asks whether to **join the nearby lobby**. Both are explicit choices. The folder shows up on **My music** with titles/artists read from the files' tags (ID3, MP4, FLAC, Ogg/Opus; file names as a fallback) and plays straight from the files: it is **private**, nothing is uploaded and nobody else can see it. To share, select songs and give their license, license link and source once for the batch, and tick the rights confirmation; only those songs go to the nearby lobby. Chrome/Edge remember the folder between visits (the browser asks permission again); other browsers keep the list for the current visit.
+On first visit a welcome card offers to **add a music folder** (or skip) then asks whether to **join the nearby lobby** and whether to **join the public swarm**. All are explicit choices. The folder shows up on **My music** with titles/artists read from the files' tags (ID3, MP4, FLAC, Ogg/Opus; file names as a fallback) and plays straight from the files: it is **private**, nothing is uploaded and nobody else can see it. To share, select songs and give their license, license link and source once for the batch, and tick the rights confirmation; only those songs go to the nearby lobby. Chrome/Edge remember the folder between visits (the browser asks permission again); other browsers keep the list for the current visit.
+
+## Public swarm and networks that block torrents
+
+Peers find each other two ways: BitTorrent trackers, and **Nostr relays over plain HTTPS** (so a firewall that blocks torrent trackers, like many Fortinet setups, does not stop sharing; WebRTC itself must still be allowed). Songs have one global room each, so a device that wants a song meets whoever has it, on any network.
+
+**Join the public swarm** (opt-in, on the Nearby page or the welcome card) to see songs other people choose to share publicly. You are placed in a room automatically (rooms hold about 24 devices and new ones open as people arrive). What you see there is **unverified**: each song lists a license and source, nobody has checked them, and you can block any sharer. Sharing a song publicly is a separate per-song choice, off by default. Members can see each other's IP addresses. Details and trade-offs: `docs/decisions.md` 0022 and 0023.
 
 ## Nearby: share on the same wifi (no hosting at all)
 
@@ -75,7 +81,7 @@ pnpm blocks dependency install scripts by default; `pnpm-workspace.yaml` allow-l
 | Command                                                               | What it does                                                                                            |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `pnpm dev` / `pnpm build`                                             | Web app (dev server on :3100 / production build)                                                        |
-| `pnpm seeder`, `pnpm tracker`                                         | Always-on seeder; local WebSocket tracker                                                               |
+| `pnpm seeder`, `pnpm tracker`, `pnpm relay`                           | Always-on seeder; local WebSocket tracker; tiny local Nostr relay (tests, `NEXT_PUBLIC_NOSTR_RELAYS`)   |
 | `pnpm catalog:keygen` / `:publish` / `:sign` / `:build` / `:validate` | Publisher tooling: key, build+sign, sign only, torrents+hashes, license check                           |
 | `pnpm test`                                                           | Unit, property, manifest-signing and real-swarm integration tests                                       |
 | `pnpm test:e2e`                                                       | Playwright against a production build + local tracker + seeder (generates its own throwaway test tones) |

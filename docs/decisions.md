@@ -194,3 +194,17 @@ Requested: make the web app look like Spotify's web player. Built in 11 small st
 - The public address lookup falls back to an HTTPS service when STUN (UDP) is blocked.
 
 **Trade-offs.** The whole file comes from one peer and plays once it has fully arrived (no streaming or multi-peer swarming). Public relays are rate-limited and can disappear; a relay sees the room name (a song's infohash, or the hash of a network address). A firewall that also blocks WebRTC defeats this path, and only an HTTPS relay server would help then. One new dependency: `trystero`, for relay signalling and WebRTC room handling, which we would otherwise have to write ourselves.
+
+## 0023: The public swarm (opt-in, one logical lobby split into automatic rooms)
+
+**Context.** Nearby only connects devices on one network. The goal is that anyone, anywhere, who opts in shares one pool of songs, without picking rooms or sharing codes.
+
+**Decision.**
+- Songs already have global per-song rooms (0022), so any device that holds or wants a song meets the others regardless of network. What was missing was discovery of what other people share.
+- New: a public lobby for signed catalogs, split into numbered rooms ("shards", `public:0`, `public:1`, ...). `PublicSwarm` (core) joins shard 0; once its peers have connected, `decideShard` moves it up if the room is full (cap 24, because a WebRTC mesh gets heavy beyond a few dozen peers) or back down when its room has emptied and the lower one has space. Pure rule plus a coordinator tested with a fake world.
+- Opt-in everywhere: a welcome-card choice and a Nearby-page section; off until chosen. Sharing a song publicly is a separate per-song choice, off by default; a song's license, source and rights attestation are required exactly as for nearby sharing.
+- Strangers get stricter handling than nearby: at most 100 catalogs and 100 songs per catalog (nearby: 50 and 300), a per-peer token bucket on catalog messages, a separate "public" list on Home and in Search, an "unverified" label, and a Block button. A catalog from your own network outranks the same publisher heard publicly. Subscribed channels' blocklists still apply to everything; public publishers cannot block anything.
+- Manifests are still verified (signature, license and source per entry, rollback protection). That proves a catalog is intact and from its key, not that the publisher is honest.
+
+**Trade-offs.** Public members can see each other's IP addresses (inherent to WebRTC), and the notices say so. Shards are best-effort: two devices that start at the same moment can both land in a nearly full room, and catalogs only spread inside a shard (songs do not depend on it). Public Nostr relays rate-limit and come and go, so the relay list is configurable (`NEXT_PUBLIC_NOSTR_RELAYS`), and E2E tests use a tiny local relay (`pnpm relay`) instead of the internet so they are deterministic.
+
