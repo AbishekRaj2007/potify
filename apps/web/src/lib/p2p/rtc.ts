@@ -78,7 +78,9 @@ export function createRtcTransport(): Transport {
       const room = joinRoom(config, songRoomId(track.infohash));
       let url = '';
       const destroy = () => {
-        if (url) URL.revokeObjectURL(url);
+        // The <audio> element plays straight from this blob URL and the fetcher destroys the session as soon as the
+        // file is verified and cached, so revoking now would cut playback. Revoke later (the cache copy outlives it).
+        if (url) setTimeout(() => URL.revokeObjectURL(url), 15 * 60_000);
         void room.leave().catch(() => undefined);
       };
       try {
@@ -134,6 +136,9 @@ export class RtcSeeder {
 
   has(infohash: string): boolean {
     return this.rooms.has(infohash);
+  }
+  held(): string[] {
+    return [...this.rooms.keys()];
   }
 
   async serve(infohash: string, read: () => Promise<Blob | null>): Promise<void> {

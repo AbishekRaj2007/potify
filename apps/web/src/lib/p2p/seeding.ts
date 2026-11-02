@@ -95,6 +95,7 @@ export class SeedingController {
     }
     // Drop torrents whose cache entry was evicted.
     for (const h of [...this.seeding]) if (!this.cm.has(h)) await this.unseed(h);
+    for (const h of this.rtc.held()) if (!this.cm.has(h)) await this.rtc.stop(h);
   }
 
   /** Seed one cached track (called after a fetch completes and after reload). */
@@ -114,7 +115,9 @@ export class SeedingController {
       await new Promise((r) => setTimeout(r, 150));
     }
     if (await client.get(track.infohash)) return;
-    const bytes = await loadTorrentBytes(track);
+    // Songs shared nearby/publicly may have no .torrent we can load: the peer-to-peer path above already serves them.
+    const bytes = await loadTorrentBytes(track).catch(() => null);
+    if (!bytes) return;
     client.add(bytes, {
       store: blobChunkStoreFor(blob),
       // The bytes were SHA-256 verified before being cached, so skip re-hashing every piece.
@@ -143,6 +146,7 @@ export class SeedingController {
 
   async unseedAll(): Promise<void> {
     for (const h of [...this.seeding]) await this.unseed(h);
+    await this.rtc.stopAll();
   }
 
   /** Account uploaded bytes against the monthly cap (persisted so a reload can't reset it). */
