@@ -9,5 +9,10 @@ export const publicEnv = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  /** Nostr relays that introduce peers on the torrent-free path. Empty = the library's built-in public relays. */
+  nostrRelays: (process.env.NEXT_PUBLIC_NOSTR_RELAYS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   turnUrl: process.env.NEXT_PUBLIC_TURN_URL ?? '',
 };

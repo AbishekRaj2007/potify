@@ -14,6 +14,7 @@ import {
   type Transport,
 } from '@swarmplay/core';
 import type { Room } from 'trystero/nostr';
+import { publicEnv } from '../env';
 
 /**
  * Peers without BitTorrent: devices meet through Nostr relays (wss:// on 443, which firewalls that block
@@ -23,7 +24,12 @@ import type { Room } from 'trystero/nostr';
  * Loaded lazily so the library is only downloaded when this path is used.
  */
 const load = () => import('trystero/nostr');
-const config = { appId: RTC_APP_ID, maxReceiveBytes: RTC_MAX_FILE_BYTES + 1024 * 1024 };
+const config = {
+  appId: RTC_APP_ID,
+  maxReceiveBytes: RTC_MAX_FILE_BYTES + 1024 * 1024,
+  // Your own relay (or a local one for tests) when configured; otherwise the library's public relays.
+  ...(publicEnv.nostrRelays.length > 0 ? { relayConfig: { urls: publicEnv.nostrRelays } } : {}),
+};
 const FILE = 'file'; // action name for "send me the song of this room"
 /** How long to wait for a peer to show up in the song's room before giving up (relays plus the WebRTC handshake take a few seconds). */
 const DISCOVERY_MS = 8000;

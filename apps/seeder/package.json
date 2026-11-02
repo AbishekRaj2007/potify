@@ -10,17 +10,20 @@
     "build-catalog": "tsx src/build-catalog.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "channel": "tsx src/channel.ts"
+    "channel": "tsx src/channel.ts",
+    "relay": "tsx src/relay.ts"
   },
   "dependencies": {
     "@swarmplay/core": "workspace:*",
     "create-torrent": "^6.1.3",
     "memory-chunk-store": "^1.3.5",
     "parse-torrent": "^11.0.24",
-    "webtorrent": "^3.0.21"
+    "webtorrent": "^3.0.21",
+    "ws": "8.22.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/ws": "^8.18.2",
     "bittorrent-tracker": "^11.2.3",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",

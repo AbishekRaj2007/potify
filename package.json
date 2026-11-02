@@ -21,7 +21,8 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "catalog:keygen": "pnpm --filter @swarmplay/seeder channel keygen",
     "catalog:sign": "pnpm --filter @swarmplay/seeder channel sign",
-    "catalog:publish": "pnpm catalog:build && pnpm catalog:sign"
+    "catalog:publish": "pnpm catalog:build && pnpm catalog:sign",
+    "relay": "pnpm --filter @swarmplay/seeder relay"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
