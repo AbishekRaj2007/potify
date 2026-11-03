@@ -43,7 +43,7 @@ export function TopSearch() {
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => go(e.target.value), 250);
         }}
-        className="h-12 w-full rounded-full border border-transparent bg-[#242424] pr-4 pl-11 text-sm text-white transition placeholder:text-[#b3b3b3] hover:border-[#727272] hover:bg-[#2a2a2a] focus:border-white focus:outline-none"
+        className="h-11 w-full rounded-full border border-transparent bg-input pr-4 pl-11 text-sm text-fg transition placeholder:text-subtle hover:bg-surface-2 focus:border-accent focus:outline-none"
       />
     </form>
   );

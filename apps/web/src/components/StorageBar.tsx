@@ -29,7 +29,7 @@ export function StorageBar() {
   if (!s) return null;
   const pct = (n: number) => `${Math.min(100, (n / Math.max(1, s.cap)) * 100)}%`;
   return (
-    <div className="bg-surface rounded-lg p-4" aria-label="Storage usage">
+    <div className="glass rounded-[22px] p-4" aria-label="Storage usage">
       <div className="mb-3 flex items-baseline justify-between">
         <span className="font-bold">Storage used</span>
         <span className="text-muted text-sm">
@@ -37,14 +37,14 @@ export function StorageBar() {
         </span>
       </div>
       <div
-        className="flex h-1.5 overflow-hidden rounded-full bg-white/15"
+        className="flex h-1.5 overflow-hidden rounded-full bg-surface-3"
         role="progressbar"
         aria-valuenow={Math.round(s.usage)}
         aria-valuemax={s.cap}
       >
         <div className="bg-accent" style={{ width: pct(s.pinned) }} title="Saved offline" />
         <div
-          className="bg-white"
+          className="bg-fg"
           style={{ width: pct(s.usage - s.pinned - s.donated) }}
           title="Recently played"
         />
@@ -52,7 +52,7 @@ export function StorageBar() {
       </div>
       <p className="text-muted mt-3 text-xs">
         <span className="text-accent">●</span> saved offline {mb(s.pinned)} ·{' '}
-        <span className="text-white">●</span> recent {mb(s.usage - s.pinned - s.donated)} ·{' '}
+        <span className="text-fg">●</span> recent {mb(s.usage - s.pinned - s.donated)} ·{' '}
         <span className="text-warn">●</span> donated {mb(s.donated)}
       </p>
     </div>

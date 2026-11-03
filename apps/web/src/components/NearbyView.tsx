@@ -8,7 +8,7 @@ import { NearbyImport } from './NearbyImport';
 import { TrackList } from './TrackList';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="bg-surface space-y-3 rounded-lg p-5">
+  <section className="glass space-y-3 rounded-[22px] p-5">
     <h2 className="text-xl font-bold tracking-tight">{title}</h2>
     {children}
   </section>

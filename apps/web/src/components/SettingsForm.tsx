@@ -53,7 +53,7 @@ export function SettingsForm() {
 
       <ChannelsSection />
 
-      <section className="bg-surface space-y-4 rounded-lg p-5">
+      <section className="glass space-y-4 rounded-[22px] p-5">
         <h2 className="text-xl font-bold tracking-tight">Storage</h2>
         <label className="block text-sm">
           Maximum cache size: <strong>{Math.round(settings.maxCacheBytes / MB)} MB</strong>
@@ -108,7 +108,7 @@ export function SettingsForm() {
         </p>
       </section>
 
-      <section className="bg-surface space-y-4 rounded-lg p-5">
+      <section className="glass space-y-4 rounded-[22px] p-5">
         <h2 className="text-xl font-bold tracking-tight">Help the network</h2>
         <Toggle
           checked={settings.helpNetwork}
@@ -154,7 +154,7 @@ export function SettingsForm() {
         </p>
       </section>
 
-      <section className="bg-surface space-y-3 rounded-lg p-5">
+      <section className="glass space-y-3 rounded-[22px] p-5">
         <h2 className="text-xl font-bold tracking-tight">Reset</h2>
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={() => void clear(false)}>

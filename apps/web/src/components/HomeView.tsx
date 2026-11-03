@@ -49,7 +49,7 @@ export function HomeView() {
             <div className="skeleton mb-3 h-8 w-48" />
             <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="bg-surface rounded-lg p-4">
+                <div key={i} className="glass rounded-[22px] p-4">
                   <div className="skeleton mb-3 aspect-square w-full" />
                   <div className="skeleton mb-2 h-4 w-2/3" />
                   <div className="skeleton h-5 w-1/2" />
@@ -71,13 +71,13 @@ export function HomeView() {
             return (
               <div
                 key={t.id}
-                className="group relative flex h-16 items-center overflow-hidden rounded-md bg-white/10 transition-colors hover:bg-white/20"
+                className="group relative flex h-16 items-center glass-thin overflow-hidden rounded-2xl transition-colors hover:bg-surface-2"
                 data-testid="quick-tile"
               >
                 <Link href={`/track/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                   <Cover seed={t.sha256} size={64} className="!rounded-none" />
                   <span
-                    className={`truncate pr-14 font-bold ${isCurrent ? 'text-accent' : 'text-white'}`}
+                    className={`truncate pr-14 font-bold ${isCurrent ? 'text-accent' : 'text-fg'}`}
                   >
                     {t.title}
                   </span>
@@ -87,7 +87,7 @@ export function HomeView() {
                   onClick={() =>
                     isCurrent ? getPlayer()?.toggle() : void getPlayer()?.play(t, tracks)
                   }
-                  className={`bg-accent absolute right-3 grid h-10 w-10 place-items-center rounded-full text-black opacity-0 shadow-lg transition group-focus-within:opacity-100 group-hover:opacity-100 hover:scale-105 ${playing ? 'opacity-100' : ''}`}
+                  className={`bg-accent absolute right-3 grid h-10 w-10 place-items-center rounded-full text-white opacity-0 shadow-lg transition group-focus-within:opacity-100 group-hover:opacity-100 hover:scale-105 ${playing ? 'opacity-100' : ''}`}
                 >
                   {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
                 </button>
@@ -157,7 +157,7 @@ export function HomeView() {
         <section className="mt-10">
           <h2 className="mb-3 text-2xl font-bold tracking-tight">Library</h2>
           {empty ? (
-            <div className="bg-surface rounded-lg p-8 text-center">
+            <div className="glass rounded-[22px] p-8 text-center">
               <p className="text-xl font-bold">Nothing to play yet</p>
               <p className="text-muted mx-auto mt-2 max-w-md text-sm">
                 Add your own music folder, join the nearby lobby to hear what people on your network

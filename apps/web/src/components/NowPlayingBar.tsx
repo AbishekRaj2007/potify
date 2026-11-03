@@ -129,7 +129,7 @@ export function NowPlayingBar() {
           {track ? (
             <Cover seed={track.sha256} size={44} className="!rounded-lg" />
           ) : (
-            <div className="bg-surface-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg">
+            <div className="bg-surface-2 grid h-11 w-11 shrink-0 place-items-center rounded-[22px]">
               <span className="text-subtle text-lg">♪</span>
             </div>
           )}

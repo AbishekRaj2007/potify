@@ -89,7 +89,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
   const needsSheet = lic.consent === 'no' && tagged.items.length > 0;
 
   return (
-    <section className="bg-surface space-y-3 rounded-lg p-5" aria-label="Import songs">
+    <section className="glass space-y-3 rounded-[22px] p-5" aria-label="Import songs">
       <h2 className="text-xl font-bold tracking-tight">Import songs</h2>
       <div className="flex flex-wrap gap-3">
         <label className="btn btn-primary cursor-pointer">

@@ -33,7 +33,7 @@ export function ChannelsSection() {
   }
 
   return (
-    <section className="bg-surface space-y-4 rounded-lg p-5">
+    <section className="glass space-y-4 rounded-[22px] p-5">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold tracking-tight">Catalog channels</h2>
         <button className="btn" disabled={refreshing} onClick={() => void refresh()}>

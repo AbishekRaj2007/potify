@@ -51,7 +51,7 @@ function DebugPanelInner() {
         {open ? 'Hide' : 'Swarm'} debug
       </button>
       {open ? (
-        <div className="bg-surface mt-2 max-h-[50dvh] rounded-lg p-4 w-[min(28rem,calc(100vw-1.5rem))] overflow-auto font-mono">
+        <div className="glass mt-2 max-h-[50dvh] rounded-[22px] p-4 w-[min(28rem,calc(100vw-1.5rem))] overflow-auto font-mono">
           <ul data-testid="play-reports" className="mb-3">
             {reports.map((r, i) => (
               <li key={i}>

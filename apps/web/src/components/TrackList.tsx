@@ -59,7 +59,7 @@ export function TrackList({
   return (
     <div>
       <div
-        className={`${COLS} text-muted border-b border-white/10 px-4 pb-2 text-xs tracking-wider uppercase`}
+        className={`${COLS} text-muted border-border border-b px-4 pb-2 text-xs tracking-wider uppercase`}
         aria-hidden
       >
         <span className="text-center text-base">#</span>
@@ -80,7 +80,7 @@ export function TrackList({
             <li
               data-testid="track-row"
               key={t.id}
-              className={`group ${COLS} rounded-md px-4 py-2 transition-colors hover:bg-white/10 ${isCurrent ? 'bg-white/5' : ''}`}
+              className={`group ${COLS} rounded-xl px-4 py-2 transition-colors hover:bg-surface-2 ${isCurrent ? 'bg-surface' : ''}`}
             >
               <button
                 className="text-muted grid h-8 w-8 place-items-center text-base tabular-nums"
@@ -104,18 +104,18 @@ export function TrackList({
                   </span>
                 ) : null}
                 {playing ? (
-                  <PauseIcon className="hidden h-4 w-4 text-white group-hover:block" />
+                  <PauseIcon className="hidden h-4 w-4 text-fg group-hover:block" />
                 ) : (
-                  <PlayIcon className="hidden h-4 w-4 text-white group-hover:block" />
+                  <PlayIcon className="hidden h-4 w-4 text-fg group-hover:block" />
                 )}
               </button>
 
               <div className="flex min-w-0 items-center gap-3">
-                <Cover seed={t.sha256} size={40} className="!rounded" />
+                <Cover seed={t.sha256} size={40} className="!rounded-lg" />
                 <div className="min-w-0">
                   <Link
                     href={`/track/${t.id}`}
-                    className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-white'}`}
+                    className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-fg'}`}
                   >
                     {t.title}
                   </Link>
@@ -139,7 +139,7 @@ export function TrackList({
 
               <div className="flex items-center justify-end gap-3">
                 <button
-                  className="text-muted opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-white"
+                  className="text-muted opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-fg"
                   onClick={() => getPlayer()?.enqueue(t)}
                   title="Add to queue"
                   aria-label="Add to queue"
@@ -147,7 +147,7 @@ export function TrackList({
                   <PlusIcon className="h-4 w-4" />
                 </button>
                 <button
-                  className={`transition ${pinned ? 'text-accent' : 'text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-white'}`}
+                  className={`transition ${pinned ? 'text-accent' : 'text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-fg'}`}
                   disabled={busy === t.id}
                   onClick={() => void togglePin(t, Boolean(pinned))}
                   aria-pressed={pinned}
@@ -155,7 +155,7 @@ export function TrackList({
                   aria-label={pinned ? 'Offline: saved, press to remove' : 'Save for offline'}
                 >
                   {busy === t.id ? (
-                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-fg/30 border-t-fg" />
                   ) : pinned ? (
                     <CheckIcon className="h-5 w-5" />
                   ) : (

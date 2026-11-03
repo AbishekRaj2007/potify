@@ -28,7 +28,7 @@ export function QueuePanel() {
     t: NonNullable<(typeof rows)[number]['t']>;
     current?: boolean;
   }) => (
-    <li className="group flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-white/10">
+    <li className="group flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-surface-2">
       <button
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
         onClick={() => player?.jumpTo(pos)}
@@ -36,7 +36,7 @@ export function QueuePanel() {
         <Cover seed={t.sha256} size={44} className="!rounded" />
         <span className="min-w-0">
           <span
-            className={`block truncate text-sm font-medium ${current ? 'text-accent' : 'text-white'}`}
+            className={`block truncate text-sm font-medium ${current ? 'text-accent' : 'text-fg'}`}
           >
             {t.title}
           </span>
@@ -44,7 +44,7 @@ export function QueuePanel() {
         </span>
       </button>
       <button
-        className="text-muted p-2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-white"
+        className="text-muted p-2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-fg"
         onClick={() => player?.removeFromQueue(pos)}
         aria-label={`Remove ${t.title} from queue`}
       >

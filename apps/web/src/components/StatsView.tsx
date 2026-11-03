@@ -61,7 +61,7 @@ export function StatsView() {
         {cards.map((c) => (
           <div
             key={c.label}
-            className="bg-surface hover:bg-surface-2 rounded-lg p-5 transition-colors"
+            className="glass hover:bg-surface-2 rounded-[22px] p-5 transition-colors"
           >
             <dt className="text-muted text-sm">{c.label}</dt>
             <dd className="mt-1 text-4xl font-extrabold tracking-tight tabular-nums">{c.value}</dd>

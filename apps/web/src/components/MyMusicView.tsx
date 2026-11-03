@@ -95,7 +95,7 @@ export function MyMusicView() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <section className="bg-surface space-y-3 rounded-lg p-5">
+      <section className="glass space-y-3 rounded-[22px] p-5">
         <h2 className="text-xl font-bold tracking-tight">Your music folder</h2>
         {lib.tracks.length === 0 ? (
           <p className="text-muted text-sm">
@@ -128,7 +128,7 @@ export function MyMusicView() {
       </section>
 
       {lib.tracks.length > 0 ? (
-        <section className="bg-surface space-y-3 rounded-lg p-5">
+        <section className="glass space-y-3 rounded-[22px] p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold tracking-tight">Songs</h2>
             <button
@@ -148,7 +148,7 @@ export function MyMusicView() {
             {lib.tracks.map((t, i) => (
               <li
                 key={t.id}
-                className={`flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-white/10 ${playing?.id === t.id ? 'bg-white/5' : ''}`}
+                className={`flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-2 ${playing?.id === t.id ? 'bg-surface' : ''}`}
               >
                 <input
                   type="checkbox"
@@ -181,7 +181,7 @@ export function MyMusicView() {
       ) : null}
 
       {picked.size > 0 ? (
-        <section className="bg-surface space-y-3 rounded-lg p-5">
+        <section className="glass space-y-3 rounded-[22px] p-5">
           <h2 className="text-xl font-bold tracking-tight">
             Share {picked.size} selected song{picked.size === 1 ? '' : 's'} on this network
           </h2>
@@ -218,7 +218,7 @@ export function MyMusicView() {
         </p>
       ) : null}
 
-      <section className="bg-surface rounded-lg p-5 text-sm">
+      <section className="glass rounded-[22px] p-5 text-sm">
         {lobby.status === 'on' ? (
           <p>
             You are in the nearby lobby. See what others share on the{' '}
