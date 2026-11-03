@@ -172,272 +172,275 @@ body::before {
   background-clip: content-box;
 }
 
-/*
+/* Component classes live in the components layer, so utilities such as `hidden` or `md:grid` can still override them. */
+@layer components {
+  /*
  * Liquid glass. A translucent fill, a strong blur with extra saturation (so colours behind it glow through), a bright
  * specular rim along the top edge and a faint one along the bottom, and a soft shadow so it floats.
  *   .glass         panels (sidebar, cards)
  *   .glass-strong  surfaces that carry text over busy content (player, sheets)
  *   .glass-thin    small controls
  */
-.glass,
-.glass-strong,
-.glass-thin {
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    var(--glass-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  backdrop-filter: blur(28px) saturate(180%);
-}
-.glass {
-  background: var(--glass-bg);
-}
-.glass-strong {
-  background: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(40px) saturate(200%);
-  backdrop-filter: blur(40px) saturate(200%);
-}
-.glass-thin {
-  background: var(--c-surface);
-  box-shadow: inset 0 1px 0 var(--glass-rim);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-}
-/* Browsers without backdrop-filter get a more opaque fill instead of unreadable see-through text. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .glass-thin {
-    background: var(--glass-bg-strong);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
   .glass,
   .glass-strong,
   .glass-thin {
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      var(--glass-shadow);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+  }
+  .glass {
+    background: var(--glass-bg);
+  }
+  .glass-strong {
     background: var(--glass-bg-strong);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: blur(40px) saturate(200%);
+    backdrop-filter: blur(40px) saturate(200%);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .glass-thin {
+    background: var(--c-surface);
+    box-shadow: inset 0 1px 0 var(--glass-rim);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
   }
-}
+  /* Browsers without backdrop-filter get a more opaque fill instead of unreadable see-through text. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .glass-thin {
+      background: var(--glass-bg-strong);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass,
+    .glass-strong,
+    .glass-thin {
+      background: var(--glass-bg-strong);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
 
-/* Buttons: secondary = a small glass pill, primary = the red pill. They press in slightly, like Apple's controls. */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: 9999px;
-  padding: 0.5rem 1.15rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  color: var(--color-fg);
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 var(--glass-rim);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
-  transition:
-    transform 0.12s,
-    background 0.15s,
-    filter 0.15s;
-}
-.btn:hover:not(:disabled) {
-  background: var(--color-surface-3);
-}
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn-primary {
-  background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
-  border-color: transparent;
-  color: var(--color-accent-fg);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 4px 14px rgba(250, 36, 60, 0.35);
-}
-.btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
-  filter: brightness(1.08);
-}
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 
-.input {
-  width: 100%;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: var(--color-input);
-  padding: 0.6rem 0.9rem;
-  font-size: 0.9rem;
-  color: var(--color-fg);
-  transition:
-    border-color 0.15s,
-    background 0.15s,
-    box-shadow 0.15s;
-}
-.input::placeholder {
-  color: var(--color-subtle);
-}
-.input:hover {
-  background: var(--color-surface-2);
-}
-.input:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 28%, transparent);
-}
+  /* Buttons: secondary = a small glass pill, primary = the red pill. They press in slightly, like Apple's controls. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 9999px;
+    padding: 0.5rem 1.15rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    color: var(--color-fg);
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--glass-rim);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    transition:
+      transform 0.12s,
+      background 0.15s,
+      filter 0.15s;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-surface-3);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
+    border-color: transparent;
+    color: var(--color-accent-fg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 4px 14px rgba(250, 36, 60, 0.35);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
+    filter: brightness(1.08);
+  }
 
-.card {
-  background: var(--color-surface);
-  border-radius: 18px;
-  padding: 1rem;
-}
+  .input {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: var(--color-input);
+    padding: 0.6rem 0.9rem;
+    font-size: 0.9rem;
+    color: var(--color-fg);
+    transition:
+      border-color 0.15s,
+      background 0.15s,
+      box-shadow 0.15s;
+  }
+  .input::placeholder {
+    color: var(--color-subtle);
+  }
+  .input:hover {
+    background: var(--color-surface-2);
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 28%, transparent);
+  }
 
-select.input {
-  appearance: auto;
-}
+  .card {
+    background: var(--color-surface);
+    border-radius: 18px;
+    padding: 1rem;
+  }
 
-/*
+  select.input {
+    appearance: auto;
+  }
+
+  /*
  * Progress / volume slider: a thin rounded bar that fills with the text colour (like Apple Music's scrubber) and shows
  * a small thumb on hover. `--val` (0-100%) is set inline by the component.
  */
-.sp-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  width: 100%;
-  border-radius: 9999px;
-  cursor: pointer;
-  background: linear-gradient(
-    to right,
-    var(--fill, var(--color-fg)) var(--val, 0%),
-    var(--color-surface-3) var(--val, 0%)
-  );
-  transition: height 0.12s;
-}
-.sp-range:hover {
-  height: 6px;
-}
-.sp-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  background: var(--color-fg);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-.sp-range:hover::-webkit-slider-thumb,
-.sp-range:focus-visible::-webkit-slider-thumb {
-  opacity: 1;
-}
-.sp-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--color-fg);
-  opacity: 0;
-}
-.sp-range:hover::-moz-range-thumb {
-  opacity: 1;
-}
-.sp-range::-moz-range-track {
-  background: transparent;
-}
-
-/* Transport icon buttons (shuffle, previous, next, repeat, volume, queue). */
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9999px;
-  color: var(--color-fg);
-  opacity: 0.72;
-  background: transparent;
-  cursor: pointer;
-  transition:
-    opacity 0.15s,
-    background 0.15s,
-    transform 0.1s;
-}
-.icon-btn:hover:not(:disabled) {
-  opacity: 1;
-  background: var(--color-surface-2);
-}
-.icon-btn:active:not(:disabled) {
-  transform: scale(0.94);
-}
-.icon-btn:disabled {
-  opacity: 0.32;
-  cursor: default;
-}
-.icon-btn[aria-pressed='true'] {
-  color: var(--color-accent);
-  opacity: 1;
-  background: var(--color-surface-2);
-}
-
-/* The animated "now playing" bars shown in place of a track number. */
-.eq {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-.eq span {
-  width: 3px;
-  border-radius: 2px;
-  background: var(--color-accent);
-  animation: eq 0.9s ease-in-out infinite;
-}
-.eq span:nth-child(2) {
-  animation-delay: -0.3s;
-}
-.eq span:nth-child(3) {
-  animation-delay: -0.6s;
-}
-.eq.paused span {
-  animation-play-state: paused;
-}
-@keyframes eq {
-  0%,
-  100% {
-    height: 25%;
+  .sp-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    width: 100%;
+    border-radius: 9999px;
+    cursor: pointer;
+    background: linear-gradient(
+      to right,
+      var(--fill, var(--color-fg)) var(--val, 0%),
+      var(--color-surface-3) var(--val, 0%)
+    );
+    transition: height 0.12s;
   }
-  50% {
-    height: 100%;
+  .sp-range:hover {
+    height: 6px;
   }
-}
+  .sp-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: var(--color-fg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .sp-range:hover::-webkit-slider-thumb,
+  .sp-range:focus-visible::-webkit-slider-thumb {
+    opacity: 1;
+  }
+  .sp-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--color-fg);
+    opacity: 0;
+  }
+  .sp-range:hover::-moz-range-thumb {
+    opacity: 1;
+  }
+  .sp-range::-moz-range-track {
+    background: transparent;
+  }
 
-/* Loading placeholders: soft shimmering glass blocks instead of "Loading…". */
-.skeleton {
-  border-radius: 12px;
-  background: linear-gradient(
-    90deg,
-    var(--color-surface) 25%,
-    var(--color-surface-2) 50%,
-    var(--color-surface) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
+  /* Transport icon buttons (shuffle, previous, next, repeat, volume, queue). */
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    color: var(--color-fg);
+    opacity: 0.72;
+    background: transparent;
+    cursor: pointer;
+    transition:
+      opacity 0.15s,
+      background 0.15s,
+      transform 0.1s;
+  }
+  .icon-btn:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--color-surface-2);
+  }
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+  .icon-btn:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+  .icon-btn[aria-pressed='true'] {
+    color: var(--color-accent);
+    opacity: 1;
+    background: var(--color-surface-2);
+  }
+
+  /* The animated "now playing" bars shown in place of a track number. */
+  .eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+  }
+  .eq span {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    animation: eq 0.9s ease-in-out infinite;
+  }
+  .eq span:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .eq span:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  .eq.paused span {
+    animation-play-state: paused;
+  }
+  @keyframes eq {
+    0%,
+    100% {
+      height: 25%;
+    }
+    50% {
+      height: 100%;
+    }
+  }
+
+  /* Loading placeholders: soft shimmering glass blocks instead of "Loading…". */
+  .skeleton {
+    border-radius: 12px;
+    background: linear-gradient(
+      90deg,
+      var(--color-surface) 25%,
+      var(--color-surface-2) 50%,
+      var(--color-surface) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
   }
 }
