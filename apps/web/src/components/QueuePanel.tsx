@@ -28,7 +28,7 @@ export function QueuePanel() {
     t: NonNullable<(typeof rows)[number]['t']>;
     current?: boolean;
   }) => (
-    <li className="group flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-surface-2">
+    <li className="group flex items-center gap-1 rounded-xl px-2 py-1.5 hover:bg-surface-2">
       <button
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
         onClick={() => player?.jumpTo(pos)}
@@ -56,10 +56,10 @@ export function QueuePanel() {
   return (
     <aside
       aria-label="Queue"
-      className="bg-bg fixed inset-x-2 bottom-24 z-40 flex max-h-[60dvh] flex-col rounded-lg shadow-2xl shadow-black md:static md:inset-auto md:max-h-none md:w-[320px] md:shrink-0 md:shadow-none lg:w-[360px]"
+      className="glass-strong fixed inset-x-3 bottom-36 z-40 flex max-h-[60dvh] flex-col rounded-[28px] md:static md:inset-auto md:max-h-none md:w-[320px] md:shrink-0 lg:w-[360px]"
     >
       <header className="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 className="text-base font-bold">Queue</h2>
+        <h2 className="text-lg font-bold">Up Next</h2>
         <button
           className="icon-btn"
           aria-label="Close queue"

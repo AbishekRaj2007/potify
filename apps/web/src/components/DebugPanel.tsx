@@ -46,7 +46,7 @@ function DebugPanelInner() {
   }, [open]);
 
   return (
-    <div className="fixed right-3 bottom-44 z-50 text-xs md:bottom-24" data-testid="debug-panel">
+    <div className="fixed right-3 bottom-44 z-50 text-xs md:bottom-4" data-testid="debug-panel">
       <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? 'Hide' : 'Swarm'} debug
       </button>
