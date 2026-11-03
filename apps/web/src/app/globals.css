@@ -51,11 +51,23 @@
   --c-bad: #ff6961;
 
   /* Liquid glass */
-  --glass-bg: rgba(44, 44, 50, 0.5);
-  --glass-bg-strong: rgba(30, 30, 34, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-rim: rgba(255, 255, 255, 0.38);
-  --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --glass-bg: rgba(40, 40, 48, 0.36);
+  --glass-bg-strong: rgba(28, 28, 34, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-rim: rgba(255, 255, 255, 0.3);
+  --glass-shadow: 0 12px 44px rgba(0, 0, 0, 0.5);
+  /* light falling across the glass from the top left, the glow gathering at its edges, and the rim catching the light */
+  --glass-sheen: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.05) 36%,
+    rgba(255, 255, 255, 0) 58%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  --glass-inner: rgba(255, 255, 255, 0.07);
+  --rim-a: rgba(255, 255, 255, 0.8);
+  --rim-b: rgba(255, 255, 255, 0.34);
+  --glass-bright: 1.12;
   --field-1: rgba(250, 36, 60, 0.55);
   --field-2: rgba(94, 92, 230, 0.5);
   --field-3: rgba(255, 159, 10, 0.3);
@@ -81,11 +93,22 @@
     --c-good: #1f9d4a;
     --c-warn: #b25e00;
     --c-bad: #d70015;
-    --glass-bg: rgba(255, 255, 255, 0.55);
-    --glass-bg-strong: rgba(255, 255, 255, 0.78);
-    --glass-border: rgba(255, 255, 255, 0.7);
-    --glass-rim: rgba(255, 255, 255, 0.95);
-    --glass-shadow: 0 10px 40px rgba(60, 60, 90, 0.18);
+    --glass-bg: rgba(255, 255, 255, 0.4);
+    --glass-bg-strong: rgba(255, 255, 255, 0.68);
+    --glass-border: rgba(255, 255, 255, 0.6);
+    --glass-rim: rgba(255, 255, 255, 1);
+    --glass-shadow: 0 12px 44px rgba(60, 60, 90, 0.2);
+    --glass-sheen: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.85) 0%,
+      rgba(255, 255, 255, 0.3) 40%,
+      rgba(255, 255, 255, 0.08) 62%,
+      rgba(255, 255, 255, 0.3) 100%
+    );
+    --glass-inner: rgba(255, 255, 255, 0.65);
+    --rim-a: rgba(255, 255, 255, 1);
+    --rim-b: rgba(255, 255, 255, 0.75);
+    --glass-bright: 1.04;
     --field-1: rgba(250, 36, 60, 0.3);
     --field-2: rgba(10, 132, 255, 0.3);
     --field-3: rgba(255, 159, 10, 0.26);
@@ -109,11 +132,22 @@
   --c-good: #1f9d4a;
   --c-warn: #b25e00;
   --c-bad: #d70015;
-  --glass-bg: rgba(255, 255, 255, 0.55);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.7);
-  --glass-rim: rgba(255, 255, 255, 0.95);
-  --glass-shadow: 0 10px 40px rgba(60, 60, 90, 0.18);
+  --glass-bg: rgba(255, 255, 255, 0.4);
+  --glass-bg-strong: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-rim: rgba(255, 255, 255, 1);
+  --glass-shadow: 0 12px 44px rgba(60, 60, 90, 0.2);
+  --glass-sheen: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.3) 40%,
+    rgba(255, 255, 255, 0.08) 62%,
+    rgba(255, 255, 255, 0.3) 100%
+  );
+  --glass-inner: rgba(255, 255, 255, 0.65);
+  --rim-a: rgba(255, 255, 255, 1);
+  --rim-b: rgba(255, 255, 255, 0.75);
+  --glass-bright: 1.04;
   --field-1: rgba(250, 36, 60, 0.3);
   --field-2: rgba(10, 132, 255, 0.3);
   --field-3: rgba(255, 159, 10, 0.26);
@@ -143,10 +177,10 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(38% 34% at 12% 10%, var(--field-1), transparent 70%),
-    radial-gradient(36% 38% at 90% 14%, var(--field-2), transparent 70%),
-    radial-gradient(42% 38% at 74% 94%, var(--field-3), transparent 70%),
-    radial-gradient(34% 32% at 22% 88%, var(--field-4), transparent 70%);
+    radial-gradient(52% 46% at 18% 16%, var(--field-1), transparent 72%),
+    radial-gradient(50% 48% at 84% 22%, var(--field-2), transparent 72%),
+    radial-gradient(54% 48% at 70% 88%, var(--field-3), transparent 72%),
+    radial-gradient(46% 42% at 22% 82%, var(--field-4), transparent 72%);
   filter: blur(40px);
   /* a slow drift, so the glass in front keeps catching moving colour (off for reduced motion, see below) */
   animation: field-drift 48s ease-in-out infinite alternate;
@@ -203,40 +237,83 @@ body::before {
   .glass,
   .glass-strong,
   .glass-thin {
+    position: relative; /* the specular rim below is positioned against this; utilities like `fixed` still win */
+    isolation: isolate;
     border: 1px solid var(--glass-border);
+    background-image: var(--glass-sheen);
     box-shadow:
       inset 0 1px 0 var(--glass-rim),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 0 26px var(--glass-inner),
       var(--glass-shadow);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(var(--glass-bright));
+    backdrop-filter: blur(22px) saturate(190%) brightness(var(--glass-bright));
+  }
+  /* The specular rim: a 1px ring that is bright at the top-left and bottom-right and fades between, like light
+     catching the curved edge of a lens. Drawn as a masked gradient border so it follows any border radius. */
+  .glass::after,
+  .glass-strong::after,
+  .glass-thin::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      135deg,
+      var(--rim-a) 0%,
+      transparent 26%,
+      transparent 64%,
+      var(--rim-b) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
   }
   .glass {
-    background: var(--glass-bg);
+    background-color: var(--glass-bg);
   }
   .glass-strong {
-    background: var(--glass-bg-strong);
-    -webkit-backdrop-filter: blur(40px) saturate(200%);
-    backdrop-filter: blur(40px) saturate(200%);
+    background-color: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(34px) saturate(210%) brightness(var(--glass-bright));
+    backdrop-filter: blur(34px) saturate(210%) brightness(var(--glass-bright));
   }
   .glass-thin {
-    background: var(--c-surface);
-    box-shadow: inset 0 1px 0 var(--glass-rim);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    backdrop-filter: blur(16px) saturate(160%);
+    background-color: var(--c-surface);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 0 14px var(--glass-inner);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.2s;
+  }
+  /* Interactive glass lifts a little toward you and presses back in, with a springy curve. */
+  a.glass-thin:hover,
+  button.glass-thin:hover {
+    transform: translateY(-1px);
+  }
+  a.glass-thin:active,
+  button.glass-thin:active {
+    transform: scale(0.96);
   }
   /* Browsers without backdrop-filter get a more opaque fill instead of unreadable see-through text. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .glass,
     .glass-thin {
-      background: var(--glass-bg-strong);
+      background-color: var(--glass-bg-strong);
     }
   }
   @media (prefers-reduced-transparency: reduce) {
     .glass,
     .glass-strong,
     .glass-thin {
-      background: var(--glass-bg-strong);
+      background-color: var(--glass-bg-strong);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
