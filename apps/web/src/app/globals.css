@@ -56,9 +56,10 @@
   --glass-border: rgba(255, 255, 255, 0.16);
   --glass-rim: rgba(255, 255, 255, 0.38);
   --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
-  --field-1: rgba(250, 36, 60, 0.38);
-  --field-2: rgba(94, 92, 230, 0.32);
-  --field-3: rgba(255, 159, 10, 0.16);
+  --field-1: rgba(250, 36, 60, 0.55);
+  --field-2: rgba(94, 92, 230, 0.5);
+  --field-3: rgba(255, 159, 10, 0.3);
+  --field-4: rgba(40, 200, 255, 0.28);
 }
 
 /* Light appearance, when the system asks for it (or data-theme="light"). */
@@ -85,9 +86,10 @@
     --glass-border: rgba(255, 255, 255, 0.7);
     --glass-rim: rgba(255, 255, 255, 0.95);
     --glass-shadow: 0 10px 40px rgba(60, 60, 90, 0.18);
-    --field-1: rgba(250, 36, 60, 0.2);
-    --field-2: rgba(10, 132, 255, 0.2);
-    --field-3: rgba(255, 159, 10, 0.18);
+    --field-1: rgba(250, 36, 60, 0.3);
+    --field-2: rgba(10, 132, 255, 0.3);
+    --field-3: rgba(255, 159, 10, 0.26);
+    --field-4: rgba(175, 82, 222, 0.22);
   }
 }
 :root[data-theme='light'] {
@@ -112,9 +114,10 @@
   --glass-border: rgba(255, 255, 255, 0.7);
   --glass-rim: rgba(255, 255, 255, 0.95);
   --glass-shadow: 0 10px 40px rgba(60, 60, 90, 0.18);
-  --field-1: rgba(250, 36, 60, 0.2);
-  --field-2: rgba(10, 132, 255, 0.2);
-  --field-3: rgba(255, 159, 10, 0.18);
+  --field-1: rgba(250, 36, 60, 0.3);
+  --field-2: rgba(10, 132, 255, 0.3);
+  --field-3: rgba(255, 159, 10, 0.26);
+  --field-4: rgba(175, 82, 222, 0.22);
 }
 
 html {
@@ -136,14 +139,30 @@ body {
 body::before {
   content: '';
   position: fixed;
-  inset: -20%;
+  inset: -30%;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(40% 36% at 14% 12%, var(--field-1), transparent 70%),
-    radial-gradient(38% 40% at 88% 18%, var(--field-2), transparent 70%),
-    radial-gradient(44% 40% at 70% 96%, var(--field-3), transparent 70%);
-  filter: blur(30px);
+    radial-gradient(38% 34% at 12% 10%, var(--field-1), transparent 70%),
+    radial-gradient(36% 38% at 90% 14%, var(--field-2), transparent 70%),
+    radial-gradient(42% 38% at 74% 94%, var(--field-3), transparent 70%),
+    radial-gradient(34% 32% at 22% 88%, var(--field-4), transparent 70%);
+  filter: blur(40px);
+  /* a slow drift, so the glass in front keeps catching moving colour (off for reduced motion, see below) */
+  animation: field-drift 48s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
+  }
+}
+@keyframes field-drift {
+  from {
+    transform: translate3d(-3%, 2%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(3%, -3%, 0) scale(1.12);
+  }
 }
 
 ::selection {
