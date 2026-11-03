@@ -137,13 +137,19 @@ export const CloseIcon = (p: P) => (
     <path d="m5.7 4.3 6.3 6.3 6.3-6.3 1.4 1.4-6.3 6.3 6.3 6.3-1.4 1.4-6.3-6.3-6.3 6.3-1.4-1.4 6.3-6.3-6.3-6.3z" />
   </svg>
 );
-/** Our own mark (not Spotify's): a green disc with three sound-wave bars. */
+/** Our own mark (not any other service's): a red rounded square with a note and three sound-wave bars. */
 export const LogoMark = (p: P) => (
   <svg {...base({ width: 32, height: 32, ...p })}>
-    <circle cx="12" cy="12" r="12" fill="#1ed760" />
+    <defs>
+      <linearGradient id="lm-g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#ff6a7a" />
+        <stop offset="1" stopColor="#fa243c" />
+      </linearGradient>
+    </defs>
+    <rect width="24" height="24" rx="6.5" fill="url(#lm-g)" />
     <path
       d="M6.5 12.2h1.8v-1.6H6.5zm3.2 3.6h1.8V8.2H9.7zm3.2-2.4h1.8v-2.8h-1.8zm3.2 1.4h1.8v-5.6h-1.8z"
-      fill="#000"
+      fill="#fff"
       transform="translate(0 .2)"
     />
   </svg>

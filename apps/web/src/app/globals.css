@@ -122,7 +122,8 @@ html {
 }
 
 body {
-  background: var(--color-canvas);
+  /* transparent on purpose: html carries the canvas colour, so the colour field below can show through */
+  background: transparent;
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: 14px;
