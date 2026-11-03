@@ -1,35 +1,123 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens in the style of Spotify's web player: a near-black canvas, slightly lighter rounded panels,
- * white/grey text and one bright green accent. Dark only, like the original.
- * (No proprietary font or logo is used: the system font stack stands in for Circular.)
+ * Design tokens in the style of Apple Music: a light and a dark appearance (following the system), one red accent,
+ * large radii, and "liquid glass" surfaces: translucent, blurred, with a bright specular rim, floating over a soft
+ * colour field so there is something for the glass to refract.
+ * (No Apple font, logo or artwork is used: the system font stack renders San Francisco on Apple devices and a
+ * neutral sans elsewhere.)
  */
 @theme {
   --font-sans:
-    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', ui-sans-serif, system-ui, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  --color-canvas: #000000; /* the canvas behind the panels */
-  --color-bg: #121212; /* panels */
-  --color-surface: #181818; /* cards */
-  --color-surface-2: #282828; /* hover / raised */
-  --color-surface-3: #333333;
-  --color-input: #242424;
-  --color-border: #2a2a2a;
-  --color-fg: #ffffff;
-  --color-muted: #b3b3b3;
-  --color-subtle: #7c7c7c;
-  --color-accent: #1ed760;
-  --color-accent-hover: #3be477;
-  --color-accent-fg: #000000;
-  --color-good: #1ed760;
-  --color-warn: #ffa42b;
-  --color-bad: #f15e6c;
+  /* Colours are variables so the two appearances below can swap them. */
+  --color-canvas: var(--c-canvas);
+  --color-bg: var(--c-panel);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-surface-3: var(--c-surface-3);
+  --color-input: var(--c-input);
+  --color-border: var(--c-border);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-subtle: var(--c-subtle);
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-accent-fg: #ffffff;
+  --color-good: var(--c-good);
+  --color-warn: var(--c-warn);
+  --color-bad: var(--c-bad);
+}
+
+/* Dark appearance (default for the app, like Apple Music at night). */
+:root {
+  color-scheme: dark;
+  --c-canvas: #000000;
+  --c-panel: rgba(38, 38, 42, 0.55);
+  --c-surface: rgba(255, 255, 255, 0.08);
+  --c-surface-2: rgba(255, 255, 255, 0.14);
+  --c-surface-3: rgba(255, 255, 255, 0.2);
+  --c-input: rgba(255, 255, 255, 0.1);
+  --c-border: rgba(255, 255, 255, 0.14);
+  --c-fg: #ffffff;
+  --c-muted: rgba(235, 235, 245, 0.62);
+  --c-subtle: rgba(235, 235, 245, 0.34);
+  --c-accent: #fa243c;
+  --c-accent-hover: #ff4d63;
+  --c-good: #30d158;
+  --c-warn: #ff9f0a;
+  --c-bad: #ff6961;
+
+  /* Liquid glass */
+  --glass-bg: rgba(44, 44, 50, 0.5);
+  --glass-bg-strong: rgba(30, 30, 34, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-rim: rgba(255, 255, 255, 0.38);
+  --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --field-1: rgba(250, 36, 60, 0.38);
+  --field-2: rgba(94, 92, 230, 0.32);
+  --field-3: rgba(255, 159, 10, 0.16);
+}
+
+/* Light appearance, when the system asks for it (or data-theme="light"). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+    --c-canvas: #f2f2f7;
+    --c-panel: rgba(255, 255, 255, 0.6);
+    --c-surface: rgba(255, 255, 255, 0.62);
+    --c-surface-2: rgba(0, 0, 0, 0.07);
+    --c-surface-3: rgba(0, 0, 0, 0.12);
+    --c-input: rgba(120, 120, 128, 0.14);
+    --c-border: rgba(0, 0, 0, 0.1);
+    --c-fg: #1d1d1f;
+    --c-muted: rgba(60, 60, 67, 0.68);
+    --c-subtle: rgba(60, 60, 67, 0.38);
+    --c-accent: #e0112b;
+    --c-accent-hover: #fa243c;
+    --c-good: #1f9d4a;
+    --c-warn: #b25e00;
+    --c-bad: #d70015;
+    --glass-bg: rgba(255, 255, 255, 0.55);
+    --glass-bg-strong: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.7);
+    --glass-rim: rgba(255, 255, 255, 0.95);
+    --glass-shadow: 0 10px 40px rgba(60, 60, 90, 0.18);
+    --field-1: rgba(250, 36, 60, 0.2);
+    --field-2: rgba(10, 132, 255, 0.2);
+    --field-3: rgba(255, 159, 10, 0.18);
+  }
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --c-canvas: #f2f2f7;
+  --c-panel: rgba(255, 255, 255, 0.6);
+  --c-surface: rgba(255, 255, 255, 0.62);
+  --c-surface-2: rgba(0, 0, 0, 0.07);
+  --c-surface-3: rgba(0, 0, 0, 0.12);
+  --c-input: rgba(120, 120, 128, 0.14);
+  --c-border: rgba(0, 0, 0, 0.1);
+  --c-fg: #1d1d1f;
+  --c-muted: rgba(60, 60, 67, 0.68);
+  --c-subtle: rgba(60, 60, 67, 0.38);
+  --c-accent: #e0112b;
+  --c-accent-hover: #fa243c;
+  --c-good: #1f9d4a;
+  --c-warn: #b25e00;
+  --c-bad: #d70015;
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-rim: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 10px 40px rgba(60, 60, 90, 0.18);
+  --field-1: rgba(250, 36, 60, 0.2);
+  --field-2: rgba(10, 132, 255, 0.2);
+  --field-3: rgba(255, 159, 10, 0.18);
 }
 
 html {
-  color-scheme: dark;
   background: var(--color-canvas);
 }
 
@@ -40,37 +128,96 @@ body {
   font-size: 14px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+}
+
+/* The colour field behind everything: glass needs something to bend. Fixed, so it stays put while content scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 36% at 14% 12%, var(--field-1), transparent 70%),
+    radial-gradient(38% 40% at 88% 18%, var(--field-2), transparent 70%),
+    radial-gradient(44% 40% at 70% 96%, var(--field-3), transparent 70%);
+  filter: blur(30px);
 }
 
 ::selection {
   background: var(--color-accent);
-  color: #000;
+  color: #fff;
 }
 
 :focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-/* Thin, quiet scrollbars like the original. */
+/* Quiet scrollbars. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  scrollbar-color: var(--color-surface-3) transparent;
 }
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--color-surface-3);
   border-radius: 8px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
-  background-clip: content-box;
-  border: 3px solid transparent;
+
+/*
+ * Liquid glass. A translucent fill, a strong blur with extra saturation (so colours behind it glow through), a bright
+ * specular rim along the top edge and a faint one along the bottom, and a soft shadow so it floats.
+ *   .glass         panels (sidebar, cards)
+ *   .glass-strong  surfaces that carry text over busy content (player, sheets)
+ *   .glass-thin    small controls
+ */
+.glass,
+.glass-strong,
+.glass-thin {
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    var(--glass-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+}
+.glass {
+  background: var(--glass-bg);
+}
+.glass-strong {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
+}
+.glass-thin {
+  background: var(--c-surface);
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+/* Browsers without backdrop-filter get a more opaque fill instead of unreadable see-through text. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-thin {
+    background: var(--glass-bg-strong);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong,
+  .glass-thin {
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
