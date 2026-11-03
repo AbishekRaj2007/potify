@@ -225,6 +225,33 @@ body::before {
   background-clip: content-box;
 }
 
+/* Registered so they can animate: the pointer light fades in and the ripple ring grows. */
+@property --lit {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --mx {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --rr {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ro {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 /* Component classes live in the components layer, so utilities such as `hidden` or `md:grid` can still override them. */
 @layer components {
   /*
@@ -274,6 +301,73 @@ body::before {
     -webkit-mask-composite: xor;
     mask-composite: exclude;
   }
+  /*
+   * The water. A soft light follows the pointer over the glass, and a ripple ring spreads from where the pointer
+   * entered or pressed (GlassFx.tsx sets --mx/--my and the glass-rippling class). Both are drawn in one pseudo-element.
+   */
+  .glass::before,
+  .glass-strong::before,
+  .glass-thin::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        circle 180px at var(--mx) var(--my),
+        rgba(255, 255, 255, calc(0.2 * var(--lit))),
+        transparent
+      ),
+      radial-gradient(
+        circle at var(--mx) var(--my),
+        transparent calc(var(--rr) - 22px),
+        rgba(255, 255, 255, calc(0.36 * var(--ro))) var(--rr),
+        transparent calc(var(--rr) + 22px)
+      );
+  }
+  .glass,
+  .glass-strong,
+  .glass-thin {
+    transition: --lit 0.35s ease-out;
+  }
+  .glass:hover,
+  .glass-strong:hover,
+  .glass-thin:hover {
+    --lit: 1;
+  }
+  .glass-rippling::before {
+    animation: glass-ripple 0.9s cubic-bezier(0.15, 0.7, 0.25, 1);
+  }
+  @keyframes glass-ripple {
+    from {
+      --rr: 0px;
+      --ro: 1;
+    }
+    to {
+      --rr: 460px;
+      --ro: 0;
+    }
+  }
+  /* Small glass and buttons wobble like a drop of water when touched. */
+  @keyframes glass-jelly {
+    0% {
+      transform: scale(1);
+    }
+    28% {
+      transform: scale(1.06, 0.94);
+    }
+    52% {
+      transform: scale(0.97, 1.04);
+    }
+    76% {
+      transform: scale(1.015, 0.99);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
   .glass {
     background-color: var(--glass-bg);
   }
@@ -291,12 +385,13 @@ body::before {
     backdrop-filter: blur(16px) saturate(170%);
     transition:
       transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
-      background-color 0.2s;
+      background-color 0.2s,
+      --lit 0.35s ease-out;
   }
   /* Interactive glass lifts a little toward you and presses back in, with a springy curve. */
   a.glass-thin:hover,
   button.glass-thin:hover {
-    transform: translateY(-1px);
+    animation: glass-jelly 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   a.glass-thin:active,
   button.glass-thin:active {
@@ -350,6 +445,7 @@ body::before {
   }
   .btn:hover:not(:disabled) {
     background: var(--color-surface-3);
+    animation: glass-jelly 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .btn:active:not(:disabled) {
     transform: scale(0.97);

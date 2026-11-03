@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { DebugPanel } from './DebugPanel';
+import { GlassFx } from './GlassFx';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -172,6 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <Toasts />
       <DebugPanel />
+      <GlassFx />
     </PlayerProvider>
   );
 }
