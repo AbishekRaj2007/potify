@@ -227,57 +227,63 @@ body::before {
   }
 }
 
-/* Buttons: secondary = outlined pill, primary = green pill. Both grow slightly on hover. */
+/* Buttons: secondary = a small glass pill, primary = the red pill. They press in slightly, like Apple's controls. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   border-radius: 9999px;
-  padding: 0.5rem 1.1rem;
+  padding: 0.5rem 1.15rem;
   font-size: 0.875rem;
-  font-weight: 700;
-  background: transparent;
-  border: 1px solid #727272;
+  font-weight: 600;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
   color: var(--color-fg);
   cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
   transition:
-    transform 0.1s,
-    border-color 0.15s,
-    background 0.15s;
+    transform 0.12s,
+    background 0.15s,
+    filter 0.15s;
 }
 .btn:hover:not(:disabled) {
-  transform: scale(1.04);
-  border-color: #fff;
+  background: var(--color-surface-3);
 }
 .btn:active:not(:disabled) {
-  transform: scale(1);
+  transform: scale(0.97);
 }
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--color-accent);
+  background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
   border-color: transparent;
   color: var(--color-accent-fg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 14px rgba(250, 36, 60, 0.35);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-  border-color: transparent;
+  background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
+  filter: brightness(1.08);
 }
 
 .input {
   width: 100%;
-  border-radius: 6px;
+  border-radius: 12px;
   border: 1px solid transparent;
   background: var(--color-input);
-  padding: 0.6rem 0.85rem;
+  padding: 0.6rem 0.9rem;
   font-size: 0.9rem;
   color: var(--color-fg);
   transition:
     border-color 0.15s,
-    background 0.15s;
+    background 0.15s,
+    box-shadow 0.15s;
 }
 .input::placeholder {
   color: var(--color-subtle);
@@ -287,12 +293,13 @@ body::before {
 }
 .input:focus {
   outline: none;
-  border-color: #fff;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
 
 .card {
   background: var(--color-surface);
-  border-radius: 8px;
+  border-radius: 18px;
   padding: 1rem;
 }
 
@@ -301,20 +308,25 @@ select.input {
 }
 
 /*
- * Progress / volume slider: a thin bar that fills white, turns green on hover and reveals its thumb.
- * `--val` (0-100%) is set inline by the component.
+ * Progress / volume slider: a thin rounded bar that fills with the text colour (like Apple Music's scrubber) and shows
+ * a small thumb on hover. `--val` (0-100%) is set inline by the component.
  */
 .sp-range {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
   width: 100%;
-  border-radius: 2px;
+  border-radius: 9999px;
   cursor: pointer;
-  background: linear-gradient(to right, var(--fill, #fff) var(--val, 0%), #4d4d4d var(--val, 0%));
+  background: linear-gradient(
+    to right,
+    var(--fill, var(--color-fg)) var(--val, 0%),
+    var(--color-surface-3) var(--val, 0%)
+  );
+  transition: height 0.12s;
 }
 .sp-range:hover {
-  --fill: var(--color-accent);
+  height: 6px;
 }
 .sp-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -322,7 +334,8 @@ select.input {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--color-fg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   opacity: 0;
   transition: opacity 0.1s;
 }
@@ -335,7 +348,7 @@ select.input {
   height: 12px;
   border: 0;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--color-fg);
   opacity: 0;
 }
 .sp-range:hover::-moz-range-thumb {
@@ -349,26 +362,33 @@ select.input {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 9999px;
-  color: var(--color-muted);
+  color: var(--color-fg);
+  opacity: 0.72;
   background: transparent;
   cursor: pointer;
   transition:
-    color 0.15s,
+    opacity 0.15s,
+    background 0.15s,
     transform 0.1s;
 }
 .icon-btn:hover:not(:disabled) {
-  color: #fff;
-  transform: scale(1.06);
+  opacity: 1;
+  background: var(--color-surface-2);
+}
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
 }
 .icon-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.32;
   cursor: default;
 }
 .icon-btn[aria-pressed='true'] {
   color: var(--color-accent);
+  opacity: 1;
+  background: var(--color-surface-2);
 }
 
 /* The animated "now playing" bars shown in place of a track number. */
@@ -380,6 +400,7 @@ select.input {
 }
 .eq span {
   width: 3px;
+  border-radius: 2px;
   background: var(--color-accent);
   animation: eq 0.9s ease-in-out infinite;
 }
@@ -402,10 +423,15 @@ select.input {
   }
 }
 
-/* Loading placeholders: soft shimmering blocks instead of "Loading…". */
+/* Loading placeholders: soft shimmering glass blocks instead of "Loading…". */
 .skeleton {
-  border-radius: 6px;
-  background: linear-gradient(90deg, #242424 25%, #2f2f2f 50%, #242424 75%);
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    var(--color-surface-2) 50%,
+    var(--color-surface) 75%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
