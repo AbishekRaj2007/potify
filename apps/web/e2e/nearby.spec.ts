@@ -28,8 +28,7 @@ test('two devices on one network share a song through the lobby; another network
     timeout: 40_000,
   });
   await expect(alice.getByText('You are sharing (1)')).toBeVisible();
-  await expect(alice.getByText('Nearby Tone')).toBeVisible(); // title and artist were read from the file
-  await expect(alice.getByText('Alice Band')).toBeVisible();
+  await expect(alice.getByText('Nearby Tone · Alice Band')).toBeVisible(); // title and artist were read from the file
 
   // Next time there is no question at all: picking files starts sharing straight away (this one is a duplicate).
   await alice.locator('#nearby-file').setInputFiles(NEARBY);

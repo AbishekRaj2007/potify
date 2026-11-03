@@ -40,7 +40,14 @@ test('public swarm: a song shared publicly reaches a device on another network, 
   await expect(publicSection.getByText(/Unverified/).first()).toBeVisible();
 
   // It plays from Alice's browser (no web seed exists for it).
-  await publicSection.getByRole('button', { name: 'Play Nearby Tone' }).click();
+  // The list re-renders as catalogs arrive, which can swallow a click: click until playback has really started.
+  await expect(async () => {
+    if (/Pick a song/.test(await nowPlaying(bob).innerText()))
+      await publicSection
+        .getByRole('button', { name: 'Play Nearby Tone' })
+        .click({ timeout: 3000 });
+    await expect(nowPlaying(bob)).toContainText('Nearby Tone', { timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
   await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
     timeout: 60_000,
   });
