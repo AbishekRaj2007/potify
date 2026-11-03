@@ -39,6 +39,17 @@ export function PublicSwarmSection() {
               : 'Not joined'}
         </span>
       </div>
+      {on ? (
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="accent-accent mt-1 h-4 w-4"
+            checked={swarm.shareAll}
+            onChange={(e) => void swarm.setShareAll(e.target.checked)}
+          />
+          <span>Also offer the songs I share on Nearby to everyone in the public swarm</span>
+        </label>
+      ) : null}
       {swarm.error ? (
         <p role="alert" className="text-bad text-sm">
           {swarm.error}

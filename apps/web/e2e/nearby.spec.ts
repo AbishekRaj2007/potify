@@ -20,18 +20,21 @@ test('two devices on one network share a song through the lobby; another network
   await alice.getByRole('button', { name: 'Join the lobby' }).click();
   await expect(alice.getByTestId('lobby-status')).toContainText('Joined room');
 
-  // Share a song (license + source + attestation are required, as everywhere else).
+  // First share: one question (license + rights), asked once. Everything else comes from the file's tags.
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
-  // Title and artist come from the file's own tags: nothing to type.
-  await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone');
-  await expect(alice.getByLabel('Artist', { exact: true })).toHaveValue('Alice Band');
-  // The license link is filled in from the license, and 'My own music' needs no link: nothing to type.
   await alice.getByLabel(/I have the right to share/).check();
   await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({
     timeout: 40_000,
   });
   await expect(alice.getByText('You are sharing (1)')).toBeVisible();
+  await expect(alice.getByText('Nearby Tone')).toBeVisible(); // title and artist were read from the file
+  await expect(alice.getByText('Alice Band')).toBeVisible();
+
+  // Next time there is no question at all: picking files starts sharing straight away (this one is a duplicate).
+  await alice.locator('#nearby-file').setInputFiles(NEARBY);
+  await expect(alice.locator('p[role=alert]')).toContainText(/already in your catalog/i);
+  await expect(alice.getByLabel(/I have the right to share/)).toHaveCount(0);
 
   // Bob, on the same network, joins and the song shows up with no hosting and no link.
   const bob = await onNetwork(browser, '203.0.113.50');

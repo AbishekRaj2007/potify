@@ -13,13 +13,19 @@ export interface LicenseChoice {
 }
 
 const KEY = 'swarmplay.licenseChoice';
+const CONSENT_KEY = 'swarmplay.shareConsent';
 const DEFAULT: LicenseChoice = { license: 'CC-BY-4.0', origin: 'own', sourceLink: '' };
 
-/** The license answers for a batch of shared songs; remembered, so repeat imports need no typing at all. */
+/**
+ * The license answers for songs this person shares, asked ONCE. Every shared song must record a license, a source and
+ * a rights confirmation (project rule), so the first share shows a small sheet; after that the answers are remembered
+ * on this device and adding songs is just picking files. `reset()` brings the sheet back to change them.
+ */
 export function useLicenseChoice() {
   const [choice, setChoice] = useState<LicenseChoice>(DEFAULT);
+  /** 'unknown' until read after mount (so the server render and the first client render match). */
+  const [consent, setConsent] = useState<'unknown' | 'yes' | 'no'>('unknown');
   useEffect(() => {
-    // after mount, so the server render and the first client render match
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<LicenseChoice>;
       setChoice({
@@ -27,16 +33,28 @@ export function useLicenseChoice() {
         origin: saved.origin === 'link' ? 'link' : 'own',
         sourceLink: typeof saved.sourceLink === 'string' ? saved.sourceLink : '',
       });
+      setConsent(localStorage.getItem(CONSENT_KEY) === '1' ? 'yes' : 'no');
     } catch {
-      // nothing saved or storage unavailable
+      setConsent('no');
     }
   }, []);
-  const remember = () => {
+  /** Remember the answers and the rights confirmation (call after a successful first share). */
+  const giveConsent = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(choice));
+      localStorage.setItem(CONSENT_KEY, '1');
     } catch {
       // storage unavailable: just ask again next time
     }
+    setConsent('yes');
+  };
+  const reset = () => {
+    try {
+      localStorage.removeItem(CONSENT_KEY);
+    } catch {
+      // nothing to clear
+    }
+    setConsent('no');
   };
   /** The fields every shared song records. `error` is set when the choice is incomplete. */
   const meta = () => {
@@ -52,5 +70,5 @@ export function useLicenseChoice() {
       };
     return { licenseUrl, sourceUrl: choice.sourceLink.trim(), license: choice.license };
   };
-  return { choice, setChoice, remember, meta };
+  return { choice, setChoice, consent, giveConsent, reset, meta };
 }

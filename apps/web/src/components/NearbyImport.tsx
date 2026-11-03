@@ -3,79 +3,90 @@ import { useEffect, useRef, useState } from 'react';
 import { useLobby } from '@/lib/lobby/lobby';
 import { usePublicSwarm } from '@/lib/lobby/public-swarm';
 import { useLicenseChoice } from '@/lib/music/license-sheet';
-import { useTaggedFiles } from '@/lib/music/tagged-files';
+import { useTaggedFiles, type TaggedFile } from '@/lib/music/tagged-files';
 import { usePublisher } from '@/lib/publisher/store';
 import { LicenseSheet } from './LicenseSheet';
 
 /**
- * Add songs to share: pick files or a whole folder and nothing else. Title, artist and album come from the files' tags.
- * The only thing the files cannot say is their license and source, which the project requires for every shared song, so
- * a small sheet asks for that once per batch (and remembers the last answers). Rights must be confirmed every time.
+ * Add songs to share: pick files or a folder, and that is all. Title, artist and album come from the files' tags.
+ * The project requires a license, a source and a rights confirmation for every shared song, so the FIRST time a small
+ * sheet asks for them; the answers are remembered and later imports start sharing straight after you pick the files.
  */
 export function NearbyImport({ joined }: { joined: boolean }) {
   const pub = usePublisher();
-  const publicOn = usePublicSwarm((s) => s.status === 'on');
+  const shareAll = usePublicSwarm((s) => s.shareAll);
   const tagged = useTaggedFiles();
   const lic = useLicenseChoice();
   const [attested, setAttested] = useState(false);
-  const [alsoPublic, setAlsoPublic] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const running = useRef(false);
   const folder = useRef<HTMLInputElement>(null);
   const mine = pub.tracks.filter((t) => t.nearby);
 
   useEffect(() => {
     void usePublisher.getState().load();
-  }, []);
-  useEffect(() => {
     // webkitdirectory is not in React's input typings
     folder.current?.setAttribute('webkitdirectory', '');
   }, []);
 
-  async function share(e: React.FormEvent) {
-    e.preventDefault();
-    if (tagged.items.length === 0) return;
+  async function run(items: TaggedFile[], confirmed: boolean) {
     const m = lic.meta();
     if (m.error) return setMsg({ ok: false, text: m.error });
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
-    await pub.ensureKeys(); // your identity on this network: a key generated here, kept in this browser
-    let shared = 0;
-    for (const [i, it] of tagged.items.entries()) {
-      const label = `${i + 1} of ${tagged.items.length}`;
-      setMsg({ ok: true, text: `Preparing ${label}…` });
-      const r = await pub.addTrack(
-        it.file,
-        {
-          ...m,
-          attested,
-          title: it.title,
-          artist: it.artist,
-          album: it.album ?? '',
-          seedNow: true,
-        },
-        (t) => setMsg({ ok: true, text: `${label}: ${t}` }),
-        { nearby: true, public: alsoPublic && publicOn },
-      );
-      if (!r.ok) {
-        setBusy(false);
-        return setMsg({
-          ok: false,
-          text: `“${it.title}”: ${r.message ?? 'Could not share that file.'}`,
-        });
+    try {
+      await pub.ensureKeys(); // your identity on this network: a key generated here, kept in this browser
+      let shared = 0;
+      const problems: string[] = [];
+      for (const [i, it] of items.entries()) {
+        const label = `${i + 1} of ${items.length}`;
+        setMsg({ ok: true, text: `Sharing ${label}: ${it.title}…` });
+        const r = await pub.addTrack(
+          it.file,
+          {
+            ...m,
+            attested: confirmed,
+            title: it.title,
+            artist: it.artist,
+            album: it.album ?? '',
+            seedNow: true,
+          },
+          undefined,
+          { nearby: true, public: shareAll },
+        );
+        if (r.ok) shared += 1;
+        else problems.push(`${it.title}: ${r.message ?? 'could not share'}`);
       }
-      shared += 1;
+      if (shared > 0) {
+        lic.giveConsent();
+        await useLobby.getState().publishOwn();
+        if (shareAll) await usePublicSwarm.getState().syncOwn();
+      }
+      setMsg({
+        ok: shared > 0,
+        text: `${shared === 0 ? 'Nothing shared' : `Sharing ${shared} song${shared === 1 ? '' : 's'}`}.${
+          problems.length
+            ? ` Skipped ${problems.length}: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? '…' : ''}`
+            : ' Keep this tab open so others can get them.'
+        }`,
+      });
+    } finally {
+      running.current = false;
+      setBusy(false);
+      tagged.clear();
+      setAttested(false);
     }
-    lic.remember();
-    await useLobby.getState().publishOwn();
-    if (alsoPublic && publicOn) await usePublicSwarm.getState().syncOwn();
-    setBusy(false);
-    setMsg({
-      ok: true,
-      text: `Sharing ${shared === 1 ? `“${tagged.items[0]?.title}”` : `${shared} songs`}. Keep this tab open so others can get them.`,
-    });
-    tagged.clear();
-    setAttested(false);
   }
+
+  // Already agreed once: start sharing as soon as files are picked.
+  useEffect(() => {
+    if (lic.consent === 'yes' && tagged.items.length > 0 && !running.current)
+      void run(tagged.items, true);
+  }, [tagged.items]);
+
+  const needsSheet = lic.consent === 'no' && tagged.items.length > 0;
 
   return (
     <section className="bg-surface space-y-3 rounded-lg p-5" aria-label="Import songs">
@@ -89,7 +100,12 @@ export function NearbyImport({ joined }: { joined: boolean }) {
             multiple
             accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm"
             className="sr-only"
-            onChange={(e) => void tagged.pick(e.target.files)}
+            disabled={busy}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = ''; // so picking the same files again still counts as a change
+              void tagged.pick(files);
+            }}
           />
         </label>
         <label className="btn cursor-pointer">
@@ -100,51 +116,29 @@ export function NearbyImport({ joined }: { joined: boolean }) {
             type="file"
             multiple
             className="sr-only"
-            onChange={(e) => void tagged.pick(e.target.files)}
+            disabled={busy}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = ''; // so picking the same files again still counts as a change
+              void tagged.pick(files);
+            }}
           />
         </label>
       </div>
 
-      {tagged.items.length > 0 ? (
-        <form onSubmit={share} className="space-y-3" aria-busy={busy}>
+      {needsSheet ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(tagged.items, attested);
+          }}
+          className="space-y-3"
+          aria-busy={busy}
+        >
           <p className="text-sm">
-            {tagged.items.length} song{tagged.items.length === 1 ? '' : 's'} ready: details were
-            read from the files.
+            {tagged.items.length} song{tagged.items.length === 1 ? '' : 's'} ready. One question
+            first (asked once, then remembered): what license do they have?
           </p>
-          <details className="text-sm">
-            <summary className="text-muted cursor-pointer">Edit details</summary>
-            <ul className="divide-border mt-2 divide-y rounded-lg border border-[var(--color-border)]">
-              {tagged.items.map((it, i) => {
-                const one = tagged.items.length === 1;
-                return (
-                  <li key={`${it.file.name}-${i}`} className="grid gap-2 p-2 sm:grid-cols-3">
-                    <input
-                      className="input"
-                      value={it.title}
-                      aria-label={one ? 'Title' : `Title of ${it.file.name}`}
-                      maxLength={200}
-                      onChange={(e) => tagged.edit(i, { title: e.target.value })}
-                    />
-                    <input
-                      className="input"
-                      value={it.artist}
-                      aria-label={one ? 'Artist' : `Artist of ${it.file.name}`}
-                      maxLength={200}
-                      onChange={(e) => tagged.edit(i, { artist: e.target.value })}
-                    />
-                    <input
-                      className="input"
-                      value={it.album ?? ''}
-                      aria-label={one ? 'Album' : `Album of ${it.file.name}`}
-                      placeholder="Album"
-                      maxLength={200}
-                      onChange={(e) => tagged.edit(i, { album: e.target.value })}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
           <fieldset className="space-y-3 rounded-lg border border-[var(--color-border)] p-3">
             <legend className="px-1 text-sm font-medium">License (needed to share)</legend>
             <LicenseSheet choice={lic.choice} onChange={lic.setChoice} />
@@ -155,30 +149,20 @@ export function NearbyImport({ joined }: { joined: boolean }) {
                 checked={attested}
                 onChange={(e) => setAttested(e.target.checked)}
               />
-              <span>I have the right to share these files under this license.</span>
+              <span>I have the right to share music under this license.</span>
             </label>
-            {publicOn ? (
-              <label className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-accent mt-1 h-4 w-4"
-                  checked={alsoPublic}
-                  onChange={(e) => setAlsoPublic(e.target.checked)}
-                />
-                <span>Also offer them to the public swarm</span>
-              </label>
-            ) : null}
           </fieldset>
           <button className="btn btn-primary" disabled={busy}>
             Share
           </button>
-          {!joined ? (
-            <p className="text-warn text-xs">
-              You haven&apos;t joined the lobby yet: the songs are saved here and will be shared as
-              soon as you join.
-            </p>
-          ) : null}
         </form>
+      ) : null}
+
+      {!joined ? (
+        <p className="text-warn text-xs">
+          You haven&apos;t joined the lobby yet: songs are saved here and shared as soon as you
+          join.
+        </p>
       ) : null}
 
       {msg ? (
@@ -190,6 +174,12 @@ export function NearbyImport({ joined }: { joined: boolean }) {
         </p>
       ) : null}
 
+      {lic.consent === 'yes' ? (
+        <button className="text-muted hover:text-fg text-xs underline" onClick={lic.reset}>
+          Change the license I share under
+        </button>
+      ) : null}
+
       {mine.length > 0 ? (
         <div className="border-t border-[var(--color-border)] pt-3">
           <h3 className="mb-2 text-sm font-medium">You are sharing ({mine.length})</h3>
@@ -199,18 +189,6 @@ export function NearbyImport({ joined }: { joined: boolean }) {
                 <span className="truncate">
                   {t.track.title} <span className="text-muted">· {t.track.artist}</span>
                 </span>
-                {publicOn ? (
-                  <button
-                    className="text-muted hover:text-fg text-xs underline"
-                    onClick={() =>
-                      void pub
-                        .setPublic(t.track.infohash, !t.public)
-                        .then(() => usePublicSwarm.getState().syncOwn())
-                    }
-                  >
-                    {t.public ? 'Public: stop' : 'Make public'}
-                  </button>
-                ) : null}
                 <button
                   className="text-bad text-xs underline"
                   onClick={() =>

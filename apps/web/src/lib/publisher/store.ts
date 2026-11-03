@@ -82,6 +82,8 @@ interface PublisherState {
   /** Signed catalog of only the songs marked public (null until one ever was). An empty newer one retracts them. */
   buildPublicManifest(): Promise<SignedManifest | null>;
   setPublic(infohash: string, on: boolean): Promise<void>;
+  /** Mark every song shared on Nearby as public (or not) in one go: the public swarm's single switch. */
+  setPublicAll(on: boolean): Promise<void>;
   createKeys(): Promise<void>;
   importKeys(json: string): Promise<{ ok: boolean; message?: string }>;
   setConfig(patch: Partial<PubConfig>): Promise<void>;
@@ -234,6 +236,13 @@ export const usePublisher = create<PublisherState>((set, get) => {
       set({ publicSeq: seq });
       await save();
       return signManifest(manifest, keys.privateKey);
+    },
+
+    async setPublicAll(on) {
+      set({
+        tracks: get().tracks.map((t) => (t.nearby ? { ...t, public: on || undefined } : t)),
+      });
+      await save();
     },
 
     async setPublic(infohash, on) {

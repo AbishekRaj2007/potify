@@ -48,7 +48,8 @@ export function MyMusicView() {
     if (chosen.length === 0) return;
     if (chosen.length > MAX_BATCH)
       return setMsg({ ok: false, text: `Share up to ${MAX_BATCH} songs at a time.` });
-    if (!attested)
+    const confirmed = lic.consent === 'yes' || attested;
+    if (!confirmed)
       return setMsg({ ok: false, text: 'Confirm that you have the right to share these files.' });
     const m = lic.meta();
     if (m.error) return setMsg({ ok: false, text: m.error });
@@ -65,7 +66,14 @@ export function MyMusicView() {
       }
       const r = await pub.addTrack(
         file,
-        { title: t.title, artist: t.artist, album: t.album, ...m, attested, seedNow: true },
+        {
+          title: t.title,
+          artist: t.artist,
+          album: t.album,
+          ...m,
+          attested: confirmed,
+          seedNow: true,
+        },
         undefined,
         { nearby: true },
       );
@@ -73,7 +81,7 @@ export function MyMusicView() {
       else problems.push(`${t.title}: ${r.message ?? 'skipped'}`);
     }
     if (done > 0) {
-      lic.remember();
+      lic.giveConsent();
       await useLobby.getState().publishOwn();
     }
     setBusy(false);
@@ -177,25 +185,24 @@ export function MyMusicView() {
           <h2 className="text-xl font-bold tracking-tight">
             Share {picked.size} selected song{picked.size === 1 ? '' : 's'} on this network
           </h2>
-          <p className="text-muted text-xs">
-            Only share music you are allowed to share (Creative Commons, public domain, or your
-            own). The license and source below are recorded for every song in this batch, so use a
-            batch where they are all true.
-          </p>
           <form onSubmit={share} className="space-y-3" aria-busy={busy}>
-            <LicenseSheet choice={lic.choice} onChange={lic.setChoice} />
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="accent-accent mt-1 h-4 w-4"
-                checked={attested}
-                onChange={(e) => setAttested(e.target.checked)}
-              />
-              <span>
-                I have the right to share these files under the license above, and the links are
-                correct.
-              </span>
-            </label>
+            {lic.consent === 'yes' ? null : (
+              <>
+                <p className="text-muted text-xs">
+                  Only share music you are allowed to share. Asked once, then remembered.
+                </p>
+                <LicenseSheet choice={lic.choice} onChange={lic.setChoice} />
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-accent mt-1 h-4 w-4"
+                    checked={attested}
+                    onChange={(e) => setAttested(e.target.checked)}
+                  />
+                  <span>I have the right to share these files under this license.</span>
+                </label>
+              </>
+            )}
             <button className="btn btn-primary" disabled={busy}>
               Share on this network
             </button>

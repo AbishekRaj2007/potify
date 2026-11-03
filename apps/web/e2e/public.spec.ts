@@ -20,11 +20,10 @@ test('public swarm: a song shared publicly reaches a device on another network, 
   await alice.getByRole('button', { name: 'Join the public swarm' }).click();
   await expect(alice.getByTestId('public-status')).toContainText('In room 0', { timeout: 60_000 });
 
+  // One switch (not a per-song tick): everything shared on Nearby is also offered publicly.
+  await alice.getByLabel(/Also offer the songs I share on Nearby/).check();
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
-  await expect(alice.getByLabel('Title', { exact: true })).toHaveValue('Nearby Tone'); // read from the file
-  // The license link is filled in from the license, and 'My own music' needs no link: nothing to type.
   await alice.getByLabel(/I have the right to share/).check();
-  await alice.getByLabel(/Also offer them to the public swarm/).check();
   await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({
     timeout: 40_000,

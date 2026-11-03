@@ -26,6 +26,9 @@ interface PublicState {
   /** Other devices in the current shard. */
   peers: number;
   error: string | null;
+  /** One switch: everything shared on Nearby is also offered to the public swarm. Off by default. */
+  shareAll: boolean;
+  setShareAll(on: boolean): Promise<void>;
   start(): Promise<void>;
   stop(): Promise<void>;
   /** Offer (or stop offering) our own shared songs to the public swarm. Called after a share/unshare and on start. */
@@ -34,6 +37,7 @@ interface PublicState {
 }
 
 const ENABLED_KEY = 'publicSwarmEnabled';
+const SHARE_ALL_KEY = 'publicShareAll';
 let node: LobbyNode | null = null;
 let swarm: PublicSwarm | null = null;
 let ownSigned: SignedManifest | null = null;
@@ -44,6 +48,14 @@ export const usePublicSwarm = create<PublicState>((set, get) => ({
   shard: null,
   peers: 0,
   error: null,
+  shareAll: false,
+
+  async setShareAll(on) {
+    set({ shareAll: on });
+    await idbPut('settings', SHARE_ALL_KEY, on).catch(() => undefined);
+    await usePublisher.getState().setPublicAll(on);
+    await get().syncOwn();
+  },
 
   async start() {
     if (get().status === 'joining' || get().status === 'on') return;
@@ -53,6 +65,9 @@ export const usePublicSwarm = create<PublicState>((set, get) => ({
       await pub.load();
       await useCatalog.getState().load();
       const ownKey = pub.keys?.publicKey;
+      set({
+        shareAll: (await idbGet<boolean>('settings', SHARE_ALL_KEY).catch(() => false)) === true,
+      });
       node = new LobbyNode({
         // Our own public catalog plus public ones we verified, so a late joiner learns songs even if the publisher left.
         getManifests: () =>
