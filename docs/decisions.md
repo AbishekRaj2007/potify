@@ -218,3 +218,13 @@ Requested: make the web app look like Spotify's web player. Built in 11 small st
 **Trade-off.** "Own work" is a claim by the sharer with nothing to check it against, exactly as a pasted link would have been; it is shown on the song page as "The sharer's own work (they confirmed they have the right to share it)", and the block/report tools apply as before.
 
 **Update (one-time question).** The license sheet is now asked only the first time someone shares, and the answers (license, own music or a source page, and the rights confirmation) are remembered on the device ("Change the license I share under" brings the sheet back). After that, adding songs is picking files or a folder and nothing else. Public sharing is no longer a tick in the import flow: the public swarm section has one switch, "also offer the songs I share on Nearby to everyone in the public swarm", off by default. The rule itself is unchanged: every shared song still records a license, a source and a confirmed right to share.
+
+## 0025: Apple Music look with liquid glass (replaces the Spotify-style UI)
+
+Requested: change the theme entirely to Apple Music, with liquid glass. Built in 8 small steps (tokens, controls, shell, player, cards and lists, overlays, icon and docs).
+
+- **Inspired, not copied.** Same rule as 0021: no Apple logo, artwork or wording; our own mark; the system font stack stands in for San Francisco.
+- **Tokens first.** Every colour is a CSS variable with a dark and a light value (following the system), so components use `text-fg`, `bg-surface` and `text-accent` instead of raw colours and both appearances work.
+- **Glass is a utility, with fallbacks.** Blur and saturation are expensive on weak GPUs and unreadable without backdrop-filter, so glass falls back to a more opaque fill without support and when the user asks for reduced transparency.
+- **Player on top.** On desktop the player is a glass toolbar along the top (Apple Music's layout); on phones it is a floating mini player above a glass tab bar. Accessible names are unchanged, so the tests did not need to change.
+- **Component classes in the components layer**, so utilities (`hidden`, `md:grid`) can override them; an unlayered `.icon-btn { display: grid }` once beat `hidden`.

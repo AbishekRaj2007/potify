@@ -6,7 +6,7 @@ A web music player with **no server, no database and no accounts**. Songs are se
 
 ![Swarmplay home page](docs/screenshots/home-queue.png)
 
-The interface follows the layout and feel of Spotify's web player (our own logo and wording, no Spotify assets): see [`docs/ui.md`](docs/ui.md).
+The interface follows the look and feel of Apple Music, with translucent "liquid glass" surfaces, a red accent and light and dark appearances that follow your system (our own logo and wording, no Apple assets): see [`docs/ui.md`](docs/ui.md).
 
 ## How it works
 
