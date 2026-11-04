@@ -44,7 +44,7 @@ On first visit a welcome card offers to **add a music folder** (or skip) then as
 
 ## Cover art
 
-Covers are read from the pictures embedded in your audio files (MP3, M4A, FLAC), shrunk to a small square on your device and shown everywhere a song appears; files without one keep a generated gradient. Shared songs carry their cover inside the file, so whoever downloads a song gets it too. Nothing is looked up online. Details: `docs/decisions.md` 0026.
+Covers are read from the pictures embedded in your audio files (MP3, M4A, FLAC), shrunk to a small square on your device and shown everywhere a song appears; files without one keep a generated gradient. Shared songs carry their cover inside the file, so whoever downloads a song gets it too. Nothing is looked up online. Songs you already had get their covers filled in automatically (or press **Look for covers** on My music), My music says why a song has none (no picture inside, or an Ogg/Opus file), and the lock screen shows the cover too. **Settings → Clear everything** removes songs, covers, the folder list and what you shared. Details: `docs/decisions.md` 0026 and 0027.
 
 ## Public swarm and networks that block torrents
 
