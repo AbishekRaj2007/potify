@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { coverReason } from './cover-reason';
 import { MAX_COVER_BYTES, parseCover, parseTags, tagsFromFilename } from './tags';
 
 const enc = new TextEncoder();
@@ -278,5 +279,26 @@ describe('embedded cover art', () => {
     expect(parseCover(Uint8Array.from({ length: 5000 }, (_, i) => (i * 37) & 255))).toBeUndefined();
     const big = cat(PNG, new Uint8Array(MAX_COVER_BYTES));
     expect(parseCover(id3WithPicture(big))).toBeUndefined();
+  });
+});
+
+describe('why a song has no cover', () => {
+  it('found when the file holds a picture', () => {
+    expect(coverReason(id3WithPicture(PNG))).toBe('found');
+  });
+
+  it('no-picture for a readable format with nothing inside', () => {
+    const tagOnly = cat(enc.encode('ID3'), Uint8Array.from([3, 0, 0]), ss(10), new Uint8Array(32));
+    expect(coverReason(tagOnly)).toBe('no-picture');
+    expect(coverReason(cat(enc.encode('fLaC'), Uint8Array.from([0x80, 0, 0, 0])))).toBe(
+      'no-picture',
+    );
+    expect(coverReason(Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3]))).toBe('no-picture');
+  });
+
+  it('unsupported-format for Ogg, WAV and unknown bytes', () => {
+    expect(coverReason(enc.encode('OggS\0\u0002 more bytes'))).toBe('unsupported-format');
+    expect(coverReason(enc.encode('RIFF....WAVEfmt '))).toBe('unsupported-format');
+    expect(coverReason(new Uint8Array(0))).toBe('unsupported-format');
   });
 });
