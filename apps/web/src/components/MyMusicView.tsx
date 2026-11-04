@@ -8,6 +8,7 @@ import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { usePublisher } from '@/lib/publisher/store';
 import { Cover } from './Cover';
+import { CoverReportLine } from './CoverReportLine';
 import { FolderPicker } from './FolderPicker';
 import { LicenseSheet } from './LicenseSheet';
 
@@ -106,6 +107,7 @@ export function MyMusicView() {
             {lib.tracks.length} songs from “{lib.folderName}”. Private: only you can see them.
           </p>
         )}
+        <CoverReportLine />
         {lib.needsAccess ? (
           <p className="text-warn text-sm">
             Your browser needs your permission to read this folder again.{' '}

@@ -1,5 +1,11 @@
 'use client';
-import { MAX_TAG_READ_BYTES, parseCover, type CoverArt } from '@swarmplay/core';
+import {
+  MAX_TAG_READ_BYTES,
+  coverReason,
+  parseCover,
+  type CoverArt,
+  type CoverReason,
+} from '@swarmplay/core';
 
 /** Covers are kept as small square JPEGs: sharp enough for the biggest card and the song page, cheap to store. */
 export const COVER_PX = 256;
@@ -43,8 +49,22 @@ export async function toThumbnail(art: CoverArt): Promise<Uint8Array | null> {
   }
 }
 
-/** The cover thumbnail inside an audio file (read from its first and, for M4A, last bytes), or null. */
-export async function coverFromFile(file: Blob): Promise<Uint8Array | null> {
+/** What reading a song's cover came to: the thumbnail, or the reason there is none. */
+export interface CoverOutcome {
+  reason: CoverReason | 'unreadable-picture'; // the last one: a picture is there but could not be decoded or was too large
+  jpeg: Uint8Array | null;
+}
+
+async function inspect(head: Uint8Array, tail?: Uint8Array): Promise<CoverOutcome> {
+  const reason = coverReason(head, tail);
+  if (reason !== 'found') return { reason, jpeg: null };
+  const art = parseCover(head, tail);
+  const jpeg = art ? await toThumbnail(art) : null;
+  return jpeg ? { reason, jpeg } : { reason: 'unreadable-picture', jpeg: null };
+}
+
+/** Reads a song's cover (from its first and, for M4A, last bytes) and says why when there is none. */
+export async function inspectFile(file: Blob): Promise<CoverOutcome> {
   const head = new Uint8Array(
     await file.slice(0, Math.min(file.size, MAX_TAG_READ_BYTES)).arrayBuffer(),
   );
@@ -52,17 +72,25 @@ export async function coverFromFile(file: Blob): Promise<Uint8Array | null> {
     file.size > MAX_TAG_READ_BYTES
       ? new Uint8Array(await file.slice(file.size - MAX_TAG_READ_BYTES).arrayBuffer())
       : undefined;
-  const art = parseCover(head, tail);
-  return art ? toThumbnail(art) : null;
+  return inspect(head, tail);
 }
 
 /** Same, for a song already in memory (a downloaded song, before it is cached). */
-export async function coverFromBytes(bytes: Uint8Array): Promise<Uint8Array | null> {
-  const art = parseCover(
+export function inspectBytes(bytes: Uint8Array): Promise<CoverOutcome> {
+  return inspect(
     bytes.subarray(0, MAX_TAG_READ_BYTES),
     bytes.length > MAX_TAG_READ_BYTES
       ? bytes.subarray(bytes.length - MAX_TAG_READ_BYTES)
       : undefined,
   );
-  return art ? toThumbnail(art) : null;
+}
+
+/** The cover thumbnail inside an audio file, or null. */
+export async function coverFromFile(file: Blob): Promise<Uint8Array | null> {
+  return (await inspectFile(file)).jpeg;
+}
+
+/** The cover thumbnail inside a song held in memory, or null. */
+export async function coverFromBytes(bytes: Uint8Array): Promise<Uint8Array | null> {
+  return (await inspectBytes(bytes)).jpeg;
 }

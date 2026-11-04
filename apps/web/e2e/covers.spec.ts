@@ -21,6 +21,9 @@ test('a song in your own folder shows the cover found inside its file; the other
   await expect(
     page.getByRole('listitem').filter({ hasText: 'Alpha Song' }).locator('img'),
   ).toHaveCount(0);
+  // The songs without a picture are explained, not silent.
+  await expect(page.getByTestId('cover-report')).toContainText(/found/);
+  await expect(page.getByTestId('cover-report')).toContainText(/no picture inside/);
 });
 
 test('a converted MP3 keeps its cover through sharing: the person who downloads it sees the picture', async ({
