@@ -8,7 +8,8 @@ import { idbClear, idbDelete, idbGet, idbPut } from '../p2p/idb';
  * raw bytes (not a Blob: Safari often fails to store Blobs in IndexedDB) and shown through object URLs kept in memory.
  */
 const urls = new Map<string, string | null>();
-const CHANGED = 'swarmplay:cover-changed';
+export const COVER_CHANGED = 'swarmplay:cover-changed';
+const CHANGED = COVER_CHANGED;
 
 export async function putCover(key: string, jpeg: Uint8Array): Promise<void> {
   await idbPut('covers', key, { bytes: jpeg.slice().buffer });
