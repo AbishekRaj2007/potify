@@ -220,19 +220,18 @@ export const useLocalLibrary = create<LibraryState>((set, get) => ({
   },
 }));
 
-/** Find the actual File for a local track: in memory, or through the remembered folder (asking permission if needed). */
-export async function resolveLocalFile(id: string): Promise<File | null> {
+/** Find the actual File for a local track: in memory, or through the remembered folder (asking permission if needed and `mayPrompt`). */
+export async function resolveLocalFile(id: string, mayPrompt = true): Promise<File | null> {
   const mem = sessionFiles.get(id);
   if (mem) return mem;
   const track = useLocalLibrary.getState().tracks.find((t) => t.id === id);
   if (!track || !rootHandle) return null;
   try {
     // A play click is a user gesture, so the browser may show its permission prompt here.
-    if (
-      (await rootHandle.queryPermission?.({ mode: 'read' })) !== 'granted' &&
-      (await rootHandle.requestPermission?.({ mode: 'read' })) !== 'granted'
-    )
-      return null;
+    if ((await rootHandle.queryPermission?.({ mode: 'read' })) !== 'granted') {
+      if (!mayPrompt || (await rootHandle.requestPermission?.({ mode: 'read' })) !== 'granted')
+        return null;
+    }
     let dir: FileSystemDirectoryHandle = rootHandle;
     for (const part of track.path.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
     const file = await (

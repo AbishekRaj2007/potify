@@ -24,6 +24,7 @@ const whenIdle = (fn: () => void) => {
  *  - loads + refreshes the signed catalog, registers the root-scope worker, warms the cache services
  *  - asks the tracker which songs currently have peers (availability badges, wishlist)
  *  - drops any cached track that a subscribed channel has since blocked
+ *  - fills in missing covers for songs that were already on this device
  * Renders nothing.
  */
 export function CatalogBootstrap() {
@@ -55,6 +56,7 @@ export function CatalogBootstrap() {
       registerShellWorker();
       void useLobby.getState().autoStart(); // rejoin the lobby if you were in it last time
       void usePublicSwarm.getState().autoStart(); // ...and the public swarm, if you opted in
+      void import('@/lib/music/cover-backfill').then((m) => m.backfillCovers()); // covers for songs added before covers existed
     });
     const refreshCatalog = setInterval(
       () => document.visibilityState === 'visible' && void useCatalog.getState().refresh(),

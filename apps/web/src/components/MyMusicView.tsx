@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useLobby } from '@/lib/lobby/lobby';
+import { backfillCovers } from '@/lib/music/cover-backfill';
 import { useLicenseChoice } from '@/lib/music/license-sheet';
 import { resolveLocalFile, toCatalogTrack, useLocalLibrary } from '@/lib/music/local-library';
 import { getPlayer } from '@/lib/player/player-service';
@@ -121,6 +122,11 @@ export function MyMusicView() {
             primary={lib.tracks.length === 0}
             label={lib.tracks.length ? 'Choose a different folder' : 'Choose music folder'}
           />
+          {lib.tracks.length ? (
+            <button className="btn" onClick={() => void backfillCovers(true)}>
+              Look for covers
+            </button>
+          ) : null}
           {lib.tracks.length ? (
             <button className="btn" onClick={() => void lib.clear()}>
               Remove from this device&apos;s list
