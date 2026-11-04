@@ -116,6 +116,53 @@ function setup() {
     'artist=Alice Band',
     join(work, 'convert', 'nearby.m4a'),
   ]);
+  // A cover picture, an MP3 that carries it (for the cover-art tests: it must be converted on sharing), and one more
+  // copy inside the local folder below.
+  const coverPng = join(work, 'convert', 'cover.png');
+  run('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=0xfa243c:s=400x300:d=1',
+    '-frames:v',
+    '1',
+    coverPng,
+  ]);
+  run('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=6',
+    '-i',
+    coverPng,
+    '-map',
+    '0:a',
+    '-map',
+    '1:v',
+    '-c:a',
+    'libmp3lame',
+    '-c:v',
+    'copy',
+    '-id3v2_version',
+    '3',
+    '-metadata',
+    'title=Art Tone',
+    '-metadata',
+    'artist=Cover Band',
+    '-metadata:s:v',
+    'title=Album cover',
+    '-metadata:s:v',
+    'comment=Cover (front)',
+    join(work, 'convert', 'art.mp3'),
+  ]);
   // A small TAGGED music folder (with a sub-folder and a non-audio file) for the welcome / My music tests.
   const album = join(work, 'music', 'Album One');
   mkdirSync(album, { recursive: true });
@@ -141,6 +188,40 @@ function setup() {
       file,
     ]);
   tagged(join(album, '01 alpha.mp3'), 'Alpha Song', 700, 'libmp3lame');
+  // Gamma has a picture inside; the others do not (they keep their gradient).
+  run('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=900:duration=6',
+    '-i',
+    coverPng,
+    '-map',
+    '0:a',
+    '-map',
+    '1:v',
+    '-c:a',
+    'libmp3lame',
+    '-c:v',
+    'copy',
+    '-id3v2_version',
+    '3',
+    '-metadata',
+    'title=Gamma Song',
+    '-metadata',
+    'artist=Band One',
+    '-metadata',
+    'album=Album One',
+    '-metadata:s:v',
+    'title=Album cover',
+    '-metadata:s:v',
+    'comment=Cover (front)',
+    join(album, '03 gamma.mp3'),
+  ]);
   tagged(join(album, '02 beta.m4a'), 'Beta Song', 800, 'aac');
   writeFileSync(join(work, 'music', 'notes.txt'), 'not audio');
   writeFileSync(fixtureEnv.SEED_JSON, JSON.stringify({ version: 1, tracks }));

@@ -42,6 +42,10 @@ Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the
 
 On first visit a welcome card offers to **add a music folder** (or skip) then asks whether to **join the nearby lobby** and whether to **join the public swarm**. All are explicit choices. The folder shows up on **My music** with titles/artists read from the files' tags (ID3, MP4, FLAC, Ogg/Opus; file names as a fallback) and plays straight from the files: it is **private**, nothing is uploaded and nobody else can see it. To share, select songs and give their license, license link and source once for the batch, and tick the rights confirmation; only those songs go to the nearby lobby. Chrome/Edge remember the folder between visits (the browser asks permission again); other browsers keep the list for the current visit.
 
+## Cover art
+
+Covers are read from the pictures embedded in your audio files (MP3, M4A, FLAC), shrunk to a small square on your device and shown everywhere a song appears; files without one keep a generated gradient. Shared songs carry their cover inside the file, so whoever downloads a song gets it too. Nothing is looked up online. Details: `docs/decisions.md` 0026.
+
 ## Public swarm and networks that block torrents
 
 Peers find each other two ways: BitTorrent trackers, and **Nostr relays over plain HTTPS** (so a firewall that blocks torrent trackers, like many Fortinet setups, does not stop sharing; WebRTC itself must still be allowed). Songs have one global room each, so a device that wants a song meets whoever has it, on any network.
