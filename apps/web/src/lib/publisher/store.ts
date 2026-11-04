@@ -11,6 +11,7 @@ import {
   type SignedManifest,
   isSha256Hex,
 } from '@swarmplay/core';
+import { captureCoverFromFile } from '../music/cover-capture';
 import { idbDelete, idbGet, idbPut } from '../p2p/idb';
 import { getServices } from '../p2p/services';
 import { buildTorrent, prepareFile } from './build';
@@ -341,6 +342,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
         };
       try {
         const p = await prepareFile(file, onStatus);
+        captureCoverFromFile(file, p.sha256); // the picture is in the file you picked (the converted copy drops it)
         if (
           get().tracks.some((t) => t.track.infohash === p.infohash || t.track.sha256 === p.sha256)
         )

@@ -1,6 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import { sha256Hex, type CatalogTrack } from '@swarmplay/core';
+import { captureCoverFromFile } from './cover-capture';
 import { readFileTags } from './tags';
 import { idbGet, idbPut, idbDelete } from '../p2p/idb';
 
@@ -65,6 +66,7 @@ async function toTrack(file: File, path: string[]): Promise<LocalTrack> {
       )
     ).slice(0, 24);
   sessionFiles.set(id, file);
+  captureCoverFromFile(file, id.slice(6).padEnd(64, '0')); // same seed the Cover component uses for your own songs
   return {
     id,
     path,
