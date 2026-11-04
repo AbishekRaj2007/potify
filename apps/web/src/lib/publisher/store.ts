@@ -12,6 +12,7 @@ import {
   isSha256Hex,
 } from '@swarmplay/core';
 import { captureCoverFromFile } from '../music/cover-capture';
+import { deleteCover } from '../music/covers';
 import { idbDelete, idbGet, idbPut } from '../p2p/idb';
 import { getServices } from '../p2p/services';
 import { buildTorrent, prepareFile } from './build';
@@ -408,6 +409,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
       const t = get().tracks.find((x) => x.track.infohash === infohash);
       if (!t) return;
       if (t.hasFile) await idbDelete('publisher_files', t.track.sha256).catch(() => undefined);
+      await deleteCover(t.track.sha256);
       if (t.nearby) {
         // Stop sharing it: no longer seeded, and no longer kept in this device's cache.
         const svc = await getServices();

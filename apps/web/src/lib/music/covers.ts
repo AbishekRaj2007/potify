@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { idbGet, idbPut } from '../p2p/idb';
+import { idbClear, idbDelete, idbGet, idbPut } from '../p2p/idb';
 
 /**
  * Cover thumbnails on this device. Keyed by the same "seed" the gradient placeholder uses (a catalog song's sha256, or the
@@ -16,6 +16,23 @@ export async function putCover(key: string, jpeg: Uint8Array): Promise<void> {
   if (old) URL.revokeObjectURL(old);
   urls.delete(key);
   window.dispatchEvent(new CustomEvent(CHANGED, { detail: key }));
+}
+
+/** Forget one cover (its song is gone). */
+export async function deleteCover(key: string): Promise<void> {
+  await idbDelete('covers', key).catch(() => undefined);
+  const old = urls.get(key);
+  if (old) URL.revokeObjectURL(old);
+  urls.delete(key);
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(CHANGED, { detail: key }));
+}
+
+/** Forget every cover ("Clear everything"). */
+export async function deleteAllCovers(): Promise<void> {
+  await idbClear('covers').catch(() => undefined);
+  for (const u of urls.values()) if (u) URL.revokeObjectURL(u);
+  urls.clear();
 }
 
 export async function hasCover(key: string): Promise<boolean> {

@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { sha256Hex, type CatalogTrack } from '@swarmplay/core';
 import { captureCoverFromFile } from './cover-capture';
+import { deleteCover } from './covers';
 import { readFileTags } from './tags';
 import { idbGet, idbPut, idbDelete } from '../p2p/idb';
 
@@ -210,6 +211,7 @@ export const useLocalLibrary = create<LibraryState>((set, get) => ({
   },
 
   async clear() {
+    for (const t of get().tracks) await deleteCover(t.id.slice(6).padEnd(64, '0'));
     sessionFiles.clear();
     rootHandle = null;
     await idbDelete('local_library', 'tracks').catch(() => undefined);

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { MIN_CACHE_BYTES, type Settings } from '@swarmplay/core';
 import { getServices } from '@/lib/p2p/services';
+import { wipeLibraryData } from '@/lib/p2p/wipe';
 import { useSettings } from '@/lib/p2p/settings-store';
 import { useNotices } from '@/lib/presence/network-store';
 import { ChannelsSection } from './ChannelsSection';
@@ -31,12 +32,20 @@ export function SettingsForm() {
   async function clear(all: boolean) {
     const svc = await getServices();
     if (all) {
-      if (!confirm('Remove ALL songs from this device, including those saved for offline?')) return;
+      if (
+        !confirm(
+          'Remove everything from this device? Saved songs, covers, your music folder list, songs you share, people you saw on Nearby and the wishlist. Settings and your sharing identity are kept.',
+        )
+      )
+        return;
       await svc.cache.clearAll();
+      await wipeLibraryData();
     } else {
       await svc.cache.clearCache();
     }
     notifyCacheChanged();
+    // The catalog, folder and publisher lists live in memory too: start from a clean page.
+    if (all) return location.reload();
     push(
       'success',
       all
