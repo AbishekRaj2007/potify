@@ -11,11 +11,12 @@
  *   publisher / publisher_files : the in-app Publish tool's key, settings, song list and audio files
  *   local_library: metadata of the music folder the user added + its folder handle (private, never shared)
  *   play_log     : local play history (counted plays) used by the stats page
+ *   covers       : 256px cover thumbnails (JPEG bytes) read from the songs' own tags, keyed by the cover seed
  *   blobs        : audio bytes, ONLY used when OPFS is unavailable (see blob-store.ts)
  */
 const DB_NAME = 'swarmplay';
-// v5: creates `play_log` (it was missing in v3/v4) and drops the legacy `outbox`. Bump again for every schema change.
-const DB_VERSION = 5;
+// v5: creates `play_log` (it was missing in v3/v4) and drops the legacy `outbox`. v6: adds `covers`. Bump again for every schema change.
+const DB_VERSION = 6;
 const STORES = [
   'local_tracks',
   'local_meta',
@@ -27,6 +28,7 @@ const STORES = [
   'publisher',
   'publisher_files',
   'local_library',
+  'covers',
 ] as const;
 export type StoreName = (typeof STORES)[number] | 'play_log';
 
