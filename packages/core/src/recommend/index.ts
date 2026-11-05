@@ -3,3 +3,4 @@ export * from './keys';
 export * from './decay';
 export * from './profile';
 export * from './score';
+export * from './diversify';
