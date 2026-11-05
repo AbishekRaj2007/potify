@@ -4,6 +4,7 @@ import { useLobby } from '@/lib/lobby/lobby';
 import { usePublicSwarm } from '@/lib/lobby/public-swarm';
 import { useLicenseChoice } from '@/lib/music/license-sheet';
 import { useTaggedFiles, type TaggedFile } from '@/lib/music/tagged-files';
+import { alreadySharedNote } from '@/lib/publisher/share-note';
 import { usePublisher } from '@/lib/publisher/store';
 import { LicenseSheet } from './LicenseSheet';
 
@@ -39,6 +40,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
     try {
       await pub.ensureKeys(); // your identity on this network: a key generated here, kept in this browser
       let shared = 0;
+      let helped = 0; // songs someone else was already sharing
       const problems: string[] = [];
       for (const [i, it] of items.entries()) {
         const label = `${i + 1} of ${items.length}`;
@@ -56,8 +58,10 @@ export function NearbyImport({ joined }: { joined: boolean }) {
           undefined,
           { nearby: true, public: shareAll },
         );
-        if (r.ok) shared += 1;
-        else problems.push(`${it.title}: ${r.message ?? 'could not share'}`);
+        if (r.ok) {
+          shared += 1;
+          if ((r.alsoSharedBy ?? 0) > 0) helped += 1;
+        } else problems.push(`${it.title}: ${r.message ?? 'could not share'}`);
       }
       if (shared > 0) {
         lic.giveConsent();
@@ -70,7 +74,7 @@ export function NearbyImport({ joined }: { joined: boolean }) {
           problems.length
             ? ` Skipped ${problems.length}: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? '…' : ''}`
             : ' Keep this tab open so others can get them.'
-        }`,
+        }${alreadySharedNote(helped)}`,
       });
     } finally {
       running.current = false;

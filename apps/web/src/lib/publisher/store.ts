@@ -11,6 +11,7 @@ import {
   type SignedManifest,
   isSha256Hex,
 } from '@swarmplay/core';
+import { useCatalog } from '../catalog/store';
 import { captureCoverFromFile } from '../music/cover-capture';
 import { deleteCover } from '../music/covers';
 import { idbDelete, idbGet, idbPut } from '../p2p/idb';
@@ -94,7 +95,7 @@ interface PublisherState {
     meta: AddMeta,
     onStatus?: (s: string) => void,
     opts?: { nearby?: boolean; public?: boolean },
-  ): Promise<{ ok: boolean; message?: string }>;
+  ): Promise<{ ok: boolean; message?: string; alsoSharedBy?: number }>;
   removeTrack(infohash: string): Promise<void>;
   setBlocked(list: string[]): Promise<void>;
   importPublished(url: string): Promise<{ ok: boolean; message: string }>;
@@ -348,6 +349,9 @@ export const usePublisher = create<PublisherState>((set, get) => {
           get().tracks.some((t) => t.track.infohash === p.infohash || t.track.sha256 === p.sha256)
         )
           return { ok: false, message: 'That song is already in your catalog.' };
+        // Someone may already be sharing exactly this file (same bytes, same infohash): the catalog shows one row either
+        // way, and your copy makes you one more replica. Say so, instead of silently adding a duplicate.
+        const alsoSharedBy = useCatalog.getState().sharers[p.infohash] ?? 0;
         const track: ManifestTrack = {
           title,
           artist,
@@ -399,7 +403,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
             p.bytes,
           );
         }
-        return { ok: true };
+        return { ok: true, alsoSharedBy };
       } catch (e) {
         return { ok: false, message: e instanceof Error ? e.message : 'Could not add that file.' };
       }
