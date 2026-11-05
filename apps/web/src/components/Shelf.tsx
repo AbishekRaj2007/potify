@@ -5,7 +5,7 @@ import type { CatalogTrack } from '@swarmplay/core';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { Cover } from './Cover';
-import { PauseIcon, PlayIcon } from './icons';
+import { CloseIcon, PauseIcon, PlayIcon } from './icons';
 
 /** A titled row of cards ("Popular songs", "Shared nearby", …). */
 export function Shelf({
@@ -65,11 +65,14 @@ export function TrackCard({
   subtitle,
   onPlay,
   href,
+  onDismiss,
 }: {
   track: CatalogTrack;
   subtitle: ReactNode;
   onPlay: () => void;
   href?: string;
+  /** Shows a small "Not interested" button on the card (used by suggestions). */
+  onDismiss?: () => void;
 }) {
   const current = usePlayer(currentTrack);
   const status = usePlayer((s) => s.status);
@@ -107,6 +110,17 @@ export function TrackCard({
       ) : (
         body
       )}
+      {onDismiss ? (
+        <button
+          type="button"
+          className="glass-thin text-fg absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-full opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:scale-105"
+          aria-label={`Not interested in ${track.title}`}
+          title="Not interested"
+          onClick={onDismiss}
+        >
+          <CloseIcon className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
     </div>
   );
 }
