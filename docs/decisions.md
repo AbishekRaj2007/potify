@@ -249,3 +249,22 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - **Why a gradient.** `coverReason` (core) classifies a file as `found`, `no-picture` (a format we read, nothing inside) or `unsupported-format` (Ogg/Opus/WAV); a picture that cannot be decoded or is too large counts as `unreadable-picture`. A small tally on My music shows the counts, so a gradient is explained instead of silent. It only classifies; it never returns picture bytes.
 - **Clear everything is complete.** It used to clear only the cache, leaving covers, the folder list, shared songs, the wishlist and Nearby people behind. `wipeLibraryData` clears those too (tested). Kept on purpose: settings, the sharing identity key and the built-in channel (they are not songs). Removing a single song now removes its cover, unless the Publish tool still holds the same audio file.
 - **Lock screen.** The Media Session (already wired for play/pause/next) now uses the song's own cover as its artwork, falling back to the listed cover and then the app icon, and refreshes if the cover arrives after the song started.
+
+## 0028: Duplicate songs from several sharers
+
+**Question.** If user 2 adds a song user 1 already shared, is it stored twice?
+
+**What the code already did.** `buildTorrent` names the torrent after the file hash and uses a fixed piece size, so identical bytes always produce the identical infohash. Two people sharing the same file therefore join the same swarm and the catalog already showed one row (`derive` keyed by infohash). Each device also keeps a song once in its cache. A second copy on another device is a replica, which is the point of the swarm, not waste.
+
+**Decision.** Keep that, and close the two small gaps.
+
+- **Count the sharers.** `collapseListings` (core, tested) gives one row per song plus the number of different sharers; the song list shows "shared by N people" when N is more than one. The count spans subscribed, nearby and public channels and drops when a sharer is forgotten.
+- **Tell the person.** When a song you share is already listed by others, the result says "N were already shared by others, so you now help serve them" instead of silently adding a duplicate.
+
+**Deliberately not done.**
+
+- _Skip announcing a song someone else already announced._ Each sharer's listing is redundancy: if the first sharer leaves, your listing is what lets newcomers find the song. It also keeps each sharer's own license claim.
+- _Merge the same sha256 under different infohashes._ Nothing proves which swarm is the real one, and hiding one entry could hide the only working copy (a hostile sharer could announce a real song's hash with a dead infohash first). The download is verified against the sha256 anyway.
+- _Match different encodes of one song_ (an MP3 and a FLAC, or other encodes). It needs audio fingerprints or a title/artist/length guess, which can wrongly merge real songs. If wanted later, group them under one entry and let the person pick a version rather than deleting anything.
+
+**Not verified.** Whether two people converting the same MP3 get byte-identical M4A output. If not, they are different files (different hash), shown as two rows. M4A files that are shared as they are always match.
