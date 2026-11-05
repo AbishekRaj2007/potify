@@ -7,6 +7,9 @@ export interface PlayLogEntry {
   at: number;
   infohash: string;
   title: string;
+  /** Who made it. Missing in entries written before the recommender existed. */
+  artist?: string;
+  album?: string | null;
   sourceMix: BytesBySource;
   ttfaMs: number | null;
   rebuffers: number;

@@ -2,6 +2,7 @@
 import {
   FetchAbortedError,
   queue as q,
+  recommend,
   startTrack,
   tick,
   SwarmplayError,
@@ -18,6 +19,7 @@ import {
   updateMediaMetadata,
   updatePositionState,
 } from './media-session';
+import { logFeedback } from '../taste/feedback';
 import { logPlay } from './play-log';
 import { currentTrack, nextTrack, patchPlayer, usePlayer } from './store';
 
@@ -67,6 +69,7 @@ export class PlayerService {
 
   /** Start playing `track`. `context` is the list it came from (becomes the queue). */
   async play(track: CatalogTrack, context?: CatalogTrack[]): Promise<void> {
+    if (currentTrack(usePlayer.getState())?.id !== track.id) this.noteLeaving();
     const list = context?.length ? context : [track];
     const tracks = { ...usePlayer.getState().tracks };
     for (const t of list) tracks[t.id] = t;
@@ -96,6 +99,7 @@ export class PlayerService {
     this.audio.pause();
   }
   next(auto = false): void {
+    if (!auto) this.noteLeaving();
     const s = usePlayer.getState();
     const queue = q.next(s.queue, auto);
     patchPlayer({ queue });
@@ -104,6 +108,7 @@ export class PlayerService {
   }
   prev(): void {
     if (this.audio.currentTime > 3) return this.seek(0);
+    this.noteLeaving();
     patchPlayer({ queue: q.prev(usePlayer.getState().queue) });
     void this.loadCurrent();
   }
@@ -150,8 +155,29 @@ export class PlayerService {
     } else this.refreshProtection();
   }
   jumpTo(orderPos: number): void {
+    this.noteLeaving();
     patchPlayer({ queue: { ...usePlayer.getState().queue, pos: orderPos } });
     void this.loadCurrent();
+  }
+
+  /**
+   * The person is leaving the current song by their own choice (next, previous, another song, the queue). If they had
+   * really started it but left before it counted as a play, that is a skip: a small "not this one" for the recommender.
+   * Songs that ended by themselves never come through here.
+   */
+  private noteLeaving(): void {
+    const track = currentTrack(usePlayer.getState());
+    const c = this.counter;
+    if (!track || c.trackKey !== track.id || c.counted) return;
+    if (!recommend.isSkip({ listenedMs: c.accumulatedMs, durationS: track.durationS })) return;
+    void logFeedback({
+      kind: 'skip',
+      at: Date.now(),
+      infohash: track.infohash,
+      artist: track.artist,
+      album: track.album,
+    });
+    this.counter = { ...c, trackKey: null }; // noted once, even if several actions follow
   }
 
   // ---- loading ----
@@ -337,6 +363,8 @@ export class PlayerService {
       at: Date.now(),
       infohash: track.infohash,
       title: track.title,
+      artist: track.artist,
+      album: track.album,
       sourceMix: report?.sourceMix ?? { cache: 0, peers: 0, webseed: 0 },
       ttfaMs: this.firstAudioMs,
       rebuffers: this.rebuffers,
