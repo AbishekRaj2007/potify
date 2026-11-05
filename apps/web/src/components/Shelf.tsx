@@ -67,7 +67,7 @@ export function TrackCard({
   href,
 }: {
   track: CatalogTrack;
-  subtitle: string;
+  subtitle: ReactNode;
   onPlay: () => void;
   href?: string;
 }) {
@@ -92,7 +92,7 @@ export function TrackCard({
       <p className={`truncate text-[15px] font-semibold ${isCurrent ? 'text-accent' : 'text-fg'}`}>
         {track.title}
       </p>
-      <p className="text-muted line-clamp-2 text-[13px]">{subtitle}</p>
+      <div className="text-muted line-clamp-2 text-[13px]">{subtitle}</div>
     </>
   );
   return (

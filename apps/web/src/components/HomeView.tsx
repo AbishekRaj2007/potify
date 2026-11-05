@@ -5,8 +5,10 @@ import { useCatalog } from '@/lib/catalog/store';
 import { toCatalogTrack, useLocalLibrary } from '@/lib/music/local-library';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
+import { useRecommendations } from '@/lib/taste/use-recommendations';
 import { Cover } from './Cover';
 import { PauseIcon, PlayIcon } from './icons';
+import { RecommendedShelves } from './RecommendedShelves';
 import { Shelf, TrackCard } from './Shelf';
 import { TrackList } from './TrackList';
 
@@ -15,7 +17,10 @@ const greeting = (h: number) =>
 
 /** Home: greeting, quick-play tiles, shelves, then the whole library as a table. */
 export function HomeView() {
-  const { tracks, nearbyTracks, publicTracks, ready } = useCatalog();
+  const { tracks, nearbyTracks, publicTracks, ready: catalogReady } = useCatalog();
+  const rec = useRecommendations();
+  // wait for both, so the personal shelves never push the rest of the page down after it has shown
+  const ready = catalogReady && rec.ready;
   const local = useLocalLibrary();
   const current = usePlayer(currentTrack);
   const status = usePlayer((s) => s.status);
@@ -96,6 +101,8 @@ export function HomeView() {
           })}
         </div>
       ) : null}
+
+      <RecommendedShelves sections={rec.sections} />
 
       {mine.length > 0 ? (
         <Shelf title="Your music" href="/music">

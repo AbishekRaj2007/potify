@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { recommend } from '@swarmplay/core';
+import { recommend, type LocalTrack } from '@swarmplay/core';
 import { useCatalog } from '../catalog/store';
 import { toCatalogTrack, useLocalLibrary } from '../music/local-library';
-import { useLocalTracks } from '@/components/use-local-tracks';
+import { idbAll } from '../p2p/idb';
 import { buildPool, type Pooled } from './pool';
 import { loadSignals } from './signals';
 
@@ -25,13 +25,17 @@ export function useRecommendations(): {
   const publicTracks = useCatalog((s) => s.publicTracks);
   const sharers = useCatalog((s) => s.sharers);
   const library = useLocalLibrary((s) => s.tracks);
-  const { local, ready: localReady } = useLocalTracks();
+  // Which songs are saved on this device, read straight from the cache index. (Asking the cache service instead would
+  // make Home wait for the whole P2P stack to start, just to know a small boost.)
+  const [saved, setSaved] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    void idbAll<LocalTrack>('local_tracks')
+      .catch(() => [] as LocalTrack[])
+      .then((rows) => setSaved(new Set(rows.filter((l) => l.complete).map((l) => l.infohash))));
+  }, []);
 
   const mine = useMemo(() => library.map(toCatalogTrack), [library]);
-  const onDevice = useMemo(
-    () => new Set(local.filter((l) => l.complete).map((l) => l.infohash)),
-    [local],
-  );
+  const onDevice = useMemo(() => saved ?? new Set<string>(), [saved]);
   const pool = useMemo(
     () => buildPool({ mine, catalog, nearby, publicTracks, sharers, onDevice }),
     [mine, catalog, nearby, publicTracks, sharers, onDevice],
@@ -58,7 +62,7 @@ export function useRecommendations(): {
     [pool, signals, now],
   );
   return {
-    ready: catalogReady && localReady && signals !== null,
+    ready: catalogReady && saved !== null && signals !== null,
     signalCount: signals?.length ?? 0,
     sections,
   };
