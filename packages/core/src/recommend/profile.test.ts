@@ -56,6 +56,14 @@ describe('buildProfile', () => {
     expect(p.hidden.has('c'.repeat(40))).toBe(true);
   });
 
+  it('"Not interested" hides that song only: the artist and album keep their score', () => {
+    const p = buildProfile([sig('like'), sig('hide', { infohash: 'd'.repeat(40) })], NOW);
+    expect(p.artists.get('cover band')).toBeCloseTo(3);
+    expect(p.albums.get('cover band|first')).toBeCloseTo(3);
+    expect(p.hidden.has('d'.repeat(40))).toBe(true);
+    expect(p.songs.get('d'.repeat(40))).toBeLessThan(0);
+  });
+
   it('ignores damaged rows and treats a missing artist as unknown', () => {
     const p = buildProfile(
       [sig('play', { infohash: '' }), sig('play', { at: Number.NaN }), sig('play', { artist: '' })],
