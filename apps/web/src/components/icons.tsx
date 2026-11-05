@@ -32,6 +32,16 @@ export const LibraryIcon = (p: P) => (
     <path d="M3 3h2v18H3zm5 0h2v18H8zm5.2.6 1.9-.5 4.6 17.4-1.9.5z" />
   </svg>
 );
+export const HeartIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 21.2 3.9 13.1a5.4 5.4 0 0 1 7.6-7.6l.5.5.5-.5a5.4 5.4 0 0 1 7.6 7.6z" />
+  </svg>
+);
+export const HeartOutline = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 21.2 3.9 13.1a5.4 5.4 0 0 1 7.6-7.6l.5.5.5-.5a5.4 5.4 0 0 1 7.6 7.6zm0-2.8 6.7-6.7a3.4 3.4 0 0 0-4.8-4.8L12 8.8 10.1 6.9a3.4 3.4 0 0 0-4.8 4.8z" />
+  </svg>
+);
 export const PlusIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" />

@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { Cover } from './Cover';
+import { HeartButton } from './HeartButton';
 import {
   MuteIcon,
   PauseIcon,
@@ -175,6 +176,7 @@ export function NowPlayingBar() {
 
         {/* right: queue + volume */}
         <div className="order-3 hidden shrink-0 items-center justify-end gap-1 md:flex">
+          {track ? <HeartButton track={track} className="icon-btn" /> : null}
           <button
             className="icon-btn"
             aria-expanded={s.queueOpen}
