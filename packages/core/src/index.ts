@@ -19,6 +19,7 @@ export * from './fetch/http-transport';
 export * from './replica-tick';
 export * from './lobby';
 export * from './cover-reason';
+export * from './duplicates';
 export * from './tags';
 export * from './rtc';
 export * from './shards';

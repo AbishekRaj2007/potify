@@ -7,6 +7,7 @@ import { useLicenseChoice } from '@/lib/music/license-sheet';
 import { resolveLocalFile, toCatalogTrack, useLocalLibrary } from '@/lib/music/local-library';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
+import { alreadySharedNote } from '@/lib/publisher/share-note';
 import { usePublisher } from '@/lib/publisher/store';
 import { Cover } from './Cover';
 import { CoverReportLine } from './CoverReportLine';
@@ -58,6 +59,7 @@ export function MyMusicView() {
     setBusy(true);
     await pub.ensureKeys();
     let done = 0;
+    let helped = 0; // songs someone else was already sharing
     const problems: string[] = [];
     for (const t of chosen) {
       setMsg({ ok: true, text: `Sharing ${done + 1} of ${chosen.length}: ${t.title}…` });
@@ -79,8 +81,10 @@ export function MyMusicView() {
         undefined,
         { nearby: true },
       );
-      if (r.ok) done++;
-      else problems.push(`${t.title}: ${r.message ?? 'skipped'}`);
+      if (r.ok) {
+        done++;
+        if ((r.alsoSharedBy ?? 0) > 0) helped++;
+      } else problems.push(`${t.title}: ${r.message ?? 'skipped'}`);
     }
     if (done > 0) {
       lic.giveConsent();
@@ -91,7 +95,7 @@ export function MyMusicView() {
     setAttested(false);
     setMsg({
       ok: done > 0,
-      text: `Shared ${done} song${done === 1 ? '' : 's'}.${problems.length ? ` Skipped ${problems.length}: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? '…' : ''}` : ''}`,
+      text: `Shared ${done} song${done === 1 ? '' : 's'}.${problems.length ? ` Skipped ${problems.length}: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? '…' : ''}` : ''}${alreadySharedNote(helped)}`,
     });
   }
 

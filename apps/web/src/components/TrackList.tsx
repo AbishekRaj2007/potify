@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import type { CatalogTrack } from '@swarmplay/core';
 import { useAvailability } from '@/lib/catalog/availability';
+import { useCatalog } from '@/lib/catalog/store';
 import { getServices } from '@/lib/p2p/services';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
@@ -30,6 +31,7 @@ export function TrackList({
   const current = usePlayer(currentTrack);
   const status = usePlayer((s) => s.status);
   const seeders = useAvailability((s) => s.seeders);
+  const sharers = useCatalog((s) => s.sharers);
   const { local } = useLocalTracks();
   const [busy, setBusy] = useState<string | null>(null);
   const push = useNotices((s) => s.push);
@@ -121,6 +123,9 @@ export function TrackList({
                   </Link>
                   <p className="text-muted truncate text-sm">
                     {t.artist}
+                    {(sharers[t.infohash] ?? 0) > 1
+                      ? ` · shared by ${sharers[t.infohash]} people`
+                      : ''}
                     {l?.complete ? ' · on this device' : ''}
                   </p>
                 </div>
