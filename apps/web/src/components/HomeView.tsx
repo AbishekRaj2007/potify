@@ -2,9 +2,10 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useCatalog } from '@/lib/catalog/store';
-import { toCatalogTrack, useLocalLibrary } from '@/lib/music/local-library';
+import { isLocalId, toCatalogTrack, useLocalLibrary } from '@/lib/music/local-library';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
+import { likedTracks, useLikes } from '@/lib/taste/likes';
 import { useRecommendations } from '@/lib/taste/use-recommendations';
 import { Cover } from './Cover';
 import { PauseIcon, PlayIcon } from './icons';
@@ -28,8 +29,11 @@ export function HomeView() {
   useEffect(() => {
     setHello(greeting(new Date().getHours())); // after mount, so the server's time zone can't mismatch
     void useLocalLibrary.getState().load();
+    void useLikes.getState().load();
   }, []);
 
+  const likes = useLikes((s) => s.likes);
+  const liked = useMemo(() => likedTracks(likes), [likes]);
   const mine = useMemo(() => local.tracks.map(toCatalogTrack), [local.tracks]);
   const quick = tracks.slice(0, 6);
   const empty =
@@ -102,7 +106,28 @@ export function HomeView() {
         </div>
       ) : null}
 
+      {ready && rec.signalCount === 0 && (tracks.length > 0 || mine.length > 0) ? (
+        <p className="text-muted mb-2 max-w-xl text-sm">
+          Play a few songs, or press the heart on ones you like, and Home starts suggesting more of
+          what you enjoy. It learns on this device only.
+        </p>
+      ) : null}
+
       <RecommendedShelves sections={rec.sections} />
+
+      {liked.length > 0 ? (
+        <Shelf title="Liked songs" href="/liked">
+          {liked.slice(0, 12).map((t) => (
+            <TrackCard
+              key={t.id}
+              track={t}
+              subtitle={t.artist}
+              href={isLocalId(t.id) ? undefined : `/track/${t.id}`}
+              onPlay={() => void getPlayer()?.play(t, liked)}
+            />
+          ))}
+        </Shelf>
+      ) : null}
 
       {mine.length > 0 ? (
         <Shelf title="Your music" href="/music">

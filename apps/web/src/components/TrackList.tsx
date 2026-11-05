@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import type { CatalogTrack } from '@swarmplay/core';
 import { useAvailability } from '@/lib/catalog/availability';
 import { useCatalog } from '@/lib/catalog/store';
+import { isLocalId } from '@/lib/music/local-library';
 import { getServices } from '@/lib/p2p/services';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
@@ -116,12 +117,21 @@ export function TrackList({
               <div className="flex min-w-0 items-center gap-3">
                 <Cover seed={t.sha256} size={40} className="!rounded-lg" />
                 <div className="min-w-0">
-                  <Link
-                    href={`/track/${t.id}`}
-                    className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-fg'}`}
-                  >
-                    {t.title}
-                  </Link>
+                  {isLocalId(t.id) ? (
+                    // a file from your own folder has no song page
+                    <span
+                      className={`block truncate text-base font-medium ${isCurrent ? 'text-accent' : 'text-fg'}`}
+                    >
+                      {t.title}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/track/${t.id}`}
+                      className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-fg'}`}
+                    >
+                      {t.title}
+                    </Link>
+                  )}
                   <p className="text-muted truncate text-sm">
                     {t.artist}
                     {(sharers[t.infohash] ?? 0) > 1
