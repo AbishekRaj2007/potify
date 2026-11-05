@@ -17,6 +17,8 @@ export const SIGNAL_WEIGHT: Record<SignalKind, number> = {
 export interface Profile {
   /** Decayed score per artist (normalised name). Can be negative. */
   artists: Map<string, number>;
+  /** The artist's name as it was last written ("Daft Punk"), for showing the person what was learned. */
+  artistNames: Map<string, string>;
   /** Decayed score per album (artist + album). */
   albums: Map<string, number>;
   /** Decayed score per song (infohash). A hidden or often-skipped song ends up negative. */
@@ -39,6 +41,7 @@ const bump = (m: Map<string, number>, key: string, by: number) => {
 export function buildProfile(signals: readonly Signal[], now: number): Profile {
   const p: Profile = {
     artists: new Map(),
+    artistNames: new Map(),
     albums: new Map(),
     songs: new Map(),
     artistPlays: new Map(),
@@ -58,6 +61,7 @@ export function buildProfile(signals: readonly Signal[], now: number): Profile {
       continue;
     }
     const artist = normKey(s.artist);
+    if (artist) p.artistNames.set(artist, s.artist.trim());
     bump(p.artists, artist, w);
     bump(p.albums, albumKey(s.artist, s.album), w);
     bump(p.songs, s.infohash, w);
