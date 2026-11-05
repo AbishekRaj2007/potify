@@ -1,15 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ALLOWED_LICENSES } from '@swarmplay/core';
-import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useLobby } from '@/lib/lobby/lobby';
+import { backfillCovers } from '@/lib/music/cover-backfill';
+import { useLicenseChoice } from '@/lib/music/license-sheet';
 import { resolveLocalFile, toCatalogTrack, useLocalLibrary } from '@/lib/music/local-library';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { usePublisher } from '@/lib/publisher/store';
 import { Cover } from './Cover';
+import { CoverReportLine } from './CoverReportLine';
 import { FolderPicker } from './FolderPicker';
+import { LicenseSheet } from './LicenseSheet';
 
 const MAX_BATCH = 50;
 
@@ -23,12 +25,8 @@ export function MyMusicView() {
   const pub = usePublisher();
   const playing = usePlayer(currentTrack);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [form, setForm] = useState({
-    license: 'CC-BY-4.0',
-    licenseUrl: '',
-    sourceUrl: '',
-    attested: false,
-  });
+  const lic = useLicenseChoice();
+  const [attested, setAttested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -52,13 +50,11 @@ export function MyMusicView() {
     if (chosen.length === 0) return;
     if (chosen.length > MAX_BATCH)
       return setMsg({ ok: false, text: `Share up to ${MAX_BATCH} songs at a time.` });
-    if (!form.attested)
+    const confirmed = lic.consent === 'yes' || attested;
+    if (!confirmed)
       return setMsg({ ok: false, text: 'Confirm that you have the right to share these files.' });
-    if (!/^https?:\/\//.test(form.licenseUrl) || !/^https?:\/\//.test(form.sourceUrl))
-      return setMsg({
-        ok: false,
-        text: 'The license link and the source link must both be http(s) addresses.',
-      });
+    const m = lic.meta();
+    if (m.error) return setMsg({ ok: false, text: m.error });
     setBusy(true);
     await pub.ensureKeys();
     let done = 0;
@@ -72,16 +68,27 @@ export function MyMusicView() {
       }
       const r = await pub.addTrack(
         file,
-        { title: t.title, artist: t.artist, album: t.album, ...form, seedNow: true },
+        {
+          title: t.title,
+          artist: t.artist,
+          album: t.album,
+          ...m,
+          attested: confirmed,
+          seedNow: true,
+        },
         undefined,
         { nearby: true },
       );
       if (r.ok) done++;
       else problems.push(`${t.title}: ${r.message ?? 'skipped'}`);
     }
-    if (done > 0) await useLobby.getState().publishOwn();
+    if (done > 0) {
+      lic.giveConsent();
+      await useLobby.getState().publishOwn();
+    }
     setBusy(false);
     setPicked(new Set());
+    setAttested(false);
     setMsg({
       ok: done > 0,
       text: `Shared ${done} song${done === 1 ? '' : 's'}.${problems.length ? ` Skipped ${problems.length}: ${problems.slice(0, 3).join('; ')}${problems.length > 3 ? '…' : ''}` : ''}`,
@@ -90,7 +97,7 @@ export function MyMusicView() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <section className="bg-surface space-y-3 rounded-lg p-5">
+      <section className="glass space-y-3 rounded-[22px] p-5">
         <h2 className="text-xl font-bold tracking-tight">Your music folder</h2>
         {lib.tracks.length === 0 ? (
           <p className="text-muted text-sm">
@@ -101,6 +108,7 @@ export function MyMusicView() {
             {lib.tracks.length} songs from “{lib.folderName}”. Private: only you can see them.
           </p>
         )}
+        <CoverReportLine />
         {lib.needsAccess ? (
           <p className="text-warn text-sm">
             Your browser needs your permission to read this folder again.{' '}
@@ -115,6 +123,11 @@ export function MyMusicView() {
             label={lib.tracks.length ? 'Choose a different folder' : 'Choose music folder'}
           />
           {lib.tracks.length ? (
+            <button className="btn" onClick={() => void backfillCovers(true)}>
+              Look for covers
+            </button>
+          ) : null}
+          {lib.tracks.length ? (
             <button className="btn" onClick={() => void lib.clear()}>
               Remove from this device&apos;s list
             </button>
@@ -123,7 +136,7 @@ export function MyMusicView() {
       </section>
 
       {lib.tracks.length > 0 ? (
-        <section className="bg-surface space-y-3 rounded-lg p-5">
+        <section className="glass space-y-3 rounded-[22px] p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold tracking-tight">Songs</h2>
             <button
@@ -143,7 +156,7 @@ export function MyMusicView() {
             {lib.tracks.map((t, i) => (
               <li
                 key={t.id}
-                className={`flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-white/10 ${playing?.id === t.id ? 'bg-white/5' : ''}`}
+                className={`flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-2 ${playing?.id === t.id ? 'bg-surface' : ''}`}
               >
                 <input
                   type="checkbox"
@@ -176,64 +189,28 @@ export function MyMusicView() {
       ) : null}
 
       {picked.size > 0 ? (
-        <section className="bg-surface space-y-3 rounded-lg p-5">
+        <section className="glass space-y-3 rounded-[22px] p-5">
           <h2 className="text-xl font-bold tracking-tight">
             Share {picked.size} selected song{picked.size === 1 ? '' : 's'} on this network
           </h2>
-          <p className="text-muted text-xs">
-            Only share music you are allowed to share (Creative Commons, public domain, or your
-            own). The license and source below are recorded for every song in this batch, so use a
-            batch where they are all true.
-          </p>
           <form onSubmit={share} className="space-y-3" aria-busy={busy}>
-            <label className="block text-sm">
-              License
-              <select
-                className="input mt-1"
-                value={form.license}
-                onChange={(e) => setForm({ ...form, license: e.target.value })}
-              >
-                {ALLOWED_LICENSES.map((l) => (
-                  <option key={l} value={l}>
-                    {LICENSE_LABEL[l] ?? l}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              Link to the license text
-              <input
-                type="url"
-                className="input mt-1"
-                value={form.licenseUrl}
-                onChange={(e) => setForm({ ...form, licenseUrl: e.target.value })}
-                placeholder="https://creativecommons.org/licenses/by/4.0/"
-                required
-              />
-            </label>
-            <label className="block text-sm">
-              Where these songs came from
-              <input
-                type="url"
-                className="input mt-1"
-                value={form.sourceUrl}
-                onChange={(e) => setForm({ ...form, sourceUrl: e.target.value })}
-                placeholder="https://"
-                required
-              />
-            </label>
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="accent-accent mt-1 h-4 w-4"
-                checked={form.attested}
-                onChange={(e) => setForm({ ...form, attested: e.target.checked })}
-              />
-              <span>
-                I have the right to share these files under the license above, and the links are
-                correct.
-              </span>
-            </label>
+            {lic.consent === 'yes' ? null : (
+              <>
+                <p className="text-muted text-xs">
+                  Only share music you are allowed to share. Asked once, then remembered.
+                </p>
+                <LicenseSheet choice={lic.choice} onChange={lic.setChoice} />
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-accent mt-1 h-4 w-4"
+                    checked={attested}
+                    onChange={(e) => setAttested(e.target.checked)}
+                  />
+                  <span>I have the right to share these files under this license.</span>
+                </label>
+              </>
+            )}
             <button className="btn btn-primary" disabled={busy}>
               Share on this network
             </button>
@@ -249,7 +226,7 @@ export function MyMusicView() {
         </p>
       ) : null}
 
-      <section className="bg-surface rounded-lg p-5 text-sm">
+      <section className="glass rounded-[22px] p-5 text-sm">
         {lobby.status === 'on' ? (
           <p>
             You are in the nearby lobby. See what others share on the{' '}

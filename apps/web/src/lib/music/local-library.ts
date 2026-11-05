@@ -1,12 +1,9 @@
 'use client';
 import { create } from 'zustand';
-import {
-  MAX_TAG_READ_BYTES,
-  parseTags,
-  sha256Hex,
-  tagsFromFilename,
-  type CatalogTrack,
-} from '@swarmplay/core';
+import { sha256Hex, type CatalogTrack } from '@swarmplay/core';
+import { captureCoverFromFile } from './cover-capture';
+import { deleteCover } from './covers';
+import { readFileTags } from './tags';
 import { idbGet, idbPut, idbDelete } from '../p2p/idb';
 
 /**
@@ -61,24 +58,6 @@ export const toCatalogTrack = (t: LocalTrack): CatalogTrack => ({
   status: 'active',
 });
 
-async function readTags(file: File, name: string) {
-  const head = new Uint8Array(
-    await file.slice(0, Math.min(file.size, MAX_TAG_READ_BYTES)).arrayBuffer(),
-  );
-  // MP4 files often keep their index (and tags) at the END, so read the tail too.
-  const tail =
-    file.size > MAX_TAG_READ_BYTES
-      ? new Uint8Array(await file.slice(file.size - MAX_TAG_READ_BYTES).arrayBuffer())
-      : undefined;
-  const t = parseTags(head, tail);
-  const f = tagsFromFilename(name);
-  return {
-    title: t.title ?? f.title ?? name,
-    artist: t.artist ?? f.artist ?? 'Unknown artist',
-    album: t.album,
-  };
-}
-
 async function toTrack(file: File, path: string[]): Promise<LocalTrack> {
   const id =
     'local:' +
@@ -88,11 +67,12 @@ async function toTrack(file: File, path: string[]): Promise<LocalTrack> {
       )
     ).slice(0, 24);
   sessionFiles.set(id, file);
+  captureCoverFromFile(file, id.slice(6).padEnd(64, '0')); // same seed the Cover component uses for your own songs
   return {
     id,
     path,
     size: file.size,
-    ...(await readTags(file, path[path.length - 1] ?? file.name)),
+    ...(await readFileTags(file, path[path.length - 1] ?? file.name)),
   };
 }
 
@@ -231,6 +211,7 @@ export const useLocalLibrary = create<LibraryState>((set, get) => ({
   },
 
   async clear() {
+    for (const t of get().tracks) await deleteCover(t.id.slice(6).padEnd(64, '0'));
     sessionFiles.clear();
     rootHandle = null;
     await idbDelete('local_library', 'tracks').catch(() => undefined);
@@ -239,19 +220,18 @@ export const useLocalLibrary = create<LibraryState>((set, get) => ({
   },
 }));
 
-/** Find the actual File for a local track: in memory, or through the remembered folder (asking permission if needed). */
-export async function resolveLocalFile(id: string): Promise<File | null> {
+/** Find the actual File for a local track: in memory, or through the remembered folder (asking permission if needed and `mayPrompt`). */
+export async function resolveLocalFile(id: string, mayPrompt = true): Promise<File | null> {
   const mem = sessionFiles.get(id);
   if (mem) return mem;
   const track = useLocalLibrary.getState().tracks.find((t) => t.id === id);
   if (!track || !rootHandle) return null;
   try {
     // A play click is a user gesture, so the browser may show its permission prompt here.
-    if (
-      (await rootHandle.queryPermission?.({ mode: 'read' })) !== 'granted' &&
-      (await rootHandle.requestPermission?.({ mode: 'read' })) !== 'granted'
-    )
-      return null;
+    if ((await rootHandle.queryPermission?.({ mode: 'read' })) !== 'granted') {
+      if (!mayPrompt || (await rootHandle.requestPermission?.({ mode: 'read' })) !== 'granted')
+        return null;
+    }
     let dir: FileSystemDirectoryHandle = rootHandle;
     for (const part of track.path.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
     const file = await (

@@ -1,269 +1,638 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens in the style of Spotify's web player: a near-black canvas, slightly lighter rounded panels,
- * white/grey text and one bright green accent. Dark only, like the original.
- * (No proprietary font or logo is used: the system font stack stands in for Circular.)
+ * Design tokens in the style of Apple Music: a light and a dark appearance (following the system), one red accent,
+ * large radii, and "liquid glass" surfaces: translucent, blurred, with a bright specular rim, floating over a soft
+ * colour field so there is something for the glass to refract.
+ * (No Apple font, logo or artwork is used: the system font stack renders San Francisco on Apple devices and a
+ * neutral sans elsewhere.)
  */
 @theme {
   --font-sans:
-    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', ui-sans-serif, system-ui, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  --color-canvas: #000000; /* the canvas behind the panels */
-  --color-bg: #121212; /* panels */
-  --color-surface: #181818; /* cards */
-  --color-surface-2: #282828; /* hover / raised */
-  --color-surface-3: #333333;
-  --color-input: #242424;
-  --color-border: #2a2a2a;
-  --color-fg: #ffffff;
-  --color-muted: #b3b3b3;
-  --color-subtle: #7c7c7c;
-  --color-accent: #1ed760;
-  --color-accent-hover: #3be477;
-  --color-accent-fg: #000000;
-  --color-good: #1ed760;
-  --color-warn: #ffa42b;
-  --color-bad: #f15e6c;
+  /* Colours are variables so the two appearances below can swap them. */
+  --color-canvas: var(--c-canvas);
+  --color-bg: var(--c-panel);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-surface-3: var(--c-surface-3);
+  --color-input: var(--c-input);
+  --color-border: var(--c-border);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-subtle: var(--c-subtle);
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-accent-fg: #ffffff;
+  --color-good: var(--c-good);
+  --color-warn: var(--c-warn);
+  --color-bad: var(--c-bad);
+}
+
+/* Dark appearance (default for the app, like Apple Music at night). */
+:root {
+  color-scheme: dark;
+  --c-canvas: #000000;
+  --c-panel: rgba(38, 38, 42, 0.55);
+  --c-surface: rgba(255, 255, 255, 0.08);
+  --c-surface-2: rgba(255, 255, 255, 0.14);
+  --c-surface-3: rgba(255, 255, 255, 0.2);
+  --c-input: rgba(255, 255, 255, 0.1);
+  --c-border: rgba(255, 255, 255, 0.14);
+  --c-fg: #ffffff;
+  --c-muted: rgba(235, 235, 245, 0.62);
+  --c-subtle: rgba(235, 235, 245, 0.34);
+  --c-accent: #fa243c;
+  --c-accent-hover: #ff4d63;
+  --c-good: #30d158;
+  --c-warn: #ff9f0a;
+  --c-bad: #ff6961;
+
+  /* Liquid glass */
+  --glass-bg: rgba(40, 40, 48, 0.36);
+  --glass-bg-strong: rgba(28, 28, 34, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-rim: rgba(255, 255, 255, 0.3);
+  --glass-shadow: 0 12px 44px rgba(0, 0, 0, 0.5);
+  /* light falling across the glass from the top left, the glow gathering at its edges, and the rim catching the light */
+  --glass-sheen: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.05) 36%,
+    rgba(255, 255, 255, 0) 58%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  --glass-inner: rgba(255, 255, 255, 0.07);
+  --rim-a: rgba(255, 255, 255, 0.8);
+  --rim-b: rgba(255, 255, 255, 0.34);
+  --glass-bright: 1.12;
+  --field-1: rgba(250, 36, 60, 0.55);
+  --field-2: rgba(94, 92, 230, 0.5);
+  --field-3: rgba(255, 159, 10, 0.3);
+  --field-4: rgba(40, 200, 255, 0.28);
+}
+
+/* Light appearance, when the system asks for it (or data-theme="light"). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+    --c-canvas: #f2f2f7;
+    --c-panel: rgba(255, 255, 255, 0.6);
+    --c-surface: rgba(255, 255, 255, 0.62);
+    --c-surface-2: rgba(0, 0, 0, 0.07);
+    --c-surface-3: rgba(0, 0, 0, 0.12);
+    --c-input: rgba(120, 120, 128, 0.14);
+    --c-border: rgba(0, 0, 0, 0.1);
+    --c-fg: #1d1d1f;
+    --c-muted: rgba(60, 60, 67, 0.68);
+    --c-subtle: rgba(60, 60, 67, 0.38);
+    --c-accent: #e0112b;
+    --c-accent-hover: #fa243c;
+    --c-good: #1f9d4a;
+    --c-warn: #b25e00;
+    --c-bad: #d70015;
+    --glass-bg: rgba(255, 255, 255, 0.4);
+    --glass-bg-strong: rgba(255, 255, 255, 0.68);
+    --glass-border: rgba(255, 255, 255, 0.6);
+    --glass-rim: rgba(255, 255, 255, 1);
+    --glass-shadow: 0 12px 44px rgba(60, 60, 90, 0.2);
+    --glass-sheen: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.85) 0%,
+      rgba(255, 255, 255, 0.3) 40%,
+      rgba(255, 255, 255, 0.08) 62%,
+      rgba(255, 255, 255, 0.3) 100%
+    );
+    --glass-inner: rgba(255, 255, 255, 0.65);
+    --rim-a: rgba(255, 255, 255, 1);
+    --rim-b: rgba(255, 255, 255, 0.75);
+    --glass-bright: 1.04;
+    --field-1: rgba(250, 36, 60, 0.3);
+    --field-2: rgba(10, 132, 255, 0.3);
+    --field-3: rgba(255, 159, 10, 0.26);
+    --field-4: rgba(175, 82, 222, 0.22);
+  }
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --c-canvas: #f2f2f7;
+  --c-panel: rgba(255, 255, 255, 0.6);
+  --c-surface: rgba(255, 255, 255, 0.62);
+  --c-surface-2: rgba(0, 0, 0, 0.07);
+  --c-surface-3: rgba(0, 0, 0, 0.12);
+  --c-input: rgba(120, 120, 128, 0.14);
+  --c-border: rgba(0, 0, 0, 0.1);
+  --c-fg: #1d1d1f;
+  --c-muted: rgba(60, 60, 67, 0.68);
+  --c-subtle: rgba(60, 60, 67, 0.38);
+  --c-accent: #e0112b;
+  --c-accent-hover: #fa243c;
+  --c-good: #1f9d4a;
+  --c-warn: #b25e00;
+  --c-bad: #d70015;
+  --glass-bg: rgba(255, 255, 255, 0.4);
+  --glass-bg-strong: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-rim: rgba(255, 255, 255, 1);
+  --glass-shadow: 0 12px 44px rgba(60, 60, 90, 0.2);
+  --glass-sheen: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.3) 40%,
+    rgba(255, 255, 255, 0.08) 62%,
+    rgba(255, 255, 255, 0.3) 100%
+  );
+  --glass-inner: rgba(255, 255, 255, 0.65);
+  --rim-a: rgba(255, 255, 255, 1);
+  --rim-b: rgba(255, 255, 255, 0.75);
+  --glass-bright: 1.04;
+  --field-1: rgba(250, 36, 60, 0.3);
+  --field-2: rgba(10, 132, 255, 0.3);
+  --field-3: rgba(255, 159, 10, 0.26);
+  --field-4: rgba(175, 82, 222, 0.22);
 }
 
 html {
-  color-scheme: dark;
   background: var(--color-canvas);
 }
 
 body {
-  background: var(--color-canvas);
+  /* transparent on purpose: html carries the canvas colour, so the colour field below can show through */
+  background: transparent;
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+}
+
+/* The colour field behind everything: glass needs something to bend. Fixed, so it stays put while content scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -30%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(52% 46% at 18% 16%, var(--field-1), transparent 72%),
+    radial-gradient(50% 48% at 84% 22%, var(--field-2), transparent 72%),
+    radial-gradient(54% 48% at 70% 88%, var(--field-3), transparent 72%),
+    radial-gradient(46% 42% at 22% 82%, var(--field-4), transparent 72%);
+  filter: blur(40px);
+  /* a slow drift, so the glass in front keeps catching moving colour (off for reduced motion, see below) */
+  animation: field-drift 48s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
+  }
+}
+@keyframes field-drift {
+  from {
+    transform: translate3d(-3%, 2%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(3%, -3%, 0) scale(1.12);
+  }
 }
 
 ::selection {
   background: var(--color-accent);
-  color: #000;
+  color: #fff;
 }
 
 :focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-/* Thin, quiet scrollbars like the original. */
+/* Quiet scrollbars. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  scrollbar-color: var(--color-surface-3) transparent;
 }
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--color-surface-3);
   border-radius: 8px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
-  background-clip: content-box;
-  border: 3px solid transparent;
+
+/* Registered so they can animate: the pointer light fades in and the ripple ring grows. */
+@property --lit {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --mx {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --rr {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ro {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Buttons: secondary = outlined pill, primary = green pill. Both grow slightly on hover. */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: 9999px;
-  padding: 0.5rem 1.1rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  background: transparent;
-  border: 1px solid #727272;
-  color: var(--color-fg);
-  cursor: pointer;
-  transition:
-    transform 0.1s,
-    border-color 0.15s,
-    background 0.15s;
-}
-.btn:hover:not(:disabled) {
-  transform: scale(1.04);
-  border-color: #fff;
-}
-.btn:active:not(:disabled) {
-  transform: scale(1);
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn-primary {
-  background: var(--color-accent);
-  border-color: transparent;
-  color: var(--color-accent-fg);
-}
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-  border-color: transparent;
-}
-
-.input {
-  width: 100%;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: var(--color-input);
-  padding: 0.6rem 0.85rem;
-  font-size: 0.9rem;
-  color: var(--color-fg);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.input::placeholder {
-  color: var(--color-subtle);
-}
-.input:hover {
-  background: var(--color-surface-2);
-}
-.input:focus {
-  outline: none;
-  border-color: #fff;
-}
-
-.card {
-  background: var(--color-surface);
-  border-radius: 8px;
-  padding: 1rem;
-}
-
-select.input {
-  appearance: auto;
-}
-
-/*
- * Progress / volume slider: a thin bar that fills white, turns green on hover and reveals its thumb.
- * `--val` (0-100%) is set inline by the component.
+/* Component classes live in the components layer, so utilities such as `hidden` or `md:grid` can still override them. */
+@layer components {
+  /*
+ * Liquid glass. A translucent fill, a strong blur with extra saturation (so colours behind it glow through), a bright
+ * specular rim along the top edge and a faint one along the bottom, and a soft shadow so it floats.
+ *   .glass         panels (sidebar, cards)
+ *   .glass-strong  surfaces that carry text over busy content (player, sheets)
+ *   .glass-thin    small controls
  */
-.sp-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  width: 100%;
-  border-radius: 2px;
-  cursor: pointer;
-  background: linear-gradient(to right, var(--fill, #fff) var(--val, 0%), #4d4d4d var(--val, 0%));
-}
-.sp-range:hover {
-  --fill: var(--color-accent);
-}
-.sp-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  background: #fff;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-.sp-range:hover::-webkit-slider-thumb,
-.sp-range:focus-visible::-webkit-slider-thumb {
-  opacity: 1;
-}
-.sp-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 0;
-  border-radius: 9999px;
-  background: #fff;
-  opacity: 0;
-}
-.sp-range:hover::-moz-range-thumb {
-  opacity: 1;
-}
-.sp-range::-moz-range-track {
-  background: transparent;
-}
-
-/* Transport icon buttons (shuffle, previous, next, repeat, volume, queue). */
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9999px;
-  color: var(--color-muted);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    transform 0.1s;
-}
-.icon-btn:hover:not(:disabled) {
-  color: #fff;
-  transform: scale(1.06);
-}
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.icon-btn[aria-pressed='true'] {
-  color: var(--color-accent);
-}
-
-/* The animated "now playing" bars shown in place of a track number. */
-.eq {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-.eq span {
-  width: 3px;
-  background: var(--color-accent);
-  animation: eq 0.9s ease-in-out infinite;
-}
-.eq span:nth-child(2) {
-  animation-delay: -0.3s;
-}
-.eq span:nth-child(3) {
-  animation-delay: -0.6s;
-}
-.eq.paused span {
-  animation-play-state: paused;
-}
-@keyframes eq {
-  0%,
-  100% {
-    height: 25%;
+  .glass,
+  .glass-strong,
+  .glass-thin {
+    position: relative; /* the specular rim below is positioned against this; utilities like `fixed` still win */
+    isolation: isolate;
+    border: 1px solid var(--glass-border);
+    background-image: var(--glass-sheen);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 0 26px var(--glass-inner),
+      var(--glass-shadow);
+    -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(var(--glass-bright));
+    backdrop-filter: blur(22px) saturate(190%) brightness(var(--glass-bright));
   }
-  50% {
-    height: 100%;
+  /* The specular rim: a 1px ring that is bright at the top-left and bottom-right and fades between, like light
+     catching the curved edge of a lens. Drawn as a masked gradient border so it follows any border radius. */
+  .glass::after,
+  .glass-strong::after,
+  .glass-thin::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      135deg,
+      var(--rim-a) 0%,
+      transparent 26%,
+      transparent 64%,
+      var(--rim-b) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
   }
-}
+  /*
+   * The water. A soft light follows the pointer over the glass, and a ripple ring spreads from where the pointer
+   * entered or pressed (GlassFx.tsx sets --mx/--my and the glass-rippling class). Both are drawn in one pseudo-element.
+   */
+  .glass::before,
+  .glass-strong::before,
+  .glass-thin::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        circle 180px at var(--mx) var(--my),
+        rgba(255, 255, 255, calc(0.2 * var(--lit))),
+        transparent
+      ),
+      radial-gradient(
+        circle at var(--mx) var(--my),
+        transparent calc(var(--rr) - 22px),
+        rgba(255, 255, 255, calc(0.36 * var(--ro))) var(--rr),
+        transparent calc(var(--rr) + 22px)
+      );
+  }
+  .glass,
+  .glass-strong,
+  .glass-thin {
+    transition: --lit 0.35s ease-out;
+  }
+  .glass:hover,
+  .glass-strong:hover,
+  .glass-thin:hover {
+    --lit: 1;
+  }
+  .glass-rippling::before {
+    animation: glass-ripple 0.9s cubic-bezier(0.15, 0.7, 0.25, 1);
+  }
+  @keyframes glass-ripple {
+    from {
+      --rr: 0px;
+      --ro: 1;
+    }
+    to {
+      --rr: 460px;
+      --ro: 0;
+    }
+  }
+  /* Small glass and buttons wobble like a drop of water when touched. */
+  @keyframes glass-jelly {
+    0% {
+      transform: scale(1);
+    }
+    28% {
+      transform: scale(1.06, 0.94);
+    }
+    52% {
+      transform: scale(0.97, 1.04);
+    }
+    76% {
+      transform: scale(1.015, 0.99);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .glass {
+    background-color: var(--glass-bg);
+  }
+  .glass-strong {
+    background-color: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(34px) saturate(210%) brightness(var(--glass-bright));
+    backdrop-filter: blur(34px) saturate(210%) brightness(var(--glass-bright));
+  }
+  .glass-thin {
+    background-color: var(--c-surface);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim),
+      inset 0 0 14px var(--glass-inner);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.2s,
+      --lit 0.35s ease-out;
+  }
+  /* Interactive glass lifts a little toward you and presses back in, with a springy curve. */
+  a.glass-thin:hover,
+  button.glass-thin:hover {
+    animation: glass-jelly 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  a.glass-thin:active,
+  button.glass-thin:active {
+    transform: scale(0.96);
+  }
+  /* Browsers without backdrop-filter get a more opaque fill instead of unreadable see-through text. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .glass-thin {
+      background-color: var(--glass-bg-strong);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass,
+    .glass-strong,
+    .glass-thin {
+      background-color: var(--glass-bg-strong);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
 
-/* Loading placeholders: soft shimmering blocks instead of "Loading…". */
-.skeleton {
-  border-radius: 6px;
-  background: linear-gradient(90deg, #242424 25%, #2f2f2f 50%, #242424 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Buttons: secondary = a small glass pill, primary = the red pill. They press in slightly, like Apple's controls. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 9999px;
+    padding: 0.5rem 1.15rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    color: var(--color-fg);
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--glass-rim);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    transition:
+      transform 0.12s,
+      background 0.15s,
+      filter 0.15s;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-surface-3);
+    animation: glass-jelly 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
+    border-color: transparent;
+    color: var(--color-accent-fg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 4px 14px rgba(250, 36, 60, 0.35);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--color-accent-hover), var(--color-accent));
+    filter: brightness(1.08);
+  }
+
+  .input {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: var(--color-input);
+    padding: 0.6rem 0.9rem;
+    font-size: 0.9rem;
+    color: var(--color-fg);
+    transition:
+      border-color 0.15s,
+      background 0.15s,
+      box-shadow 0.15s;
+  }
+  .input::placeholder {
+    color: var(--color-subtle);
+  }
+  .input:hover {
+    background: var(--color-surface-2);
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 28%, transparent);
+  }
+
+  .card {
+    background: var(--color-surface);
+    border-radius: 18px;
+    padding: 1rem;
+  }
+
+  select.input {
+    appearance: auto;
+  }
+
+  /*
+ * Progress / volume slider: a thin rounded bar that fills with the text colour (like Apple Music's scrubber) and shows
+ * a small thumb on hover. `--val` (0-100%) is set inline by the component.
+ */
+  .sp-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    width: 100%;
+    border-radius: 9999px;
+    cursor: pointer;
+    background: linear-gradient(
+      to right,
+      var(--fill, var(--color-fg)) var(--val, 0%),
+      var(--color-surface-3) var(--val, 0%)
+    );
+    transition: height 0.12s;
+  }
+  .sp-range:hover {
+    height: 6px;
+  }
+  .sp-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: var(--color-fg);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .sp-range:hover::-webkit-slider-thumb,
+  .sp-range:focus-visible::-webkit-slider-thumb {
+    opacity: 1;
+  }
+  .sp-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--color-fg);
+    opacity: 0;
+  }
+  .sp-range:hover::-moz-range-thumb {
+    opacity: 1;
+  }
+  .sp-range::-moz-range-track {
+    background: transparent;
+  }
+
+  /* Transport icon buttons (shuffle, previous, next, repeat, volume, queue). */
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    color: var(--color-fg);
+    opacity: 0.72;
+    background: transparent;
+    cursor: pointer;
+    transition:
+      opacity 0.15s,
+      background 0.15s,
+      transform 0.1s;
+  }
+  .icon-btn:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--color-surface-2);
+  }
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+  .icon-btn:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+  .icon-btn[aria-pressed='true'] {
+    color: var(--color-accent);
+    opacity: 1;
+    background: var(--color-surface-2);
+  }
+
+  /* The animated "now playing" bars shown in place of a track number. */
+  .eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+  }
+  .eq span {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    animation: eq 0.9s ease-in-out infinite;
+  }
+  .eq span:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .eq span:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  .eq.paused span {
+    animation-play-state: paused;
+  }
+  @keyframes eq {
+    0%,
+    100% {
+      height: 25%;
+    }
+    50% {
+      height: 100%;
+    }
+  }
+
+  /* Loading placeholders: soft shimmering glass blocks instead of "Loading…". */
+  .skeleton {
+    border-radius: 12px;
+    background: linear-gradient(
+      90deg,
+      var(--color-surface) 25%,
+      var(--color-surface-2) 50%,
+      var(--color-surface) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
   }
 }

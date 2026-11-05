@@ -55,13 +55,13 @@ export function TrackActions({ track }: { track: CatalogTrack }) {
       : channel.reportUrl
     : null;
   const iconBtn =
-    'text-muted grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 hover:text-white disabled:opacity-40';
+    'text-muted grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 hover:text-fg disabled:opacity-40';
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-5">
         <button
-          className="bg-accent grid h-14 w-14 place-items-center rounded-full text-black shadow-lg transition hover:scale-105 hover:brightness-110"
+          className="bg-accent grid h-14 w-14 place-items-center rounded-full text-white shadow-lg transition hover:scale-105 hover:brightness-110"
           onClick={() => (isCurrent ? getPlayer()?.toggle() : void getPlayer()?.play(track))}
           aria-label={playing ? 'Pause' : 'Play'}
         >

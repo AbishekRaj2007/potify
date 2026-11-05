@@ -14,10 +14,8 @@ export function PublicSwarmSection() {
   const on = swarm.status === 'on';
 
   return (
-    <section className="bg-surface space-y-3 rounded-lg p-5" aria-label="Public swarm">
-      <h2 className="text-xl font-bold tracking-tight">
-        4. The public swarm ({publicTracks.length})
-      </h2>
+    <section className="glass space-y-3 rounded-[22px] p-5" aria-label="Public swarm">
+      <h2 className="text-xl font-bold tracking-tight">The public swarm ({publicTracks.length})</h2>
       <p className="text-muted text-xs">
         Everyone who joins, anywhere, is put in a room automatically (rooms hold about 24 devices;
         new ones open as people arrive). You see what members choose to share publicly. Members can
@@ -41,6 +39,17 @@ export function PublicSwarmSection() {
               : 'Not joined'}
         </span>
       </div>
+      {on ? (
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="accent-accent mt-1 h-4 w-4"
+            checked={swarm.shareAll}
+            onChange={(e) => void swarm.setShareAll(e.target.checked)}
+          />
+          <span>Also offer the songs I share on Nearby to everyone in the public swarm</span>
+        </label>
+      ) : null}
       {swarm.error ? (
         <p role="alert" className="text-bad text-sm">
           {swarm.error}

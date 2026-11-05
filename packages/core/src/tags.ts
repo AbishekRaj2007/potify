@@ -202,3 +202,139 @@ export function tagsFromFilename(name: string): Tags {
 }
 
 export const MAX_TAG_READ_BYTES = MAX_TAG_BYTES;
+
+// ---------- Embedded cover art ----------
+export interface CoverArt {
+  mime: 'image/jpeg' | 'image/png' | 'image/webp';
+  data: Uint8Array;
+}
+/** Bigger pictures are ignored: they would not fit the tag read window anyway, and a thumbnail is all we keep. */
+export const MAX_COVER_BYTES = 3 * 1024 * 1024;
+
+/** What the bytes really are, by their first bytes (the tag's own "mime type" field is never trusted). */
+function sniffImage(b: Uint8Array, at = 0): CoverArt['mime'] | null {
+  if (b[at] === 0xff && b[at + 1] === 0xd8 && b[at + 2] === 0xff) return 'image/jpeg';
+  if (b[at] === 0x89 && ascii(b, at + 1, 3) === 'PNG') return 'image/png';
+  if (ascii(b, at, 4) === 'RIFF' && ascii(b, at + 8, 4) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/** The first image inside `b`, looking for its signature within `window` bytes (so a description field can precede it). */
+function imageIn(b: Uint8Array, window = 600): CoverArt | undefined {
+  const limit = Math.min(window, b.length - 4);
+  for (let i = 0; i < limit; i++) {
+    const mime = sniffImage(b, i);
+    if (mime) {
+      const data = b.subarray(i);
+      return data.length <= MAX_COVER_BYTES ? { mime, data } : undefined;
+    }
+  }
+  return undefined;
+}
+
+function coverId3(b: Uint8Array): CoverArt | undefined {
+  if (b.length < 10 || ascii(b, 0, 3) !== 'ID3') return undefined;
+  const major = b[3] ?? 3;
+  const end = Math.min(b.length, 10 + syncsafe(b, 6), MAX_TAG_BYTES);
+  let at = 10;
+  if (((b[5] ?? 0) & 0x40) !== 0 && major >= 3)
+    at += major === 4 ? syncsafe(b, at) : u32be(b, at) + 4;
+  const idLen = major === 2 ? 3 : 4;
+  const hdr = major === 2 ? 6 : 10;
+  while (at + hdr <= end) {
+    const id = ascii(b, at, idLen);
+    if (!/^[A-Z0-9]+$/.test(id)) break;
+    const size =
+      major === 2
+        ? ((b[at + 3] ?? 0) << 16) | ((b[at + 4] ?? 0) << 8) | (b[at + 5] ?? 0)
+        : major === 4
+          ? syncsafe(b, at + 4)
+          : u32be(b, at + 4);
+    if (size <= 0 || at + hdr + size > end) break;
+    if (id === 'APIC' || id === 'PIC') return imageIn(b.subarray(at + hdr, at + hdr + size));
+    at += hdr + size;
+  }
+  return undefined;
+}
+
+function findCovr(b: Uint8Array, start: number, end: number, depth: number): CoverArt | undefined {
+  let at = start;
+  while (at + 8 <= end && depth < 6) {
+    let size = u32be(b, at);
+    const type = ascii(b, at + 4, 4);
+    let header = 8;
+    if (size === 1) {
+      size = u32be(b, at + 12);
+      header = 16;
+    }
+    if (size < header || at + size > end) return undefined;
+    const body = at + header;
+    if (type === 'meta') {
+      const r = findCovr(b, body + 4, at + size, depth + 1);
+      if (r) return r;
+    } else if (CONTAINERS.has(type)) {
+      const r = findCovr(b, body, at + size, depth + 1);
+      if (r) return r;
+    } else if (type === 'covr' && ascii(b, body + 4, 4) === 'data') {
+      // item -> `data` box: [size][data][flags 4][locale 4][image bytes...]
+      const data = b.subarray(body + 16, at + size);
+      const mime = sniffImage(data);
+      if (mime && data.length <= MAX_COVER_BYTES) return { mime, data };
+    }
+    at += size;
+  }
+  return undefined;
+}
+
+function coverMp4(...chunks: Uint8Array[]): CoverArt | undefined {
+  for (const c of chunks) {
+    if (c.length < 12) continue;
+    const direct = findCovr(c, 0, c.length, 0);
+    if (direct) return direct;
+    const i = indexOf(c, [0x6d, 0x6f, 0x6f, 0x76]); // "moov": a tail chunk may start mid-box
+    if (i >= 4) {
+      const r = findCovr(c, i - 4, c.length, 0);
+      if (r) return r;
+    }
+  }
+  return undefined;
+}
+
+function coverFlac(b: Uint8Array): CoverArt | undefined {
+  let at = 4;
+  while (at + 4 <= b.length) {
+    const header = b[at] ?? 0;
+    const len = ((b[at + 1] ?? 0) << 16) | ((b[at + 2] ?? 0) << 8) | (b[at + 3] ?? 0);
+    if ((header & 0x7f) === 6) {
+      // PICTURE: [type 4][mimeLen 4][mime][descLen 4][desc][w 4][h 4][depth 4][colors 4][dataLen 4][data]
+      let p = at + 4 + 4;
+      p += 4 + u32be(b, p); // mime
+      p += 4 + u32be(b, p); // description
+      p += 16; // width, height, depth, colours
+      const n = u32be(b, p);
+      p += 4;
+      const data = b.subarray(p, Math.min(p + n, at + 4 + len));
+      const mime = sniffImage(data);
+      if (mime && data.length <= MAX_COVER_BYTES) return { mime, data };
+    }
+    if (header & 0x80) break;
+    at += 4 + len;
+  }
+  return undefined;
+}
+
+/**
+ * The cover picture embedded in an audio file (ID3 `APIC` in MP3, `covr` in M4A, a PICTURE block in FLAC), or undefined.
+ * Same input and same rules as `parseTags`: untrusted bytes, every length bounds-checked, nothing here throws. The bytes
+ * are only returned if they really start like a JPEG, PNG or WebP. (Ogg/Opus covers span several Ogg pages and are not read.)
+ */
+export function parseCover(head: Uint8Array, tail?: Uint8Array): CoverArt | undefined {
+  try {
+    if (ascii(head, 0, 3) === 'ID3') return coverId3(head);
+    if (ascii(head, 4, 4) === 'ftyp') return coverMp4(head, ...(tail ? [tail] : []));
+    if (ascii(head, 0, 4) === 'fLaC') return coverFlac(head);
+  } catch {
+    // malformed data: no cover
+  }
+  return undefined;
+}

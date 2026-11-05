@@ -1,5 +1,6 @@
 'use client';
 import type { CacheManager, CatalogTrack, Pool, TrackCache } from '@swarmplay/core';
+import { captureCoverFromBytes } from '../music/cover-capture';
 import { blobName } from './cache-storage';
 import { getBlobStore } from './blob-store';
 import { idbPut } from './idb';
@@ -29,6 +30,8 @@ export class BrowserTrackCache implements TrackCache {
     data: Uint8Array,
     opts?: { pool?: Pool },
   ): Promise<'cached' | 'skipped'> {
+    // The bytes are verified at this point, so the picture inside them can be kept even if the audio itself is not cached.
+    captureCoverFromBytes(data, track.sha256);
     const pool = opts?.pool ?? 'hot';
     const reserved = await this.cm.reserve(track.infohash, data.length, pool);
     if (!reserved.ok) return 'skipped'; // everything evictable is gone and it still doesn't fit: stream without caching

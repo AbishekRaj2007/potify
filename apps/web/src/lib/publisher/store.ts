@@ -1,6 +1,8 @@
 'use client';
 import { create } from 'zustand';
 import {
+  isHttpUrl,
+  isValidSource,
   generateChannelKeys,
   signManifest,
   verifyManifest,
@@ -9,6 +11,8 @@ import {
   type SignedManifest,
   isSha256Hex,
 } from '@swarmplay/core';
+import { captureCoverFromFile } from '../music/cover-capture';
+import { deleteCover } from '../music/covers';
 import { idbDelete, idbGet, idbPut } from '../p2p/idb';
 import { getServices } from '../p2p/services';
 import { buildTorrent, prepareFile } from './build';
@@ -80,6 +84,8 @@ interface PublisherState {
   /** Signed catalog of only the songs marked public (null until one ever was). An empty newer one retracts them. */
   buildPublicManifest(): Promise<SignedManifest | null>;
   setPublic(infohash: string, on: boolean): Promise<void>;
+  /** Mark every song shared on Nearby as public (or not) in one go: the public swarm's single switch. */
+  setPublicAll(on: boolean): Promise<void>;
   createKeys(): Promise<void>;
   importKeys(json: string): Promise<{ ok: boolean; message?: string }>;
   setConfig(patch: Partial<PubConfig>): Promise<void>;
@@ -234,6 +240,13 @@ export const usePublisher = create<PublisherState>((set, get) => {
       return signManifest(manifest, keys.privateKey);
     },
 
+    async setPublicAll(on) {
+      set({
+        tracks: get().tracks.map((t) => (t.nearby ? { ...t, public: on || undefined } : t)),
+      });
+      await save();
+    },
+
     async setPublic(infohash, on) {
       set({
         tracks: get().tracks.map((t) =>
@@ -322,13 +335,15 @@ export const usePublisher = create<PublisherState>((set, get) => {
       if (!title || !artist) return { ok: false, message: 'Title and artist are required.' };
       if (!meta.attested)
         return { ok: false, message: 'Confirm that you have the right to share this file.' };
-      if (!/^https?:\/\//.test(meta.licenseUrl) || !/^https?:\/\//.test(meta.sourceUrl))
+      if (!isHttpUrl(meta.licenseUrl) || !isValidSource(meta.sourceUrl.trim()))
         return {
           ok: false,
-          message: 'The license link and the source link must both be http(s) addresses.',
+          message:
+            'The license link and the source must be http(s) addresses (or marked as your own work).',
         };
       try {
         const p = await prepareFile(file, onStatus);
+        captureCoverFromFile(file, p.sha256); // the picture is in the file you picked (the converted copy drops it)
         if (
           get().tracks.some((t) => t.track.infohash === p.infohash || t.track.sha256 === p.sha256)
         )
@@ -347,11 +362,14 @@ export const usePublisher = create<PublisherState>((set, get) => {
           licenseUrl: meta.licenseUrl.trim(),
           sourceUrl: meta.sourceUrl.trim(),
         };
-        await idbPut(
-          'publisher_files',
-          p.sha256,
-          new Blob([p.bytes as unknown as BlobPart], { type: 'audio/mp4' }),
-        );
+        // Songs shared nearby/publicly live in the cache (CacheManager), so a second copy would only double the
+        // storage. Only songs meant for a hosted catalog need the packaged file kept for export. Stored as bytes, not a
+        // Blob, because Safari often fails to store Blobs in IndexedDB.
+        if (!opts?.nearby)
+          await idbPut('publisher_files', p.sha256, {
+            type: 'audio/mp4',
+            bytes: p.bytes.slice().buffer,
+          });
         set({
           tracks: [
             ...get().tracks,
@@ -391,6 +409,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
       const t = get().tracks.find((x) => x.track.infohash === infohash);
       if (!t) return;
       if (t.hasFile) await idbDelete('publisher_files', t.track.sha256).catch(() => undefined);
+      await deleteCover(t.track.sha256);
       if (t.nearby) {
         // Stop sharing it: no longer seeded, and no longer kept in this device's cache.
         const svc = await getServices();
@@ -468,12 +487,17 @@ export const usePublisher = create<PublisherState>((set, get) => {
       for (const pt of tracks) {
         let t = pt.track;
         if (pt.hasFile) {
-          const blob = await idbGet<Blob>('publisher_files', t.sha256);
-          if (!blob)
+          const stored = await idbGet<Blob | { type: string; bytes: ArrayBuffer }>(
+            'publisher_files',
+            t.sha256,
+          );
+          if (!stored)
             throw new Error(
               `The audio file for "${t.title}" is missing from this browser. Remove it and add it again.`,
             );
-          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const bytes = new Uint8Array(
+            stored instanceof Blob ? await stored.arrayBuffer() : stored.bytes,
+          );
           // Re-package with the CURRENT hosting address so the web seed URL inside the torrent is right.
           const { torrent } = await buildTorrent(bytes, t.sha256, `${base}/${t.sha256}.m4a`);
           t = {

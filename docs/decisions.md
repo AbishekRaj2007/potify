@@ -200,6 +200,7 @@ Requested: make the web app look like Spotify's web player. Built in 11 small st
 **Context.** Nearby only connects devices on one network. The goal is that anyone, anywhere, who opts in shares one pool of songs, without picking rooms or sharing codes.
 
 **Decision.**
+
 - Songs already have global per-song rooms (0022), so any device that holds or wants a song meets the others regardless of network. What was missing was discovery of what other people share.
 - New: a public lobby for signed catalogs, split into numbered rooms ("shards", `public:0`, `public:1`, ...). `PublicSwarm` (core) joins shard 0; once its peers have connected, `decideShard` moves it up if the room is full (cap 24, because a WebRTC mesh gets heavy beyond a few dozen peers) or back down when its room has emptied and the lower one has space. Pure rule plus a coordinator tested with a fake world.
 - Opt-in everywhere: a welcome-card choice and a Nearby-page section; off until chosen. Sharing a song publicly is a separate per-song choice, off by default; a song's license, source and rights attestation are required exactly as for nearby sharing.
@@ -208,3 +209,43 @@ Requested: make the web app look like Spotify's web player. Built in 11 small st
 
 **Trade-offs.** Public members can see each other's IP addresses (inherent to WebRTC), and the notices say so. Shards are best-effort: two devices that start at the same moment can both land in a nearly full room, and catalogs only spread inside a shard (songs do not depend on it). Public Nostr relays rate-limit and come and go, so the relay list is configurable (`NEXT_PUBLIC_NOSTR_RELAYS`), and E2E tests use a tiny local relay (`pnpm relay`) instead of the internet so they are deterministic.
 
+## 0024: No links to type when sharing songs
+
+**Context.** Sharing on Nearby asked for a license link and a source link per batch. The rule (CLAUDE.md, hard rule 1) is that every shared song records a license and a source; it says nothing about how they get filled in.
+
+**Decision.** The license link comes from the chosen license (`LICENSE_URL` in core: the canonical Creative Commons / public-domain text), so it is never typed. The source is a choice: "My own music" records the fixed marker `self:own-work` (`SELF_SOURCE`); "Free-licensed music from elsewhere" shows one link field. The marker is not a URL and manifest verification accepts exactly that string besides http(s) links (tested: `self:other`, other schemes and empty sources are still dropped). Rights are still confirmed with a checkbox for every batch. `artist-granted` is not offered in this form, because it has no canonical text to link. The answers are remembered per device, so repeat imports need no typing.
+
+**Trade-off.** "Own work" is a claim by the sharer with nothing to check it against, exactly as a pasted link would have been; it is shown on the song page as "The sharer's own work (they confirmed they have the right to share it)", and the block/report tools apply as before.
+
+**Update (one-time question).** The license sheet is now asked only the first time someone shares, and the answers (license, own music or a source page, and the rights confirmation) are remembered on the device ("Change the license I share under" brings the sheet back). After that, adding songs is picking files or a folder and nothing else. Public sharing is no longer a tick in the import flow: the public swarm section has one switch, "also offer the songs I share on Nearby to everyone in the public swarm", off by default. The rule itself is unchanged: every shared song still records a license, a source and a confirmed right to share.
+
+## 0025: Apple Music look with liquid glass (replaces the Spotify-style UI)
+
+Requested: change the theme entirely to Apple Music, with liquid glass. Built in 8 small steps (tokens, controls, shell, player, cards and lists, overlays, icon and docs).
+
+- **Inspired, not copied.** Same rule as 0021: no Apple logo, artwork or wording; our own mark; the system font stack stands in for San Francisco.
+- **Tokens first.** Every colour is a CSS variable with a dark and a light value (following the system), so components use `text-fg`, `bg-surface` and `text-accent` instead of raw colours and both appearances work.
+- **Glass is a utility, with fallbacks.** Blur and saturation are expensive on weak GPUs and unreadable without backdrop-filter, so glass falls back to a more opaque fill without support and when the user asks for reduced transparency.
+- **Player on top.** On desktop the player is a glass toolbar along the top (Apple Music's layout); on phones it is a floating mini player above a glass tab bar. Accessible names are unchanged, so the tests did not need to change.
+- **Component classes in the components layer**, so utilities (`hidden`, `md:grid`) can override them; an unlayered `.icon-btn { display: grid }` once beat `hidden`.
+
+**Update: stronger glass.** The first pass looked flat because the colour field only touched the corners and the glass had no edge light. Now the field is four larger, brighter blobs that drift slowly, and each glass surface has a top-left sheen, an inner glow and a gradient specular rim (a masked gradient border, so it follows any radius). The rim pseudo-element means `.glass` is `position: relative`; utilities such as `fixed` still override it because the classes live in the components layer. A true refraction (SVG displacement of the backdrop) was left out: it only works in Chromium and is costly.
+
+**Update: water on hover.** Glass reacts to the pointer: a soft light follows it across the surface, a ripple ring spreads from where the pointer enters or presses, and small glass and buttons wobble like a drop of water. `GlassFx` only sets CSS variables (`--mx`, `--my`) and a class; all drawing is CSS in `.glass::before`, using registered custom properties (`@property`) so the ring radius and the light can animate. Browsers without `@property` simply skip the ripple. Ripples and the wobble are skipped for reduced motion.
+
+## 0026: Cover art comes from inside the audio file
+
+**Context.** Covers were generated gradients. We wanted real covers without a server, without extra hosting and without a lookup service.
+
+**Decision.** Read the picture already embedded in the file (MP3 ID3 `APIC`, M4A `covr`, FLAC PICTURE), in the same bounds-checked pass as the title and artist (`parseCover` in core, tested including hostile input). The bytes are accepted only if they really start like a JPEG, PNG or WebP (the tag's own type field is never trusted), and are re-encoded in the browser to a 256px square JPEG (`toThumbnail`), so the original bytes are never shown. Thumbnails live on the device in the `covers` store (schema v6), keyed by the same seed the gradient uses; `Cover` shows the picture when there is one and the gradient otherwise.
+
+- **Capture points:** when a folder is scanned (your own songs), when a song is added to share (read from the original file), and after a verified download (so peers' songs get covers too). Capture runs one at a time in the background and never blocks or fails an add.
+- **It travels inside the file.** No catalog field or extra transfer is needed: whoever downloads a song gets its cover with it. Because sharing converts MP3/FLAC/WAV to M4A, the thumbnail is muxed back into the converted file as `covr` (falling back to audio-only if that fails).
+- **Not done:** Ogg/Opus covers (they span several Ogg pages), an online lookup for files without art (it would leak song names and add a licensing question; it could be an optional button later), and a backfill for songs cached before this change (they get a cover when next downloaded or added).
+
+**Update (0027): finishing covers.** Three gaps from 0026 were closed.
+
+- **Backfill.** `backfillCovers` runs once per visit in the background and fills in covers for songs already on the device: your music folder (without ever asking the browser for folder permission by itself; the "Look for covers" button on My music may prompt) and the saved/cached songs (read from the blob store, which is a read, not a cache write). Songs with a cover are skipped, so it is safe to repeat.
+- **Why a gradient.** `coverReason` (core) classifies a file as `found`, `no-picture` (a format we read, nothing inside) or `unsupported-format` (Ogg/Opus/WAV); a picture that cannot be decoded or is too large counts as `unreadable-picture`. A small tally on My music shows the counts, so a gradient is explained instead of silent. It only classifies; it never returns picture bytes.
+- **Clear everything is complete.** It used to clear only the cache, leaving covers, the folder list, shared songs, the wishlist and Nearby people behind. `wipeLibraryData` clears those too (tested). Kept on purpose: settings, the sharing identity key and the built-in channel (they are not songs). Removing a single song now removes its cover, unless the Publish tool still holds the same audio file.
+- **Lock screen.** The Media Session (already wired for play/pause/next) now uses the song's own cover as its artwork, falling back to the listed cover and then the app icon, and refreshes if the cover arrives after the song started.

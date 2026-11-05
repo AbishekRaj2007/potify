@@ -20,21 +20,20 @@ test('two devices on one network share a song through the lobby; another network
   await alice.getByRole('button', { name: 'Join the lobby' }).click();
   await expect(alice.getByTestId('lobby-status')).toContainText('Joined room');
 
-  // Share a song (license + source + attestation are required, as everywhere else).
-  await alice.getByLabel(/Your name on this network/).fill('Alice');
+  // First share: one question (license + rights), asked once. Everything else comes from the file's tags.
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
-  await alice.getByLabel('Title', { exact: true }).fill('Nearby Tone');
-  await alice.getByLabel('Artist', { exact: true }).fill('Alice Band');
-  await alice
-    .getByLabel('Link to the license text')
-    .fill('https://creativecommons.org/publicdomain/zero/1.0/');
-  await alice.getByLabel('Where it came from').fill('https://example.org/alice');
   await alice.getByLabel(/I have the right to share/).check();
-  await alice.getByRole('button', { name: 'Share on this network' }).click();
+  await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({
     timeout: 40_000,
   });
   await expect(alice.getByText('You are sharing (1)')).toBeVisible();
+  await expect(alice.getByText('Nearby Tone · Alice Band')).toBeVisible(); // title and artist were read from the file
+
+  // Next time there is no question at all: picking files starts sharing straight away (this one is a duplicate).
+  await alice.locator('#nearby-file').setInputFiles(NEARBY);
+  await expect(alice.locator('p[role=alert]')).toContainText(/already in your catalog/i);
+  await expect(alice.getByLabel(/I have the right to share/)).toHaveCount(0);
 
   // Bob, on the same network, joins and the song shows up with no hosting and no link.
   const bob = await onNetwork(browser, '203.0.113.50');
@@ -43,7 +42,6 @@ test('two devices on one network share a song through the lobby; another network
   await expect(bob.getByRole('button', { name: 'Play Nearby Tone' })).toBeVisible({
     timeout: 40_000,
   });
-  await expect(bob.getByText('Alice').first()).toBeVisible();
 
   // Playing it fetches the audio from Alice's browser (there is no web seed at all).
   await bob.getByRole('button', { name: 'Play Nearby Tone' }).click();

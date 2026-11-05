@@ -53,98 +53,107 @@ export function NowPlayingBar() {
   const idle = !track;
   const dur = s.duration || track?.durationS || 0;
 
+  const playBtn = (
+    <button
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg text-canvas transition active:scale-95 hover:opacity-90 disabled:opacity-40"
+      disabled={idle}
+      onClick={() => player?.toggle()}
+      aria-label={playing ? 'Pause' : 'Play'}
+      title="Play/pause (space)"
+    >
+      {s.status === 'loading' ? (
+        <span className="border-canvas/30 border-t-canvas h-4 w-4 animate-spin rounded-full border-2" />
+      ) : playing ? (
+        <PauseIcon className="h-5 w-5" />
+      ) : (
+        <PlayIcon className="h-5 w-5" />
+      )}
+    </button>
+  );
+
   return (
-    <>
-      <section aria-label="Now playing" className="bg-canvas shrink-0 px-2 pt-1 pb-2 md:px-4">
-        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 md:h-[72px] md:grid-cols-[minmax(0,30%)_minmax(0,40%)_minmax(0,30%)]">
-          {/* left: what is playing */}
-          <div className="flex min-w-0 items-center gap-3">
+    <section
+      aria-label="Now playing"
+      className="glass-strong z-20 mx-3 mb-2 shrink-0 rounded-[26px] px-3 py-2 md:order-first md:mt-3 md:mb-0 md:px-4"
+    >
+      <div className="flex items-center gap-2 md:gap-4">
+        {/* transport: Apple Music keeps it at the left of the toolbar */}
+        <div className="order-2 flex shrink-0 items-center gap-1 md:order-1">
+          <button
+            className="icon-btn hidden md:grid"
+            disabled={idle}
+            onClick={() => player?.toggleShuffle()}
+            aria-pressed={s.shuffle}
+            aria-label="Shuffle (s)"
+            title="Shuffle (s)"
+          >
+            <ShuffleIcon className="h-4 w-4" />
+          </button>
+          <button
+            className="icon-btn hidden md:grid"
+            disabled={idle}
+            onClick={() => player?.prev()}
+            aria-label="Previous (Shift+←)"
+            title="Previous (Shift+←)"
+          >
+            <SkipBackIcon className="h-5 w-5" />
+          </button>
+          {playBtn}
+          <button
+            className="icon-btn"
+            disabled={idle}
+            onClick={() => player?.next()}
+            aria-label="Next (Shift+→)"
+            title="Next (Shift+→)"
+          >
+            <SkipForwardIcon className="h-5 w-5" />
+          </button>
+          <button
+            className="icon-btn hidden md:grid"
+            disabled={idle}
+            onClick={() => player?.cycleRepeat()}
+            aria-pressed={s.repeat !== 'off'}
+            aria-label={`Repeat: ${s.repeat} (r)`}
+            title={`Repeat: ${s.repeat} (r)`}
+          >
+            {s.repeat === 'one' ? (
+              <RepeatOneIcon className="h-4 w-4" />
+            ) : (
+              <RepeatIcon className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        {/* middle: the "now playing" capsule: artwork, title, artist and the scrubber */}
+        <div className="bg-surface order-1 flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 md:order-2 md:mx-auto md:max-w-[640px]">
+          {track ? (
+            <Cover seed={track.sha256} size={44} className="!rounded-lg" />
+          ) : (
+            <div className="bg-surface-2 grid h-11 w-11 shrink-0 place-items-center rounded-[22px]">
+              <span className="text-subtle text-lg">♪</span>
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
             {track ? (
               <>
-                <Cover seed={track.sha256} size={56} className="!rounded" />
-                <div className="min-w-0">
-                  <Link
-                    href={`/track/${track.id}`}
-                    className="block truncate text-sm font-medium text-white hover:underline"
-                  >
-                    {track.title}
-                  </Link>
-                  <p className="text-muted truncate text-xs">
-                    {s.status === 'loading' ? 'Finding the fastest source…' : track.artist}
-                    {s.transport && s.status !== 'loading'
-                      ? ` · ${TRANSPORT_LABEL[s.transport]}`
-                      : ''}
-                  </p>
-                </div>
+                <Link
+                  href={`/track/${track.id}`}
+                  className="block truncate text-center text-sm font-semibold hover:underline"
+                >
+                  {track.title}
+                </Link>
+                <p className="text-muted truncate text-center text-xs">
+                  {s.status === 'loading' ? 'Finding the fastest source…' : track.artist}
+                  {s.transport && s.status !== 'loading'
+                    ? ` · ${TRANSPORT_LABEL[s.transport]}`
+                    : ''}
+                </p>
               </>
             ) : (
-              <p className="text-subtle text-sm">Pick a song to start listening</p>
+              <p className="text-subtle text-center text-sm">Pick a song to start listening</p>
             )}
-          </div>
-
-          {/* middle: transport + progress */}
-          <div className="order-last col-span-2 flex flex-col items-center gap-1 md:order-none md:col-span-1">
-            <div className="flex items-center gap-3">
-              <button
-                className="icon-btn"
-                disabled={idle}
-                onClick={() => player?.toggleShuffle()}
-                aria-pressed={s.shuffle}
-                aria-label="Shuffle (s)"
-                title="Shuffle (s)"
-              >
-                <ShuffleIcon className="h-4 w-4" />
-              </button>
-              <button
-                className="icon-btn"
-                disabled={idle}
-                onClick={() => player?.prev()}
-                aria-label="Previous (Shift+←)"
-                title="Previous (Shift+←)"
-              >
-                <SkipBackIcon className="h-4 w-4" />
-              </button>
-              <button
-                className="grid h-8 w-8 place-items-center rounded-full bg-white text-black transition hover:scale-105 disabled:opacity-40"
-                disabled={idle}
-                onClick={() => player?.toggle()}
-                aria-label={playing ? 'Pause' : 'Play'}
-                title="Play/pause (space)"
-              >
-                {s.status === 'loading' ? (
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/30 border-t-black" />
-                ) : playing ? (
-                  <PauseIcon className="h-4 w-4" />
-                ) : (
-                  <PlayIcon className="h-4 w-4" />
-                )}
-              </button>
-              <button
-                className="icon-btn"
-                disabled={idle}
-                onClick={() => player?.next()}
-                aria-label="Next (Shift+→)"
-                title="Next (Shift+→)"
-              >
-                <SkipForwardIcon className="h-4 w-4" />
-              </button>
-              <button
-                className="icon-btn"
-                disabled={idle}
-                onClick={() => player?.cycleRepeat()}
-                aria-pressed={s.repeat !== 'off'}
-                aria-label={`Repeat: ${s.repeat} (r)`}
-                title={`Repeat: ${s.repeat} (r)`}
-              >
-                {s.repeat === 'one' ? (
-                  <RepeatOneIcon className="h-4 w-4" />
-                ) : (
-                  <RepeatIcon className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-            <div className="flex w-full max-w-[560px] items-center gap-2">
-              <span className="text-muted w-10 text-right text-[11px] tabular-nums">
+            <div className="mt-1 flex items-center gap-2">
+              <span className="text-muted w-9 text-right text-[10px] tabular-nums">
                 {fmt(s.currentTime)}
               </span>
               <input
@@ -159,52 +168,52 @@ export function NowPlayingBar() {
                 className="sp-range"
                 style={{ ['--val' as string]: pct(s.currentTime, Math.max(1, dur)) }}
               />
-              <span className="text-muted w-10 text-[11px] tabular-nums">{fmt(dur)}</span>
+              <span className="text-muted w-9 text-[10px] tabular-nums">{fmt(dur)}</span>
             </div>
           </div>
-
-          {/* right: queue + volume */}
-          <div className="flex items-center justify-end gap-1">
-            <button
-              className="icon-btn"
-              aria-expanded={s.queueOpen}
-              aria-pressed={s.queueOpen}
-              aria-label="Queue"
-              title="Queue"
-              onClick={() => usePlayer.setState({ queueOpen: !s.queueOpen })}
-            >
-              <QueueIcon className="h-4 w-4" />
-            </button>
-            <button
-              className="icon-btn"
-              onClick={() => player?.toggleMute()}
-              aria-label={s.muted ? 'Unmute (m)' : 'Mute (m)'}
-            >
-              {s.muted || s.volume === 0 ? (
-                <MuteIcon className="h-4 w-4" />
-              ) : (
-                <VolumeIcon className="h-4 w-4" />
-              )}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={s.muted ? 0 : s.volume}
-              onChange={(e) => player?.setVolume(Number(e.target.value))}
-              aria-label="Volume"
-              className="sp-range hidden w-[100px] sm:block"
-              style={{ ['--val' as string]: pct(s.muted ? 0 : s.volume, 1) }}
-            />
-          </div>
         </div>
-        {s.error ? (
-          <p role="alert" className="text-bad px-1 pb-1 text-center text-xs">
-            {s.error}
-          </p>
-        ) : null}
-      </section>
-    </>
+
+        {/* right: queue + volume */}
+        <div className="order-3 hidden shrink-0 items-center justify-end gap-1 md:flex">
+          <button
+            className="icon-btn"
+            aria-expanded={s.queueOpen}
+            aria-pressed={s.queueOpen}
+            aria-label="Queue"
+            title="Queue"
+            onClick={() => usePlayer.setState({ queueOpen: !s.queueOpen })}
+          >
+            <QueueIcon className="h-4 w-4" />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => player?.toggleMute()}
+            aria-label={s.muted ? 'Unmute (m)' : 'Mute (m)'}
+          >
+            {s.muted || s.volume === 0 ? (
+              <MuteIcon className="h-4 w-4" />
+            ) : (
+              <VolumeIcon className="h-4 w-4" />
+            )}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={s.muted ? 0 : s.volume}
+            onChange={(e) => player?.setVolume(Number(e.target.value))}
+            aria-label="Volume"
+            className="sp-range hidden w-[90px] lg:block"
+            style={{ ['--val' as string]: pct(s.muted ? 0 : s.volume, 1) }}
+          />
+        </div>
+      </div>
+      {s.error ? (
+        <p role="alert" className="text-bad px-1 pt-1 text-center text-xs">
+          {s.error}
+        </p>
+      ) : null}
+    </section>
   );
 }

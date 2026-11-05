@@ -6,7 +6,7 @@ A web music player with **no server, no database and no accounts**. Songs are se
 
 ![Swarmplay home page](docs/screenshots/home-queue.png)
 
-The interface follows the layout and feel of Spotify's web player (our own logo and wording, no Spotify assets): see [`docs/ui.md`](docs/ui.md).
+The interface follows the look and feel of Apple Music, with translucent "liquid glass" surfaces, a red accent and light and dark appearances that follow your system (our own logo and wording, no Apple assets): see [`docs/ui.md`](docs/ui.md).
 
 ## How it works
 
@@ -41,6 +41,10 @@ Every downloaded byte is checked (torrent piece hashes, then SHA-256 against the
 ## Your own music (private) and the welcome flow
 
 On first visit a welcome card offers to **add a music folder** (or skip) then asks whether to **join the nearby lobby** and whether to **join the public swarm**. All are explicit choices. The folder shows up on **My music** with titles/artists read from the files' tags (ID3, MP4, FLAC, Ogg/Opus; file names as a fallback) and plays straight from the files: it is **private**, nothing is uploaded and nobody else can see it. To share, select songs and give their license, license link and source once for the batch, and tick the rights confirmation; only those songs go to the nearby lobby. Chrome/Edge remember the folder between visits (the browser asks permission again); other browsers keep the list for the current visit.
+
+## Cover art
+
+Covers are read from the pictures embedded in your audio files (MP3, M4A, FLAC), shrunk to a small square on your device and shown everywhere a song appears; files without one keep a generated gradient. Shared songs carry their cover inside the file, so whoever downloads a song gets it too. Nothing is looked up online. Songs you already had get their covers filled in automatically (or press **Look for covers** on My music), My music says why a song has none (no picture inside, or an Ogg/Opus file), and the lock screen shows the cover too. **Settings → Clear everything** removes songs, covers, the folder list and what you shared. Details: `docs/decisions.md` 0026 and 0027.
 
 ## Public swarm and networks that block torrents
 

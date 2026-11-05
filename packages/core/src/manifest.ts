@@ -1,5 +1,5 @@
 import { isInfohashHex, isSha256Hex } from './hash';
-import { ALLOWED_LICENSES, cleanText, isHttpUrl } from './licenses';
+import { ALLOWED_LICENSES, cleanText, isHttpUrl, isValidSource } from './licenses';
 import { err, ok, type Result } from './result';
 import type { AudioFormat, CatalogTrack } from './types';
 
@@ -174,7 +174,8 @@ function parseTrack(raw: unknown): Result<ManifestTrack, string> {
   )
     return err(`license "${String(raw.license)}" is not allowed`);
   if (!isHttpUrl(raw.licenseUrl)) return err('licenseUrl must be an http(s) URL');
-  if (!isHttpUrl(raw.sourceUrl)) return err('sourceUrl must be an http(s) URL');
+  if (!isValidSource(raw.sourceUrl))
+    return err('sourceUrl must be an http(s) URL or the own-work marker');
   const size = raw.sizeBytes;
   const dur = raw.durationS;
   if (typeof size !== 'number' || !Number.isInteger(size) || size <= 0 || size > MAX_SIZE_BYTES)

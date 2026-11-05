@@ -1,6 +1,7 @@
 'use client';
 import { sha256Hex } from '@swarmplay/core';
 import { publicEnv } from '../env';
+import { coverFromBytes } from '../music/cover';
 
 /** Torrent piece length: small pieces start playback sooner and make a bad piece cheap to re-fetch. */
 const PIECE_LENGTH = 64 * 1024;
@@ -34,8 +35,12 @@ interface FFmpegLike {
   terminate(): void;
 }
 
-/** Convert to the canonical format: AAC-LC 128 kbps in M4A with the index first (`+faststart`), tags stripped. */
-async function transcodeToAac(input: Uint8Array): Promise<Uint8Array> {
+/**
+ * Convert to the canonical format: AAC-LC 128 kbps in M4A with the index first (`+faststart`), tags stripped. The cover
+ * thumbnail (if the original had one) is written back in as the M4A `covr` picture, so whoever downloads the song
+ * can show its cover: it travels inside the file, there is nothing else to host.
+ */
+async function transcodeToAac(input: Uint8Array, cover?: Uint8Array | null): Promise<Uint8Array> {
   // ffmpeg.wasm is ~30 MB, so it is only fetched when a conversion is actually needed.
   const { FFmpeg } = (await import(
     /* webpackIgnore: true */ /* turbopackIgnore: true */ '/ffmpeg/lib/index.js' as string
@@ -44,10 +49,7 @@ async function transcodeToAac(input: Uint8Array): Promise<Uint8Array> {
   try {
     await ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' });
     await ff.writeFile('in', input);
-    const code = await ff.exec([
-      '-i',
-      'in',
-      '-vn',
+    const common = [
       '-c:a',
       'aac',
       '-b:a',
@@ -56,8 +58,29 @@ async function transcodeToAac(input: Uint8Array): Promise<Uint8Array> {
       '+faststart',
       '-map_metadata',
       '-1',
-      'out.m4a',
-    ]);
+    ];
+    let code = 1;
+    if (cover) {
+      await ff.writeFile('cover.jpg', cover);
+      code = await ff.exec([
+        '-i',
+        'in',
+        '-i',
+        'cover.jpg',
+        '-map',
+        '0:a',
+        '-map',
+        '1:v',
+        ...common,
+        '-c:v',
+        'copy',
+        '-disposition:v:0',
+        'attached_pic',
+        'out.m4a',
+      ]);
+    }
+    // No cover, or the picture could not be muxed in: convert the audio alone rather than fail the whole add.
+    if (code !== 0) code = await ff.exec(['-i', 'in', '-vn', ...common, 'out.m4a']);
     if (code !== 0)
       throw new PublishError(
         'Could not convert that file. It may be damaged or use an unusual encoding.',
@@ -93,7 +116,7 @@ export async function prepareFile(
         'That does not look like an audio file. Use MP3, M4A, WAV, FLAC, OGG or WebM.',
       );
     onStatus('Converting to AAC (first time downloads the converter, about 30 MB)…');
-    bytes = await transcodeToAac(bytes);
+    bytes = await transcodeToAac(bytes, await coverFromBytes(bytes).catch(() => null));
     converted = true;
     if (bytes.length > MAX_FILE_BYTES)
       throw new PublishError('The converted file is over 100 MB. Try a shorter track.');

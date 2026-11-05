@@ -77,7 +77,7 @@ export function SearchView({ query = '' }: { query?: string }) {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
           <section aria-label="Top result">
             <h2 className="mb-3 text-2xl font-bold tracking-tight">Top result</h2>
-            <div className="group bg-surface hover:bg-surface-2 relative rounded-lg p-5 transition-colors">
+            <div className="group glass hover:bg-surface-2 relative rounded-[22px] p-5 transition-colors">
               <Cover
                 seed={top.sha256}
                 size={92}

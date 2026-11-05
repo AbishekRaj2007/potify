@@ -20,19 +20,19 @@ export function Shelf({
   return (
     <section className="mt-8">
       <div className="mb-3 flex items-end justify-between">
-        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+        <h2 className="text-[22px] font-bold tracking-tight">{title}</h2>
         {href ? (
-          <Link href={href} className="text-muted text-sm font-bold hover:underline">
+          <Link href={href} className="text-accent text-sm font-medium hover:underline">
             Show all
           </Link>
         ) : null}
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">{children}</div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-5">{children}</div>
     </section>
   );
 }
 
-/** The round green play button that slides up over a card's cover on hover. */
+/** The round play button that slides up over a card's cover on hover. */
 export function PlayFab({
   playing,
   label,
@@ -52,14 +52,14 @@ export function PlayFab({
         e.stopPropagation();
         onClick();
       }}
-      className={`bg-accent absolute right-2 bottom-2 grid h-12 w-12 translate-y-2 place-items-center rounded-full text-black opacity-0 shadow-xl transition-all duration-200 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 hover:brightness-110 ${playing ? 'translate-y-0 opacity-100' : ''} ${className}`}
+      className={`glass-thin text-fg absolute bottom-2 left-2 grid h-11 w-11 translate-y-2 place-items-center rounded-full opacity-0 shadow-xl transition-all duration-200 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 ${playing ? 'translate-y-0 opacity-100' : ''} ${className}`}
     >
       {playing ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
     </button>
   );
 }
 
-/** A square card: cover, title, subtitle. Clicking the green button plays; the card links to the song. */
+/** A square card: cover, title, subtitle. Clicking the round button plays; the card links to the song. */
 export function TrackCard({
   track,
   subtitle,
@@ -77,11 +77,11 @@ export function TrackCard({
   const playing = isCurrent && status === 'playing';
   const body = (
     <>
-      <div className="relative mb-3">
+      <div className="relative mb-2.5">
         <Cover
           seed={track.sha256}
           size={160}
-          className="aspect-square !h-auto !w-full !rounded-md shadow-lg shadow-black/40"
+          className="aspect-square !h-auto !w-full !rounded-[14px] shadow-lg shadow-black/30"
         />
         <PlayFab
           playing={playing}
@@ -89,15 +89,15 @@ export function TrackCard({
           onClick={() => (isCurrent ? getPlayer()?.toggle() : onPlay())}
         />
       </div>
-      <p className={`truncate text-base font-bold ${isCurrent ? 'text-accent' : 'text-white'}`}>
+      <p className={`truncate text-[15px] font-semibold ${isCurrent ? 'text-accent' : 'text-fg'}`}>
         {track.title}
       </p>
-      <p className="text-muted line-clamp-2 text-sm">{subtitle}</p>
+      <p className="text-muted line-clamp-2 text-[13px]">{subtitle}</p>
     </>
   );
   return (
     <div
-      className="group bg-surface hover:bg-surface-2 relative rounded-lg p-4 transition-colors"
+      className="group relative rounded-[18px] p-2 transition-colors hover:bg-surface"
       data-testid="track-card"
     >
       {href ? (

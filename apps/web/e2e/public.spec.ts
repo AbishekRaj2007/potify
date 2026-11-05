@@ -20,17 +20,11 @@ test('public swarm: a song shared publicly reaches a device on another network, 
   await alice.getByRole('button', { name: 'Join the public swarm' }).click();
   await expect(alice.getByTestId('public-status')).toContainText('In room 0', { timeout: 60_000 });
 
-  await alice.getByLabel(/Your name on this network/).fill('Alice');
+  // One switch (not a per-song tick): everything shared on Nearby is also offered publicly.
+  await alice.getByLabel(/Also offer the songs I share on Nearby/).check();
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
-  await alice.getByLabel('Title', { exact: true }).fill('Public Tone');
-  await alice.getByLabel('Artist', { exact: true }).fill('Alice Band');
-  await alice
-    .getByLabel('Link to the license text')
-    .fill('https://creativecommons.org/publicdomain/zero/1.0/');
-  await alice.getByLabel('Where it came from').fill('https://example.org/alice');
   await alice.getByLabel(/I have the right to share/).check();
-  await alice.getByLabel(/Also offer this song to the/).check();
-  await alice.getByRole('button', { name: 'Share on this network' }).click();
+  await alice.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(alice.getByRole('status').filter({ hasText: 'Sharing' })).toBeVisible({
     timeout: 40_000,
   });
@@ -40,13 +34,20 @@ test('public swarm: a song shared publicly reaches a device on another network, 
   await bob.goto('/nearby');
   await bob.getByRole('button', { name: 'Join the public swarm' }).click();
   const publicSection = bob.getByRole('region', { name: 'Public swarm' });
-  await expect(publicSection.getByRole('button', { name: 'Play Public Tone' })).toBeVisible({
+  await expect(publicSection.getByRole('button', { name: 'Play Nearby Tone' })).toBeVisible({
     timeout: 90_000,
   });
   await expect(publicSection.getByText(/Unverified/).first()).toBeVisible();
 
   // It plays from Alice's browser (no web seed exists for it).
-  await publicSection.getByRole('button', { name: 'Play Public Tone' }).click();
+  // The list re-renders as catalogs arrive, which can swallow a click: click until playback has really started.
+  await expect(async () => {
+    if (/Pick a song/.test(await nowPlaying(bob).innerText()))
+      await publicSection
+        .getByRole('button', { name: 'Play Nearby Tone' })
+        .click({ timeout: 3000 });
+    await expect(nowPlaying(bob)).toContainText('Nearby Tone', { timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
   await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
     timeout: 60_000,
   });
@@ -57,7 +58,7 @@ test('public swarm: a song shared publicly reaches a device on another network, 
 
   // Blocking the sharer removes their songs and keeps them gone.
   await publicSection.getByRole('button', { name: 'Block' }).click();
-  await expect(publicSection.getByRole('button', { name: 'Play Public Tone' })).toHaveCount(0);
+  await expect(publicSection.getByRole('button', { name: 'Play Nearby Tone' })).toHaveCount(0);
 
   // A song NOT marked public is not in the public catalog: the lobby-only song stays out of the swarm.
   await expect(alice.getByText('You are sharing (1)')).toBeVisible();

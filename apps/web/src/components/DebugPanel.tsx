@@ -46,12 +46,15 @@ function DebugPanelInner() {
   }, [open]);
 
   return (
-    <div className="fixed right-3 bottom-44 z-50 text-xs md:bottom-24" data-testid="debug-panel">
+    <div
+      className="fixed bottom-44 left-1/2 z-50 -translate-x-1/2 text-xs md:bottom-4"
+      data-testid="debug-panel"
+    >
       <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? 'Hide' : 'Swarm'} debug
       </button>
       {open ? (
-        <div className="bg-surface mt-2 max-h-[50dvh] rounded-lg p-4 w-[min(28rem,calc(100vw-1.5rem))] overflow-auto font-mono">
+        <div className="glass mt-2 max-h-[50dvh] rounded-[22px] p-4 w-[min(28rem,calc(100vw-1.5rem))] overflow-auto font-mono">
           <ul data-testid="play-reports" className="mb-3">
             {reports.map((r, i) => (
               <li key={i}>

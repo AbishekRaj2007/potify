@@ -18,6 +18,7 @@ export * as queue from './queue';
 export * from './fetch/http-transport';
 export * from './replica-tick';
 export * from './lobby';
+export * from './cover-reason';
 export * from './tags';
 export * from './rtc';
 export * from './shards';

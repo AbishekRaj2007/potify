@@ -46,15 +46,11 @@ export function WelcomeCard({ initialVisible = false }: { initialVisible?: boole
 
   if (step === 'hidden') return null;
   return (
-    <section
-      aria-label="Welcome"
-      className="mb-6 space-y-3 rounded-lg p-6 shadow-xl shadow-black/30"
-      style={{ background: 'linear-gradient(135deg, #5b3a9b 0%, #2a1f45 55%, #181818 100%)' }}
-    >
+    <section aria-label="Welcome" className="glass-strong mb-6 space-y-3 rounded-[28px] p-6">
       {step === 'music' ? (
         <>
           <h2 className="text-2xl font-extrabold tracking-tight">Welcome. Add your music?</h2>
-          <p className="max-w-2xl text-sm text-white/80">
+          <p className="max-w-2xl text-sm text-muted">
             Pick a folder of music on this device to listen to it here. It stays{' '}
             <strong>private</strong>: nothing is uploaded or shared unless you choose to share songs
             later.
@@ -75,7 +71,7 @@ export function WelcomeCard({ initialVisible = false }: { initialVisible?: boole
       {step === 'lobby' ? (
         <>
           <h2 className="text-2xl font-extrabold tracking-tight">Join the nearby lobby?</h2>
-          <p className="max-w-2xl text-sm text-white/80">
+          <p className="max-w-2xl text-sm text-muted">
             {count || tracks ? `Your ${count || tracks} songs stay private either way. ` : ''}
             People on the same wifi who join can share songs and see what others share. Joining
             tells a public server (through a hash) which network you are on. You can leave any time
@@ -100,7 +96,7 @@ export function WelcomeCard({ initialVisible = false }: { initialVisible?: boole
       {step === 'public' ? (
         <>
           <h2 className="text-2xl font-extrabold tracking-tight">Join the public swarm?</h2>
-          <p className="max-w-2xl text-sm text-white/80">
+          <p className="max-w-2xl text-sm text-muted">
             Anyone who joins, anywhere, is placed in a room automatically, and you see the songs
             people choose to share publicly. They are <strong>unverified</strong>: they carry a
             license and a source, but nobody has checked them. Other members can see your IP address
@@ -129,7 +125,7 @@ export function WelcomeCard({ initialVisible = false }: { initialVisible?: boole
       {step === 'done' ? (
         <>
           <h2 className="text-2xl font-extrabold tracking-tight">You are set</h2>
-          <p className="max-w-2xl text-sm text-white/80">
+          <p className="max-w-2xl text-sm text-muted">
             {tracks ? 'Your songs are on the “My music” page. ' : ''}Songs people share appear on
             the Nearby page.
           </p>

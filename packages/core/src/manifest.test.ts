@@ -9,6 +9,7 @@ import {
   type Manifest,
   type ManifestTrack,
 } from './manifest';
+import { SELF_SOURCE } from './licenses';
 
 const track = (n: number, over: Partial<ManifestTrack> = {}): ManifestTrack => ({
   title: `Song ${n}`,
@@ -153,5 +154,28 @@ describe('verifyManifest', () => {
     );
     const r = await verifyManifest(signed, keys.publicKey);
     expect(r.ok && r.value.tracks).toHaveLength(1);
+  });
+
+  describe('source of a song', () => {
+    const ok = async (sourceUrl: string) => {
+      const signed = await signManifest(manifest([track(1, { sourceUrl })]), keys.privateKey);
+      const r = await verifyManifest(signed, keys.publicKey);
+      return r.ok && r.value.tracks.length === 1;
+    };
+    it('accepts an http(s) link or the fixed own-work marker', async () => {
+      expect(await ok('https://example.org/song')).toBe(true);
+      expect(await ok(SELF_SOURCE)).toBe(true);
+    });
+    it('drops entries whose source is anything else (other schemes, near-miss markers, empty)', async () => {
+      for (const bad of [
+        'javascript:alert(1)',
+        'self:other',
+        'self:own-work ',
+        'data:text/html,x',
+        '',
+      ]) {
+        expect(await ok(bad), bad).toBe(false);
+      }
+    });
   });
 });

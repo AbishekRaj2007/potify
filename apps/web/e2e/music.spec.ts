@@ -84,10 +84,9 @@ test('my folder is private until songs are deliberately shared with a license; t
 
   // Sharing needs a license, a source and a rights confirmation, once for the batch.
   await alice.getByRole('checkbox', { name: 'Select Alpha Song' }).check();
-  await alice
-    .getByLabel('Link to the license text')
-    .fill('https://creativecommons.org/publicdomain/zero/1.0/');
-  await alice.getByLabel('Where these songs came from').fill('https://example.org/album-one');
+  // Music from elsewhere needs the page it came from (and nothing else to type: the license link is automatic).
+  await alice.getByLabel('Free-licensed music from elsewhere').check();
+  await alice.getByLabel('Where it came from').fill('https://example.org/album-one');
   await alice.getByRole('button', { name: 'Share on this network' }).click();
   await expect(alice.locator('p[role=alert]')).toContainText(/right to share/i); // refused without the confirmation
   await alice.getByLabel(/I have the right to share these files/).check();

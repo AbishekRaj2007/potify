@@ -1,39 +1,41 @@
 # UI notes
 
-The web app is styled after the layout and feel of Spotify's web player. It is **inspired by** that design, not a copy of
-its assets: there is no Spotify logo, font, artwork or wording. The mark is our own, and the system font stack stands in
-for Spotify's proprietary Circular typeface.
+The web app is styled after the look and feel of Apple Music, with translucent "liquid glass" surfaces. It is **inspired
+by** that design, not a copy of its assets: there is no Apple logo, artwork or wording. The mark is our own, and the
+system font stack stands in for San Francisco (it renders as San Francisco on Apple devices and a neutral sans elsewhere).
+It replaced the earlier Spotify-style interface (`docs/decisions.md` 0021 and 0025).
 
-![Home with the queue open](screenshots/home-queue.png)
+![Home with the queue open (dark)](screenshots/home-queue.png)
+![Home (light)](screenshots/home-light.png)
 ![Search](screenshots/search.png)
 ![Song page](screenshots/song.png)
 ![Phone layout](screenshots/phone.png)
 
-## What follows the original
+## What it is made of
 
-| Area                 | How it is done                                                                                                                                                                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Colours              | near-black canvas `#000`, panels `#121212`, cards `#181818`, hover `#282828`, grey text `#b3b3b3`, one green accent `#1ed760` (`globals.css` tokens)                                         |
-| Shell                | left column of two rounded panels (Home/Search, then "Your Library" rows with coloured tiles), a rounded gradient main area with a sticky top bar, the player in the bottom row (`AppShell`) |
-| Player bar           | three columns: cover and title left; shuffle, previous, a white circular play button, next, repeat and a thin progress bar in the middle; queue and volume right (`NowPlayingBar`)           |
-| Song table           | `# / Title / Album / Availability / time` header, hover highlight, number that becomes a play button on hover, animated equaliser and green title for the playing song (`TrackList`)         |
-| Home                 | time-based greeting, quick-play tiles, shelves of cover cards with a green play button that slides up on hover (`HomeView`, `Shelf`)                                                         |
-| Search               | pill search box in the top bar, a "Browse all" grid of coloured tiles, then a "Top result" card and song table (`SearchView`, `TopSearch`)                                                   |
-| Song / library pages | header tinted with one colour, big cover or icon tile, kind label, huge title (`TrackView`, `PageShell`)                                                                                     |
-| Queue                | right-hand side panel with "Now playing" and "Next up" (a bottom sheet on phones)                                                                                                            |
-| Feedback             | toasts as a coloured banner above the player; skeleton shimmer while the catalog loads                                                                                                       |
-| Phones               | the sidebar becomes a tab bar; the player stacks its controls                                                                                                                                |
+| Area            | How it is done                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Appearance      | a dark and a light palette that follow the system (`prefers-color-scheme`, or `data-theme="light"` / `"dark"` to force one). One red accent `#fa243c` (a deeper red in light, for contrast). Tokens in `globals.css`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Liquid glass    | `.glass`, `.glass-strong`, `.glass-thin`: a translucent fill with a blur, extra saturation and a little brightness; a sheen of light falling across it from the top left; an inner glow where it meets the edge; a 1px specular rim (a masked gradient border) that is bright at the top-left and bottom-right and fades between; a soft shadow. Interactive glass lifts on hover and presses in on click. Behind it is a fixed, blurred colour field of four blobs that drifts slowly, so the glass keeps catching moving colour (the drift stops for reduced motion). Falls back to a more opaque fill without `backdrop-filter` or with reduced transparency |
+| Shell           | one floating glass sidebar (a search field, Home, then the Library rows with red icons), content straight on the background with a sticky back/forward bar (`AppShell`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Player          | a glass toolbar along the top (like Apple Music on the web): transport on the left, a now-playing capsule with artwork, title, artist and scrubber in the middle, queue and volume on the right. On phones it becomes a floating mini player above a floating glass tab bar (`NowPlayingBar`)                                                                                                                                                                                                                                                                                                                                                                   |
+| Cards and lists | artwork cards without boxes (rounded 14px artwork, a glass play button on hover), rounded list rows with a red title and equaliser for the playing song (`Shelf`, `TrackList`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Pages           | a large rounded artwork tile with a soft glow of its colour, a red kind label and a bold title (`PageShell`, `TrackView`); sections are glass sheets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Feedback        | toasts are floating glass pills with a coloured dot; the queue is a glass "Up Next" panel (a sheet on phones)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Icon            | a red rounded square with sound-wave bars (`scripts/generate-icons.mjs` writes the PNGs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## What is intentionally different
 
 - The branding, icon and app name are ours.
-- "Your Library" holds this app's own sections (Offline, My music, Nearby, Publish, Stats, Settings), not playlists.
+- "Library" holds this app's own sections (Offline, My music, Nearby, Publish, Stats, Settings), not playlists.
 - Browse tiles are licenses (CC0, CC BY, ...) because the catalog is freely licensed music.
 - The cover art is a gradient generated from each file's hash (no images are requested or copied).
 
 ## Working on the UI
 
-Everything uses the theme tokens in `apps/web/src/app/globals.css`; prefer those over raw colours. Avoid naming a colour
-token after a Tailwind utility word: a token called `base` once turned `text-base` text black, so the canvas token is
-`canvas`. Keep accessible names stable (play/pause, next, previous, shuffle, volume, queue): the browser tests find
+Use the theme tokens in `apps/web/src/app/globals.css` (`text-fg`, `text-muted`, `bg-surface`, `text-accent`, ...) and the
+glass classes; avoid raw colours so both appearances keep working. Component classes (`.btn`, `.icon-btn`, `.glass`, ...)
+live in the `components` layer so Tailwind utilities like `hidden` or `md:grid` can still override them. Avoid naming a
+colour token after a Tailwind utility word: a token called `base` once turned `text-base` text black, so the canvas token
+is `canvas`. Keep accessible names stable (play/pause, next, previous, shuffle, volume, queue): the browser tests find
 controls by them.
