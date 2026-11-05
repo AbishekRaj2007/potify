@@ -19,6 +19,8 @@ describe('IndexedDB schema', () => {
       'local_library',
       'play_log',
       'covers',
+      'likes',
+      'feedback',
     ]) {
       expect(names, `missing store ${s}`).toContain(s);
     }

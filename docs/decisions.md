@@ -268,3 +268,25 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - _Match different encodes of one song_ (an MP3 and a FLAC, or other encodes). It needs audio fingerprints or a title/artist/length guess, which can wrongly merge real songs. If wanted later, group them under one entry and let the person pick a version rather than deleting anything.
 
 **Not verified.** Whether two people converting the same MP3 get byte-identical M4A output. If not, they are different files (different hash), shown as two rows. M4A files that are shared as they are always match.
+
+## 0029: Recommendations, computed on the device
+
+**Question.** Can Home suggest songs without accounts, a server or a database, and without learning anything about the person that leaves their device?
+
+**Decision.** Yes: the whole recommender runs in the browser from signals the person created by listening, and nothing about it is ever sent anywhere. The logic is in `packages/core/src/recommend` (framework-free, so it is unit- and property-tested without a browser); the web app only gathers signals and draws shelves.
+
+- **Signals.** Counted plays (the existing 30 s rule), hearts, skips and "Not interested". A skip is leaving a song by your own choice after really starting it but before it counted as a play (`isSkip`: under 30 s, or before halfway for songs shorter than a minute; auto-advance and mis-taps never count).
+- **Profile.** Rebuilt from the signals each time (no stored model). Each signal has a weight (play 1, like 3, skip -0.8, hide -5) multiplied by a recency factor that halves every 30 days, so taste drifts. Scores are kept per artist, album and song. "Not interested" affects only that song: hiding one song must not turn a liked artist into a disliked one (a test caught this).
+- **Scoring.** Taste (artist, album, song, each compressed with a signed log so twenty plays are not twenty times one), minus a repeat penalty that halves every 3 days, plus a small fast-start boost: songs already on the device, or shared by several people, start sooner. The boost is capped at "plenty" (five sharers) so popularity cannot crowd out taste. This is the part specific to a peer-to-peer player.
+- **Shelves.** Jump back in, Because you played X, More from artists you play (at most two per artist), Popular in the swarm. A song appears in one shelf only; a shelf needs at least two songs; a new listener gets only the swarm shelf, because with no history there is nothing personal to say. Every card carries a "why this" line built only from facts in the profile ("You've played Band One 2 times", "Shared by 3 people"). Songs from the public swarm keep their "unverified" label.
+- **Stable on screen.** History is read once when Home opens, so a shelf never reshuffles while a song plays; new plays show the next time Home opens. Ordering is deterministic (ties break by infohash) and independent of arrival order (property-tested).
+- **Control.** A Settings switch turns suggestions off, "Reset what Home learned" forgets plays and skips (hearts are kept: they are a list the person keeps on purpose), "Clear everything" also clears plays, skips and hearts, and Stats shows "What Home has learned" with real counts so it is not a black box.
+- **Storage.** Schema v7 adds `likes` (a snapshot of the song, so liked songs list even when no catalog has them) and `feedback` (skip/hide events). Plays now also record artist and album; older plays get their artist from what the device still knows.
+
+**Not done, on purpose.**
+
+- _"People who liked X also liked Y."_ It needs everyone's listening in one place, which contradicts the no-accounts, no-database design and leaks what people listen to. If ever wanted, it should be opt-in with very coarse counts, after a privacy decision.
+- _Audio analysis (tempo, key, mood)._ Heavy in a browser; the tags already carry most of the value.
+- _Learning from the whole catalog's popularity._ Only the sharer count is used, and only as a small tie-breaker.
+
+**Limits.** With a small library there is little to suggest, and a new listener sees only the swarm's popular songs. Tags are only as good as the files' tags: songs with no artist teach the profile nothing about taste.

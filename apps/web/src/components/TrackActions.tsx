@@ -9,6 +9,7 @@ import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { useNotices } from '@/lib/presence/network-store';
 import { AvailabilityBadge } from './AvailabilityBadge';
+import { HeartButton } from './HeartButton';
 import { CheckIcon, DownloadIcon, FlagIcon, PauseIcon, PlayIcon, PlusIcon } from './icons';
 import { notifyCacheChanged, useLocalTracks } from './use-local-tracks';
 
@@ -67,6 +68,7 @@ export function TrackActions({ track }: { track: CatalogTrack }) {
         >
           {playing ? <PauseIcon className="h-6 w-6" /> : <PlayIcon className="h-6 w-6" />}
         </button>
+        <HeartButton track={track} className={iconBtn} iconClass="h-7 w-7" />
         <button
           className={`${iconBtn} ${pinned ? '!text-accent' : ''}`}
           disabled={busy}

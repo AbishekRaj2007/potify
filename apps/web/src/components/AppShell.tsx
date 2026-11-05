@@ -9,6 +9,7 @@ import {
   ArrowRightIcon,
   ChartIcon,
   DownloadIcon,
+  HeartIcon,
   HomeIcon,
   HomeOutline,
   LibraryIcon,
@@ -29,6 +30,7 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 /** The library rows: a red icon and a name, like the sidebar of Apple Music. */
 const LIBRARY: Array<{ href: string; label: string; Icon: Icon }> = [
+  { href: '/liked', label: 'Liked songs', Icon: HeartIcon },
   { href: '/library', label: 'Offline', Icon: DownloadIcon },
   { href: '/music', label: 'My music', Icon: NoteIcon },
   { href: '/nearby', label: 'Nearby', Icon: WifiIcon },

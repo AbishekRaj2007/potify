@@ -46,6 +46,10 @@ On first visit a welcome card offers to **add a music folder** (or skip) then as
 
 Covers are read from the pictures embedded in your audio files (MP3, M4A, FLAC), shrunk to a small square on your device and shown everywhere a song appears; files without one keep a generated gradient. Shared songs carry their cover inside the file, so whoever downloads a song gets it too. Nothing is looked up online. Songs you already had get their covers filled in automatically (or press **Look for covers** on My music), My music says why a song has none (no picture inside, or an Ogg/Opus file), and the lock screen shows the cover too. **Settings → Clear everything** removes songs, covers, the folder list and what you shared. Details: `docs/decisions.md` 0026 and 0027.
 
+## Recommendations (on your device)
+
+Home suggests songs from what you play, like, skip and hide: **Jump back in**, **Because you played X**, **More from artists you play** and **Popular in the swarm**, each card saying why it is there. It is computed in your browser from your own history; nothing about your listening is sent anywhere, and there are no accounts. Press the heart to like a song (see **Liked songs** in the sidebar), the ✕ on a suggestion for "not interested", and see what Home learned on **Stats**. **Settings** has a switch to turn suggestions off and a reset. Songs already on your device or shared by several people get a small boost because they start sooner. Details and trade-offs: `docs/decisions.md` 0029.
+
 ## Duplicate songs
 
 Identical files from different people are one song: the swarm identity comes from the file's hash, so they join the same swarm and the list shows one row with "shared by N people". Sharing a song someone already shares tells you that you now help serve it. Different encodes of the same song are separate files and stay separate. Details and trade-offs: `docs/decisions.md` 0028.

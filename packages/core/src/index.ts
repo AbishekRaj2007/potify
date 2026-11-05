@@ -15,6 +15,7 @@ export * from './scrape';
 export * from './metrics';
 export * from './play-counter';
 export * as queue from './queue';
+export * as recommend from './recommend';
 export * from './fetch/http-transport';
 export * from './replica-tick';
 export * from './lobby';

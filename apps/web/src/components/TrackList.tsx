@@ -4,11 +4,13 @@ import { useMemo, useState } from 'react';
 import type { CatalogTrack } from '@swarmplay/core';
 import { useAvailability } from '@/lib/catalog/availability';
 import { useCatalog } from '@/lib/catalog/store';
+import { isLocalId } from '@/lib/music/local-library';
 import { getServices } from '@/lib/p2p/services';
 import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { useNotices } from '@/lib/presence/network-store';
 import { AvailabilityBadge } from './AvailabilityBadge';
+import { HeartButton } from './HeartButton';
 import { Cover } from './Cover';
 import { CheckIcon, ClockIcon, DownloadIcon, PauseIcon, PlayIcon, PlusIcon } from './icons';
 import { notifyCacheChanged, useLocalTracks } from './use-local-tracks';
@@ -115,12 +117,21 @@ export function TrackList({
               <div className="flex min-w-0 items-center gap-3">
                 <Cover seed={t.sha256} size={40} className="!rounded-lg" />
                 <div className="min-w-0">
-                  <Link
-                    href={`/track/${t.id}`}
-                    className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-fg'}`}
-                  >
-                    {t.title}
-                  </Link>
+                  {isLocalId(t.id) ? (
+                    // a file from your own folder has no song page
+                    <span
+                      className={`block truncate text-base font-medium ${isCurrent ? 'text-accent' : 'text-fg'}`}
+                    >
+                      {t.title}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/track/${t.id}`}
+                      className={`block truncate text-base font-medium hover:underline ${isCurrent ? 'text-accent' : 'text-fg'}`}
+                    >
+                      {t.title}
+                    </Link>
+                  )}
                   <p className="text-muted truncate text-sm">
                     {t.artist}
                     {(sharers[t.infohash] ?? 0) > 1
@@ -143,6 +154,10 @@ export function TrackList({
               </span>
 
               <div className="flex items-center justify-end gap-3">
+                <HeartButton
+                  track={t}
+                  className="text-muted transition hover:text-fg [&[aria-pressed=false]]:opacity-0 group-focus-within:[&[aria-pressed=false]]:opacity-100 group-hover:[&[aria-pressed=false]]:opacity-100"
+                />
                 <button
                   className="text-muted opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-fg"
                   onClick={() => getPlayer()?.enqueue(t)}

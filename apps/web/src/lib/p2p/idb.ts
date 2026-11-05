@@ -12,11 +12,14 @@
  *   local_library: metadata of the music folder the user added + its folder handle (private, never shared)
  *   play_log     : local play history (counted plays) used by the stats page
  *   covers       : 256px cover thumbnails (JPEG bytes) read from the songs' own tags, keyed by the cover seed
+ *   likes        : songs the person hearted (a snapshot of the song, by infohash), kept on this device only
+ *   feedback     : "skipped" and "not interested" events for the recommender (auto-increment), this device only
  *   blobs        : audio bytes, ONLY used when OPFS is unavailable (see blob-store.ts)
  */
 const DB_NAME = 'swarmplay';
-// v5: creates `play_log` (it was missing in v3/v4) and drops the legacy `outbox`. v6: adds `covers`. Bump again for every schema change.
-const DB_VERSION = 6;
+// v5: creates `play_log` (it was missing in v3/v4) and drops the legacy `outbox`. v6: adds `covers`. v7: adds `likes` and
+// `feedback` (the recommender's signals). Bump again for every schema change.
+const DB_VERSION = 7;
 const STORES = [
   'local_tracks',
   'local_meta',
@@ -29,8 +32,9 @@ const STORES = [
   'publisher_files',
   'local_library',
   'covers',
+  'likes',
 ] as const;
-export type StoreName = (typeof STORES)[number] | 'play_log';
+export type StoreName = (typeof STORES)[number] | 'play_log' | 'feedback';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -40,8 +44,8 @@ export function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
-      if (!db.objectStoreNames.contains('play_log'))
-        db.createObjectStore('play_log', { autoIncrement: true });
+      for (const s of ['play_log', 'feedback'])
+        if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { autoIncrement: true });
       if (db.objectStoreNames.contains('outbox')) db.deleteObjectStore('outbox'); // legacy
     };
     req.onsuccess = () => resolve(req.result);

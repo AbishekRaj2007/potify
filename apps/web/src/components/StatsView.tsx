@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { summarizePlayEvents, type MetricsSummary } from '@swarmplay/core';
 import { clearPlayLog, readPlayLog, type PlayLogEntry } from '@/lib/player/play-log';
 import { StorageBar } from './StorageBar';
+import { TasteCard } from './TasteCard';
 
 const fmt = (n: number | null, unit = '', d = 0) => (n === null ? 'n/a' : `${n.toFixed(d)}${unit}`);
 
@@ -69,6 +70,7 @@ export function StatsView() {
           </div>
         ))}
       </dl>
+      <TasteCard />
       <StorageBar />
       <div className="flex gap-2">
         <button className="btn" disabled={log.length === 0} onClick={exportJson}>
