@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteCover, hasCover, putCover } from '@/lib/music/covers';
 import { idbAll, idbGet, idbPut } from '@/lib/p2p/idb';
+import { logPlay, readPlayLog } from '@/lib/player/play-log';
+import { logFeedback, readFeedback } from '@/lib/taste/feedback';
 import { wipeLibraryData } from '@/lib/p2p/wipe';
 
 describe('clear everything (the parts the cache does not own)', () => {
@@ -21,7 +23,22 @@ describe('clear everything (the parts the cache does not own)', () => {
     await idbPut('channels', 'builtin-key', { publicKey: 'builtin-key', builtin: true });
     await idbPut('channels', 'nearby-key', { publicKey: 'nearby-key', lobby: true });
 
+    await logPlay({
+      at: 1,
+      infohash: 'a'.repeat(40),
+      title: 'T',
+      sourceMix: { cache: 0, peers: 0, webseed: 0 },
+      ttfaMs: null,
+      rebuffers: 0,
+    });
+    await logFeedback({ kind: 'skip', at: 1, infohash: 'a'.repeat(40), artist: 'A' });
+    await idbPut('likes', 'a'.repeat(40), { at: 1, track: { infohash: 'a'.repeat(40) } });
+
     await wipeLibraryData();
+
+    expect(await readPlayLog()).toEqual([]);
+    expect(await readFeedback()).toEqual([]);
+    expect(await idbAll('likes')).toEqual([]);
 
     expect(await hasCover('seed-1')).toBe(false);
     expect(await idbGet('local_library', 'tracks')).toBeUndefined();

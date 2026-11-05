@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { MIN_CACHE_BYTES, type Settings } from '@swarmplay/core';
 import { getServices } from '@/lib/p2p/services';
 import { wipeLibraryData } from '@/lib/p2p/wipe';
+import { resetTaste, useTastePrefs } from '@/lib/taste/prefs';
 import { useSettings } from '@/lib/p2p/settings-store';
 import { useNotices } from '@/lib/presence/network-store';
 import { ChannelsSection } from './ChannelsSection';
@@ -16,9 +17,11 @@ const GB = 1024 * MB;
 export function SettingsForm() {
   const { settings, loaded, load } = useSettings();
   const push = useNotices((s) => s.push);
+  const taste = useTastePrefs();
   const [persisted, setPersisted] = useState<boolean | null>(null);
   useEffect(() => {
     void load();
+    void useTastePrefs.getState().load();
     void navigator.storage?.persisted?.().then(setPersisted);
   }, [load]);
 
@@ -34,7 +37,7 @@ export function SettingsForm() {
     if (all) {
       if (
         !confirm(
-          'Remove everything from this device? Saved songs, covers, your music folder list, songs you share, people you saw on Nearby and the wishlist. Settings and your sharing identity are kept.',
+          'Remove everything from this device? Saved songs, covers, your music folder list, songs you share, your listening history and liked songs, people you saw on Nearby and the wishlist. Settings and your sharing identity are kept.',
         )
       )
         return;
@@ -161,6 +164,32 @@ export function SettingsForm() {
           address. Only songs from this catalog are ever shared. Turn sharing off above if you do
           not want that.
         </p>
+      </section>
+
+      <section className="glass space-y-3 rounded-[22px] p-5">
+        <h2 className="text-xl font-bold tracking-tight">Recommendations</h2>
+        <Toggle
+          checked={taste.enabled}
+          onChange={(v) => void taste.setEnabled(v)}
+          hint="Home suggests songs from what you play and like. It is worked out on this device from your own history; nothing about your listening is sent anywhere."
+        >
+          Suggest songs on Home
+        </Toggle>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className="btn"
+            onClick={() =>
+              void resetTaste().then(() =>
+                push('success', 'Home forgot your plays and skips. Liked songs were kept.'),
+              )
+            }
+          >
+            Reset what Home learned
+          </button>
+          <span className="text-muted text-xs">
+            Forgets plays, skips and &quot;not interested&quot;. Liked songs are kept.
+          </span>
+        </div>
       </section>
 
       <section className="glass space-y-3 rounded-[22px] p-5">

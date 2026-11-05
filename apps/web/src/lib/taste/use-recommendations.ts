@@ -5,6 +5,7 @@ import { useCatalog } from '../catalog/store';
 import { toCatalogTrack, useLocalLibrary } from '../music/local-library';
 import { idbAll } from '../p2p/idb';
 import { buildPool, type Pooled } from './pool';
+import { useTastePrefs } from './prefs';
 import { loadSignals } from './signals';
 
 export type HomeSection = recommend.Section<Pooled>;
@@ -16,6 +17,7 @@ export type HomeSection = recommend.Section<Pooled>;
  */
 export function useRecommendations(): {
   ready: boolean;
+  enabled: boolean;
   signalCount: number;
   sections: HomeSection[];
 } {
@@ -41,9 +43,14 @@ export function useRecommendations(): {
     [mine, catalog, nearby, publicTracks, sharers, onDevice],
   );
 
+  const enabled = useTastePrefs((s) => s.enabled);
+  const prefsLoaded = useTastePrefs((s) => s.loaded);
+  useEffect(() => void useTastePrefs.getState().load(), []);
+
   const [signals, setSignals] = useState<recommend.Signal[] | null>(null);
   const [now, setNow] = useState(0);
   useEffect(() => {
+    if (!prefsLoaded || !enabled) return;
     let live = true;
     const byHash = new Map(pool.map((t) => [t.infohash, t]));
     void loadSignals((h) => byHash.get(h)).then((s) => {
@@ -55,15 +62,19 @@ export function useRecommendations(): {
       live = false;
     };
     // read once per visit: rebuilding the signals on every catalog change would reshuffle the shelves while listening
-  }, []);
+  }, [prefsLoaded, enabled]);
 
   const sections = useMemo(
-    () => (signals ? recommend.buildSections(pool, recommend.buildProfile(signals, now), now) : []),
-    [pool, signals, now],
+    () =>
+      enabled && signals
+        ? recommend.buildSections(pool, recommend.buildProfile(signals, now), now)
+        : [],
+    [pool, signals, now, enabled],
   );
   return {
-    ready: catalogReady && saved !== null && signals !== null,
-    signalCount: signals?.length ?? 0,
+    ready: catalogReady && saved !== null && prefsLoaded && (!enabled || signals !== null),
+    enabled,
+    signalCount: enabled ? (signals?.length ?? 0) : 0,
     sections,
   };
 }

@@ -106,7 +106,7 @@ export function HomeView() {
         </div>
       ) : null}
 
-      {ready && rec.signalCount === 0 && (tracks.length > 0 || mine.length > 0) ? (
+      {ready && rec.enabled && rec.signalCount === 0 && (tracks.length > 0 || mine.length > 0) ? (
         <p className="text-muted mb-2 max-w-xl text-sm">
           Play a few songs, or press the heart on ones you like, and Home starts suggesting more of
           what you enjoy. It learns on this device only.
