@@ -2,9 +2,11 @@
 import { create } from 'zustand';
 import {
   PUBLIC_LIMITS,
+  collapseListings,
   verifyManifest,
   type CatalogTrack,
   type ChannelInfo,
+  type Listing,
   type SignedManifest,
 } from '@swarmplay/core';
 import { idbAll, idbDelete, idbGet, idbPut } from '../p2p/idb';
@@ -41,6 +43,8 @@ interface CatalogState {
   publicTracks: CatalogTrack[];
   /** infohash -> channel info (used for the "report" link). */
   channelOf: Record<string, ChannelInfo>;
+  /** infohash -> how many different people list that song (the same song from several sharers is one row). */
+  sharers: Record<string, number>;
   blocked: ReadonlySet<string>;
   load(): Promise<void>;
   refresh(): Promise<void>;
@@ -97,7 +101,6 @@ async function derive(channels: ChannelRecord[]) {
   const publicTracks: CatalogTrack[] = [];
   const channelOf: Record<string, ChannelInfo> = {};
   const blocked = new Set<string>();
-  const seen = new Set<string>();
   const verified: Array<{ rec: ChannelRecord; v: Awaited<ReturnType<typeof verifyManifest>> }> = [];
   for (const rec of channels)
     if (rec.signed) verified.push({ rec, v: await verifyManifest(rec.signed, rec.publicKey) });
@@ -107,18 +110,35 @@ async function derive(channels: ChannelRecord[]) {
     if (v.ok && !rec.lobby) v.value.blocked.forEach((h) => blocked.add(h));
   // Order matters for duplicates: subscribed channels win, then nearby (someone on your network), then the public swarm.
   const rank = (r: ChannelRecord) => (r.public ? 2 : r.lobby ? 1 : 0);
+  const listings: Array<Listing<CatalogTrack>> = [];
+  const firstSeen = new Map<string, { level: number; channel: ChannelInfo }>();
   for (const level of [0, 1, 2]) {
     for (const { rec, v } of verified) {
       if (!v.ok || rank(rec) !== level) continue;
       for (const t of v.value.tracks) {
-        if (seen.has(t.infohash) || blocked.has(t.sha256)) continue;
-        seen.add(t.infohash);
-        (level === 2 ? publicTracks : level === 1 ? nearbyTracks : tracks).push(t);
-        channelOf[t.infohash] = v.value.manifest.channel;
+        if (blocked.has(t.sha256)) continue;
+        listings.push({ track: t, sharer: rec.publicKey });
+        if (!firstSeen.has(t.infohash))
+          firstSeen.set(t.infohash, { level, channel: v.value.manifest.channel });
       }
     }
   }
-  return { tracks, nearbyTracks, publicTracks, channelOf, blocked: blocked as ReadonlySet<string> };
+  // The same song from several sharers is one row (the first listing's) plus a count of how many people share it.
+  const { tracks: unique, sharers } = collapseListings(listings, blocked);
+  for (const t of unique) {
+    const first = firstSeen.get(t.infohash);
+    if (!first) continue;
+    (first.level === 2 ? publicTracks : first.level === 1 ? nearbyTracks : tracks).push(t);
+    channelOf[t.infohash] = first.channel;
+  }
+  return {
+    tracks,
+    nearbyTracks,
+    publicTracks,
+    channelOf,
+    sharers,
+    blocked: blocked as ReadonlySet<string>,
+  };
 }
 
 async function builtin(): Promise<ChannelRecord | null> {
@@ -209,6 +229,7 @@ export const useCatalog = create<CatalogState>((set, get) => {
     nearbyTracks: [],
     publicTracks: [],
     channelOf: {},
+    sharers: {},
     blocked: new Set(),
 
     async load() {
