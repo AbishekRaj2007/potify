@@ -15,15 +15,22 @@ export interface ScenarioOptions {
   seed: number;
   /** Simulated hours. */
   hours: number;
+  /** Song size in MB (default 1.2 = 128 kbps AAC; a FLAC song is about 30). */
+  trackMB?: number;
+  /** Playback bitrate in kbps (default 128; FLAC is about 900). */
+  bitrateKbps?: number;
 }
 
 const hex = (n: number, len: number) => n.toString(16).padStart(len, '0');
 
-function makeTracks(count: number, opts: { backup: boolean; uploader?: number }): SimTrack[] {
+function makeTracks(
+  count: number,
+  opts: { backup: boolean; uploader?: number; sizeMB?: number },
+): SimTrack[] {
   return Array.from({ length: count }, (_, i) => ({
     infohash: hex(i + 1, 40),
     id: `t${i}`,
-    sizeBytes: Math.round(1.2 * MB),
+    sizeBytes: Math.round((opts.sizeMB ?? 1.2) * MB),
     durationS: 75 + (i % 5) * 20,
     playCount: 0,
     hasBackup: opts.backup,
@@ -88,26 +95,32 @@ function makeNodes(
 
 export function buildScenario(name: ScenarioName, o: ScenarioOptions): SimConfig {
   const rng = new Rng(o.seed);
-  const base = { seed: o.seed, controller: true, turnSuccess: 0.35, seederOnline: () => true };
+  const base = {
+    seed: o.seed,
+    controller: true,
+    turnSuccess: 0.35,
+    seederOnline: () => true,
+    ...(o.bitrateKbps ? { bitrateBps: Math.round((o.bitrateKbps * 1000) / 8) } : {}),
+  };
   const D = o.hours * 60;
   switch (name) {
     case 'cold-start': // 1 user: seeder + web seed only
       return {
         ...base,
         durationMin: D,
-        tracks: makeTracks(50, { backup: true }),
+        tracks: makeTracks(50, { backup: true, sizeMB: o.trackMB }),
         nodes: makeNodes(rng, 1, o.hours, { always: true, listen: 1 / 8 }),
       };
     case 'growing-swarm': // users trickle in over the first half
       return {
         ...base,
         durationMin: D,
-        tracks: makeTracks(50, { backup: true }),
+        tracks: makeTracks(50, { backup: true, sizeMB: o.trackMB }),
         nodes: makeNodes(rng, o.nodes, o.hours, { joinSpreadMin: D / 2 }),
       };
     case 'uploader-leaves': {
       // The uploaded track has NO durable backup here (worst case: R2 copy evicted, seeder down): replicas alone must carry it.
-      const tracks = makeTracks(30, { backup: false, uploader: 0 });
+      const tracks = makeTracks(30, { backup: false, uploader: 0, sizeMB: o.trackMB });
       return {
         ...base,
         durationMin: D,
@@ -124,7 +137,7 @@ export function buildScenario(name: ScenarioName, o: ScenarioOptions): SimConfig
       return {
         ...base,
         durationMin: D,
-        tracks: makeTracks(50, { backup: true }),
+        tracks: makeTracks(50, { backup: true, sizeMB: o.trackMB }),
         nodes: makeNodes(rng, o.nodes, o.hours, { always: true, listen: 1 / 40 }),
         burst: { atMin: Math.round(D / 3), trackIndex: 7, fraction: 0.8, spreadMin: 10 },
       };
@@ -132,7 +145,10 @@ export function buildScenario(name: ScenarioName, o: ScenarioOptions): SimConfig
       return {
         ...base,
         durationMin: D,
-        tracks: makeTracks(120, { backup: true }).map((t) => ({ ...t, sizeBytes: 4 * MB })),
+        tracks: makeTracks(120, { backup: true, sizeMB: o.trackMB }).map((t) => ({
+          ...t,
+          sizeBytes: Math.round((o.trackMB ?? 4) * MB),
+        })),
         nodes: makeNodes(rng, o.nodes, o.hours, {
           capMB: 20,
           donateMB: 8,
