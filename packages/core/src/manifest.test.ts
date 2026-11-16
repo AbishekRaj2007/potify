@@ -123,6 +123,21 @@ describe('verifyManifest', () => {
     expect(r.ok && r.value.warnings).toHaveLength(5);
   });
 
+  it('accepts every shared format (including hi-res FLAC bitrates) and drops unknown ones', async () => {
+    const signed = await signManifest(
+      manifest([
+        track(1, { format: 'flac', bitrateKbps: 2800 }),
+        track(2, { format: 'mp3', bitrateKbps: 320 }),
+        track(3, { format: 'aac' }),
+        track(4, { format: 'wav' as ManifestTrack['format'] }),
+      ]),
+      keys.privateKey,
+    );
+    const r = await verifyManifest(signed, keys.publicKey);
+    expect(r.ok && r.value.tracks.map((t) => t.format)).toEqual(['flac', 'mp3', 'aac']);
+    expect(r.ok && r.value.warnings).toHaveLength(1);
+  });
+
   it('strips unsafe optional urls rather than trusting them', async () => {
     const signed = await signManifest(
       manifest([

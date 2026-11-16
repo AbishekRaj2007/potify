@@ -2,7 +2,11 @@
 
 export type Pool = 'pinned' | 'hot' | 'donated';
 export type TrackStatus = 'pending' | 'active' | 'blocked';
-export type AudioFormat = 'opus' | 'aac';
+/**
+ * The file is shared exactly as the publisher added it whenever every browser can play it (aac in m4a, mp3, flac);
+ * anything else (ALAC, WAV, Ogg, WebM) is converted to flac, which is lossless, so quality is never reduced.
+ */
+export type AudioFormat = 'opus' | 'aac' | 'mp3' | 'flac';
 
 /** A catalog entry, as listed in a verified channel manifest. */
 export interface CatalogTrack {

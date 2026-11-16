@@ -1,3 +1,4 @@
+import { isAudioFormat } from './audio-format';
 import { isInfohashHex, isSha256Hex } from './hash';
 import { ALLOWED_LICENSES, cleanText, isHttpUrl, isValidSource } from './licenses';
 import { err, ok, type Result } from './result';
@@ -182,9 +183,9 @@ function parseTrack(raw: unknown): Result<ManifestTrack, string> {
     return err('bad sizeBytes');
   if (typeof dur !== 'number' || !(dur > 0) || dur > MAX_DURATION_S) return err('bad durationS');
   const bitrate = raw.bitrateKbps;
-  if (typeof bitrate !== 'number' || !(bitrate > 0) || bitrate > 2000)
+  if (typeof bitrate !== 'number' || !(bitrate > 0) || bitrate > 10_000)
     return err('bad bitrateKbps');
-  if (raw.format !== 'aac' && raw.format !== 'opus') return err('bad format');
+  if (!isAudioFormat(raw.format)) return err('bad format');
   return ok({
     title,
     artist,
