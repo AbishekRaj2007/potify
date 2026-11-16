@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import WebTorrent from 'webtorrent';
 import {
   emptyBytesBySource,
+  mimeForFileName,
   type BytesBySource,
   type CatalogTrack,
   type Transport,
@@ -59,7 +60,10 @@ export function createNodeSwarmTransport(opts: NodeTransportOptions): Transport 
         server = createServer(async (_req, res) => {
           const file = torrent.files[0];
           if (!file) return res.writeHead(404).end();
-          res.writeHead(200, { 'content-type': 'audio/mp4', 'content-length': file.length });
+          res.writeHead(200, {
+            'content-type': mimeForFileName(file.name),
+            'content-length': file.length,
+          });
           res.end(Buffer.from(await file.arrayBuffer()));
         }).listen(0, '127.0.0.1', () => {
           src = `http://127.0.0.1:${(server?.address() as AddressInfo).port}/`;
