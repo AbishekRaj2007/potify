@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAlacM4a } from '../src/lib/publisher/sniff';
+import { isAlacM4a, planFor } from '../src/lib/publisher/sniff';
 
 const enc = new TextEncoder();
 const u32 = (n: number) =>
@@ -27,5 +27,35 @@ describe('isAlacM4a', () => {
     expect(isAlacM4a(m4a('mp4a'))).toBe(false);
     expect(isAlacM4a(new Uint8Array(0))).toBe(false);
     expect(isAlacM4a(enc.encode('stsd'))).toBe(false);
+  });
+});
+
+describe('planFor: lossless rule', () => {
+  const pad = (...head: number[]) => Uint8Array.from([...head, ...new Array(40).fill(0)]);
+  const text = (t: string, at = 0) =>
+    Uint8Array.from([...new Array(at).fill(0), ...enc.encode(t), ...new Array(40).fill(0)]);
+
+  it('shares playable formats untouched', () => {
+    expect(planFor(m4a('mp4a'))).toEqual({ format: 'aac', convert: false });
+    expect(planFor(text('ID3'))).toEqual({ format: 'mp3', convert: false });
+    expect(planFor(pad(0xff, 0xfb))).toEqual({ format: 'mp3', convert: false });
+    expect(planFor(text('fLaC'))).toEqual({ format: 'flac', convert: false });
+  });
+
+  it('converts only what browsers cannot all play, and only to flac', () => {
+    expect(planFor(m4a('alac'))).toEqual({ format: 'flac', convert: true });
+    expect(
+      planFor(cat(enc.encode('RIFF'), u32(0), enc.encode('WAVEfmt '), new Uint8Array(8))),
+    ).toEqual({
+      format: 'flac',
+      convert: true,
+    });
+    expect(planFor(text('OggS'))).toEqual({ format: 'flac', convert: true });
+    expect(planFor(pad(0x1a, 0x45, 0xdf, 0xa3))).toEqual({ format: 'flac', convert: true });
+  });
+
+  it('refuses anything else', () => {
+    expect(planFor(enc.encode('<html>not audio at all</html>'))).toBeNull();
+    expect(planFor(new Uint8Array(0))).toBeNull();
   });
 });

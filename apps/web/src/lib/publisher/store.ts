@@ -1,6 +1,8 @@
 'use client';
 import { create } from 'zustand';
 import {
+  formatExt,
+  formatMime,
   isHttpUrl,
   isValidSource,
   generateChannelKeys,
@@ -360,7 +362,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
           infohash: p.infohash,
           sha256: p.sha256,
           sizeBytes: p.bytes.length,
-          format: 'aac',
+          format: p.format,
           bitrateKbps: Math.round((p.bytes.length * 8) / p.durationS / 1000),
           license: meta.license,
           licenseUrl: meta.licenseUrl.trim(),
@@ -371,7 +373,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
         // Blob, because Safari often fails to store Blobs in IndexedDB.
         if (!opts?.nearby)
           await idbPut('publisher_files', p.sha256, {
-            type: 'audio/mp4',
+            type: formatMime(p.format),
             bytes: p.bytes.slice().buffer,
           });
         set({
@@ -394,12 +396,17 @@ export const usePublisher = create<PublisherState>((set, get) => {
           const { torrent } = await buildTorrent(
             p.bytes,
             p.sha256,
-            opts?.nearby ? undefined : `${base}/${p.sha256}.m4a`,
+            p.format,
+            opts?.nearby ? undefined : `${base}/${p.sha256}.${formatExt(p.format)}`,
           );
           await idbPut('torrents', p.infohash, torrent);
           const svc = await getServices();
           await svc.storeLocal(
-            { ...toCatalog(track), webSeedUrl: `${base}/${p.sha256}.m4a`, torrentUrl: null },
+            {
+              ...toCatalog(track),
+              webSeedUrl: `${base}/${p.sha256}.${formatExt(p.format)}`,
+              torrentUrl: null,
+            },
             p.bytes,
           );
         }
@@ -503,15 +510,15 @@ export const usePublisher = create<PublisherState>((set, get) => {
             stored instanceof Blob ? await stored.arrayBuffer() : stored.bytes,
           );
           // Re-package with the CURRENT hosting address so the web seed URL inside the torrent is right.
-          const { torrent } = await buildTorrent(bytes, t.sha256, `${base}/${t.sha256}.m4a`);
+          const file = `${t.sha256}.${formatExt(t.format)}`;
+          const { torrent } = await buildTorrent(bytes, t.sha256, t.format, `${base}/${file}`);
           t = {
             ...t,
-            webSeedUrl: `${base}/${t.sha256}.m4a`,
-            torrentUrl: `${siteBase}/torrents/${t.sha256}.m4a.torrent`,
+            webSeedUrl: `${base}/${file}`,
+            torrentUrl: `${siteBase}/torrents/${file}.torrent`,
           };
-          files.push({ path: `torrents/${t.sha256}.m4a.torrent`, data: torrent });
-          if (!pt.exported || includeAllAudio)
-            files.push({ path: `audio/${t.sha256}.m4a`, data: bytes });
+          files.push({ path: `torrents/${file}.torrent`, data: torrent });
+          if (!pt.exported || includeAllAudio) files.push({ path: `audio/${file}`, data: bytes });
         }
         manifestTracks.push(t);
       }
