@@ -2,6 +2,7 @@
 import { sha256Hex } from '@swarmplay/core';
 import { publicEnv } from '../env';
 import { coverFromBytes } from '../music/cover';
+import { isAlacM4a } from './sniff';
 
 /** Torrent piece length: small pieces start playback sooner and make a bad piece cheap to re-fetch. */
 const PIECE_LENGTH = 64 * 1024;
@@ -110,8 +111,9 @@ export async function prepareFile(
   let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
   let converted = false;
   // The extension and MIME type are not trustworthy: look at the file's own header.
-  if (!looksLikeM4a(bytes)) {
-    if (!sniffOtherAudio(bytes))
+  const alac = looksLikeM4a(bytes) && isAlacM4a(bytes);
+  if (!looksLikeM4a(bytes) || alac) {
+    if (!alac && !sniffOtherAudio(bytes))
       throw new PublishError(
         'That does not look like an audio file. Use MP3, M4A, WAV, FLAC, OGG or WebM.',
       );
