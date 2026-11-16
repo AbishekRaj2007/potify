@@ -297,14 +297,14 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 
 **Decision.** Yes: the bytes the publisher adds are shared untouched whenever every browser can play them, and everything else is converted only to a lossless format.
 
-| Added file | Shared as | Quality |
-|---|---|---|
-| AAC in `.m4a` | `.m4a`, untouched | unchanged |
-| MP3 | `.mp3`, untouched | unchanged (never re-encoded) |
-| FLAC | `.flac`, untouched | lossless |
-| ALAC (`.m4a`) | FLAC | lossless (Chrome cannot play ALAC) |
-| WAV | FLAC | lossless, about half the size |
-| Ogg, WebM | FLAC | no further loss (Safari cannot play all of them) |
+| Added file    | Shared as          | Quality                                          |
+| ------------- | ------------------ | ------------------------------------------------ |
+| AAC in `.m4a` | `.m4a`, untouched  | unchanged                                        |
+| MP3           | `.mp3`, untouched  | unchanged (never re-encoded)                     |
+| FLAC          | `.flac`, untouched | lossless                                         |
+| ALAC (`.m4a`) | FLAC               | lossless (Chrome cannot play ALAC)               |
+| WAV           | FLAC               | lossless, about half the size                    |
+| Ogg, WebM     | FLAC               | no further loss (Safari cannot play all of them) |
 
 - **Schema.** `AudioFormat` is now `aac | mp3 | flac | opus`. The torrent's file name is `<sha256>.<ext>` (the extension picks the Content-Type for the service-worker stream and the web seed). Old entries are `aac`, and `aac` keeps `.m4a`, so existing infohashes do not change. Manifest validation accepts the new formats and bitrates up to 10 000 kbps (hi-res FLAC).
 - **Detection** is by header, never by file name (`planFor` in `lib/publisher/sniff.ts`). ALAC is found by the `alac` sample entry inside the `.m4a`.
