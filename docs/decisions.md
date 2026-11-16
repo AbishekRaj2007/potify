@@ -128,7 +128,7 @@ Replaces the Supabase/R2 backend of plan.md Phases 4-7 (requested: no cloud, no 
 `/publish` does the publisher's work (what `catalog:publish` does) in the browser, so adding songs needs no terminal and no server.
 
 - **Key:** an Ed25519 pair generated in the browser and stored in IndexedDB (extractable on purpose, so it can be backed up and so a CLI key can be imported). Trade-off: anyone with access to the browser profile or a leaked backup can publish as the channel. The page says so and offers a backup download.
-- **Songs:** AAC in `.m4a` is used as-is (recognised by the file's `ftyp` header, never its name). MP3, WAV, FLAC, OGG and WebM are recognised by header and converted in the browser to AAC-LC 128 kbps with ffmpeg.wasm (self-hosted under `/ffmpeg`, ~30 MB, fetched only when a conversion is needed). Anything else is refused. Dependencies re-added for this: `@ffmpeg/ffmpeg` and `@ffmpeg/core`. The CSP gains `'wasm-unsafe-eval'` for it, and nothing else. Each song requires a license from the allowed list, a license link, a source link and a rights confirmation; the export self-verifies with the same `verifyManifest` listeners use, so an invalid entry cannot ship.
+- **Songs (superseded by 0030, which keeps the original quality):** AAC in `.m4a` is used as-is (recognised by the file's `ftyp` header, never its name). MP3, WAV, FLAC, OGG and WebM are recognised by header and converted in the browser to AAC-LC 128 kbps with ffmpeg.wasm (self-hosted under `/ffmpeg`, ~30 MB, fetched only when a conversion is needed). Anything else is refused. Dependencies re-added for this: `@ffmpeg/ffmpeg` and `@ffmpeg/core`. The CSP gains `'wasm-unsafe-eval'` for it, and nothing else. Each song requires a license from the allowed list, a license link, a source link and a rights confirmation; the export self-verifies with the same `verifyManifest` listeners use, so an invalid entry cannot ship.
 - **Packaging:** torrent named `<sha256>.m4a`, rebuilt at export time with the _current_ hosting address so the web-seed URL inside the torrent is right. `seq` is always greater than any previously exported value (anti-rollback for subscribers).
 - **Output:** plain files via the File System Access API (Chromium) or individual downloads. Pointing it at `apps/web/public` makes the app host its own audio as a web seed; that is fine for a small catalog but is bound by the host's bandwidth, so larger libraries should use an object store or CDN (set the audio address).
 - **Continuing:** "Load" fetches a published catalog and accepts it only if signed by the imported key. Audio for such songs is not re-exported unless it is still in the browser.
@@ -290,3 +290,26 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - _Learning from the whole catalog's popularity._ Only the sharer count is used, and only as a small tie-breaker.
 
 **Limits.** With a small library there is little to suggest, and a new listener sees only the swarm's popular songs. Tags are only as good as the files' tags: songs with no artist teach the profile nothing about taste.
+
+## 0030: Keep the original quality (no lossy re-encoding)
+
+**Question.** Converting every upload to AAC 128 kbps (0001) lowered the quality of lossless files and re-compressed MP3s. Can a song be shared without losing quality, in every format?
+
+**Decision.** Yes: the bytes the publisher adds are shared untouched whenever every browser can play them, and everything else is converted only to a lossless format.
+
+| Added file | Shared as | Quality |
+|---|---|---|
+| AAC in `.m4a` | `.m4a`, untouched | unchanged |
+| MP3 | `.mp3`, untouched | unchanged (never re-encoded) |
+| FLAC | `.flac`, untouched | lossless |
+| ALAC (`.m4a`) | FLAC | lossless (Chrome cannot play ALAC) |
+| WAV | FLAC | lossless, about half the size |
+| Ogg, WebM | FLAC | no further loss (Safari cannot play all of them) |
+
+- **Schema.** `AudioFormat` is now `aac | mp3 | flac | opus`. The torrent's file name is `<sha256>.<ext>` (the extension picks the Content-Type for the service-worker stream and the web seed). Old entries are `aac`, and `aac` keeps `.m4a`, so existing infohashes do not change. Manifest validation accepts the new formats and bitrates up to 10 000 kbps (hi-res FLAC).
+- **Detection** is by header, never by file name (`planFor` in `lib/publisher/sniff.ts`). ALAC is found by the `alac` sample entry inside the `.m4a`.
+- **Verified.** ALAC to FLAC and WAV to FLAC decode to identical samples (24-bit, 96 kHz, hashed with ffmpeg); E2E proves FLAC and MP3 are stored byte for byte and ALAC and WAV come out as FLAC.
+
+**Trade-offs.** FLAC is about 5-10 times larger than 128 kbps AAC (roughly 25-40 MB a track): downloads take longer, fewer songs fit under the cache cap, and mobile data use goes up. The 100 MB per-file limit is unchanged. Files shared untouched keep their tags (artist, comments, embedded cover), where conversion used to strip them: the person adding a song should know that.
+
+**Not verified.** Firefox and Safari playback of FLAC (the format table says they support it; only Chromium was run). The in-browser converter's output was checked with native ffmpeg, which is the same code as the wasm build but not the same binary.
