@@ -68,7 +68,7 @@ How devices find each other: the browser asks a public STUN server for the netwo
 
 ## Android app
 
-`apps/mobile` is a React Native CLI app for Android with the web app's look (same icons, colours, tab bar and player bar). It loads the same signed channel, with the channel key built into the app, plays songs from the hosted copy in the background with notification controls, and saves songs offline through the same `CacheManager` rules (space reserved first, SHA-256 checked, never above your limit). It does not yet share songs device to device, so songs that exist only peer-to-peer show as "not hosted yet". How to run it: `apps/mobile/README.md`. Details: `docs/decisions.md` 0031.
+`apps/mobile` is a React Native CLI app for Android with the web app's look (same icons, colours, tab bar and player bar). It loads the same signed channel, with the channel key built into the app, plays songs from the hosted copy in the background with notification controls, and saves songs offline through the same `CacheManager` rules (space reserved first, SHA-256 checked, never above your limit). It looks like the web app (colour field, glass, five tabs, Home shelves with on-device suggestions) and joins the same **Nearby** lobby as browsers on your wifi: it plays what they share, straight from their devices, and shares back the songs it holds. Adding your own files from the phone comes next. How to run it: `apps/mobile/README.md`. Details: `docs/decisions.md` 0031 and 0032.
 
 ## Adding songs to the public library (no terminal needed)
 
