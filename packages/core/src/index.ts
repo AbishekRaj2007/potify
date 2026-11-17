@@ -23,6 +23,7 @@ export * from './lobby';
 export * from './cover-reason';
 export * from './duplicates';
 export * from './tags';
+export * from './search';
 export * from './rtc';
 export * from './shards';
 export * from './public-limits';

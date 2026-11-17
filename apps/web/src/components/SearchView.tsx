@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo } from 'react';
-import { searchTracks } from '@/lib/catalog/search';
+import { searchTracks } from '@swarmplay/core';
 import { useCatalog } from '@/lib/catalog/store';
 import { Cover } from './Cover';
 import { ListSkeleton } from './ListSkeleton';

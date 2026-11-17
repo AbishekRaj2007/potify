@@ -1,4 +1,4 @@
-import type { CatalogTrack } from '@swarmplay/core';
+import type { CatalogTrack } from './types';
 
 /** Local search over the on-device catalog: every word must appear in the title, artist, album or license. */
 export function searchTracks(tracks: readonly CatalogTrack[], query: string): CatalogTrack[] {
