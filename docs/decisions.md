@@ -313,3 +313,23 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 **Trade-offs.** FLAC is about 5-10 times larger than 128 kbps AAC (roughly 25-40 MB a track): downloads take longer, fewer songs fit under the cache cap, and mobile data use goes up. The 100 MB per-file limit is unchanged. Files shared untouched keep their tags (artist, comments, embedded cover), where conversion used to strip them: the person adding a song should know that.
 
 **Not verified.** Firefox and Safari playback of FLAC (the format table says they support it; only Chromium was run). The in-browser converter's output was checked with native ffmpeg, which is the same code as the wasm build but not the same binary.
+
+## 0031: An Android app with the React Native CLI, HTTP-first
+
+**Question.** Can Swarmplay have a native Android app built with the React Native CLI, using "the same backend" and the same UI?
+
+**Decision.** Yes, in `apps/mobile`, with one honest correction: there is no backend or API to reuse. The "backend" is the signed catalog, the hosted audio (web seed) and the shared logic in `packages/core`, and the phone uses all three. Version 1 is **HTTP-first**: it plays songs from the hosted copy and saves them offline, and does not yet share songs device to device.
+
+- **Same rules, shared code.** Catalog verification, `CacheManager` and search come from `packages/core` (search moved there from the web app for this). The phone follows CLAUDE.md rules 4 and 5 like the web app: a catalog is accepted only if signed by the pinned key, older catalogs are refused (rollback), the saved copy is re-verified on every start, space is reserved through `CacheManager` before a download, and a file whose SHA-256 or size does not match is deleted.
+- **The key is pinned in the app** (`src/config.ts`), not read from the website's `channel.json`: the phone has no origin to trust, and a compromised site cannot swap the key. Changing the channel key needs an app update.
+- **Web Crypto on Hermes.** React Native's engine has no `crypto.subtle`. A small shim implements only what core needs to _read_ (SHA-256, Ed25519 verify) with @noble, and refuses everything else. Tests sign a catalog with real Web Crypto and verify it through the shim.
+- **Same look.** The web's dark theme tokens, the same 30 SVG icons (ported path for path), the cover gradient formula, the floating glass tab bar and player bar. React Native 0.88 draws CSS gradients and box shadows natively, so no extra UI libraries.
+- **Audio: react-native-video, not react-native-track-player.** Track-player (last release March 2026) is written for React Native's old architecture: on 0.88 it failed to compile, then failed to load (its methods return a coroutine `Job`, which the new architecture reads as synchronous), then crashed through `ReactNativeHost` and Android 14's foreground-service rules. Patching further would have meant maintaining a fork. react-native-video (maintained, Media3/ExoPlayer) plays the https web seed or a saved file, in the background, with notification controls; the queue lives in a small JS store, and one hidden player sits in the app root like the web's `<audio>`.
+- **Monorepo wiring.** Metro watches `packages/core` and the pnpm store; Jest transforms pnpm's `.pnpm` paths; Gradle needs `@react-native/gradle-plugin`, `@react-native/codegen` and `hermes-compiler` listed in the app (pnpm only links direct dependencies); the root lint rules cover the app (the template's own eslint 8 / prettier 2 setup was removed).
+
+**Options considered.** A Capacitor wrapper would have kept WebTorrent/WebRTC and the exact UI for little work, but it is a web view, not the React Native app that was asked for. Full P2P in React Native from the start needs `react-native-webrtc` and a torrent implementation that has no proven React Native port; it is the next phase, not the first.
+
+**Verified.** 31 Jest tests (shim against real Web Crypto, catalog rules, offline saving with the real CacheManager, queue rules, app shell). A release APK built with Java 17 and the Android SDK, installed on an Android 16 emulator: it starts, fetches the live channel from swarmplay.vercel.app, verifies the signature on the device and shows Home, Search, Offline and Settings.
+**Not verified.** Playing and saving a real song (the live channel has no hosted songs), notification and lock-screen controls, a physical phone.
+
+**Not done yet.** Device-to-device sharing (Nearby, the public swarm, WebTorrent), publishing, recommendations, embedded cover pictures, iOS. With today's channel (no hosted songs) the phone shows an empty catalog; songs that exist only peer-to-peer show as "not hosted yet".

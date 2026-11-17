@@ -66,6 +66,10 @@ Open **/nearby** and click **Join the lobby**. Everyone who joins from the same 
 
 How devices find each other: the browser asks a public STUN server for the network's public address and uses a _hash_ of it as the room name; a public tracker introduces devices that arrive at the same room. Limits: it needs internet for that introduction, wifi that isolates devices from each other (some guest/public networks) blocks it, and people behind one carrier-level shared address (some mobile/ISP connections) can end up in a room with strangers. Songs from the lobby are trust-on-first-use (not pinned in advance), so they are shown separately from the library and you can **Forget** or **Block** any publisher.
 
+## Android app
+
+`apps/mobile` is a React Native CLI app for Android with the web app's look (same icons, colours, tab bar and player bar). It loads the same signed channel, with the channel key built into the app, plays songs from the hosted copy in the background with notification controls, and saves songs offline through the same `CacheManager` rules (space reserved first, SHA-256 checked, never above your limit). It does not yet share songs device to device, so songs that exist only peer-to-peer show as "not hosted yet". How to run it: `apps/mobile/README.md`. Details: `docs/decisions.md` 0031.
+
 ## Adding songs to the public library (no terminal needed)
 
 Open **/publish** in the app. Create (or import) your channel key, name the channel, add songs (MP3, M4A, FLAC, WAV, ALAC, OGG or WebM; MP3, AAC and FLAC are shared exactly as they are, and ALAC, WAV, OGG and WebM are converted to lossless FLAC in the browser, so quality is never reduced; each with its license, license link, source link and a rights confirmation), then **Export**. Either click **Publish to GitHub** (one commit through GitHub's API; with your Vercel project connected to the repo, the site redeploys by itself, so no terminal at all), or pick your project's `apps/web/public` folder (Chrome/Edge) or download the files. The page writes a signed `catalog/default.json`, the audio and the `.torrent` files. Listeners get the update once the site redeploys. The key is stored only in your browser: use **Download key backup**. The terminal tools below do the same job for scripted workflows; use one or the other for a given catalog.
@@ -122,6 +126,7 @@ Swarm model, 20 nodes with churn, throttled uplinks and ~18% NAT-restricted peer
 ```
 apps/web         Next.js PWA: local catalog, player, P2P transport, offline library, stats
 apps/seeder      Node: library seeder, dev tracker, catalog builder + signer
+apps/mobile      Android app (React Native CLI): catalog, player, offline saving; shares packages/core
 packages/core    Framework-free logic: manifest signing/verification, CacheManager, TrackFetcher, scrape, metrics
 packages/sim     Swarm simulator (model + Playwright runner)
 catalog          seed.json (your tracks), channel.json (name, report address), blocked.json, license rules
