@@ -1,0 +1,49 @@
+import { formatMime, type CatalogTrack } from '@swarmplay/core';
+
+/** What the native player is given for one song. `from` drives the "from your device / from the web seed" label. */
+export interface PlayerTrack {
+  id: string;
+  url: string;
+  title: string;
+  artist: string;
+  album?: string;
+  duration?: number;
+  contentType: string;
+  from: 'cache' | 'http';
+}
+
+/**
+ * Fetch order (CLAUDE.md): cache first, then the web seed. Peers come later on the phone. A song with neither a
+ * saved copy nor a hosted one cannot play here, so it returns null instead of a broken URL.
+ * Only https web seeds are accepted (the catalog already rejects non-http(s) URLs; plain http is refused on top).
+ */
+export function toPlayerTrack(t: CatalogTrack, localPath: string | null): PlayerTrack | null {
+  const base = {
+    id: t.infohash,
+    title: t.title,
+    artist: t.artist,
+    ...(t.album ? { album: t.album } : {}),
+    ...(t.durationS > 0 ? { duration: t.durationS } : {}),
+    contentType: formatMime(t.format),
+  };
+  if (localPath) return { ...base, url: `file://${localPath}`, from: 'cache' };
+  if (t.webSeedUrl?.startsWith('https://')) return { ...base, url: t.webSeedUrl, from: 'http' };
+  return null;
+}
+
+/** Build a play queue: only songs that can actually play, keeping the tapped song as the start. */
+export function buildQueue(
+  tracks: readonly CatalogTrack[],
+  startId: string,
+  localPathOf: (t: CatalogTrack) => string | null,
+): { queue: PlayerTrack[]; startIndex: number } {
+  const queue: PlayerTrack[] = [];
+  let startIndex = 0;
+  for (const t of tracks) {
+    const p = toPlayerTrack(t, localPathOf(t));
+    if (!p) continue;
+    if (t.id === startId) startIndex = queue.length;
+    queue.push(p);
+  }
+  return { queue, startIndex };
+}
