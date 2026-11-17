@@ -9,3 +9,4 @@ apps/web/public
 *.sql
 plan.md
 CLAUDE.md
+apps/mobile/android

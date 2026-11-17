@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'apps/web/public/**',
       'catalog/audio/**',
+      'apps/mobile/android/**',
     ],
   },
   js.configs.recommended,
@@ -27,5 +28,11 @@ export default tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
     },
+  },
+  {
+    // React Native's tooling configs (Metro, Babel, Jest) are CommonJS by convention.
+    files: ['apps/mobile/*.config.js'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );
