@@ -12,6 +12,7 @@ interface CatalogState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   channelName: string;
   tracks: CatalogTrack[];
+  blocked: string[];
   /** Short, user-facing; set when the network failed but a saved copy is shown, or when nothing could load. */
   notice: string | null;
   from: 'network' | 'saved' | null;
@@ -22,6 +23,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   status: 'idle',
   channelName: BUILTIN_CHANNEL.name,
   tracks: [],
+  blocked: [],
   notice: null,
   from: null,
   async load() {
@@ -37,6 +39,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       status: 'ready',
       channelName: r.value.name,
       tracks: r.value.tracks,
+      blocked: r.value.blocked,
       notice: r.value.notice,
       from: r.value.from,
     });

@@ -23,6 +23,8 @@ export interface LoadedChannel {
   name: string;
   seq: number;
   tracks: CatalogTrack[];
+  /** File hashes the channel blocks: never fetched, cached or shared, Nearby included (rule 5). */
+  blocked: string[];
   /** Where the tracks came from this time. */
   from: 'network' | 'saved';
   /** A short, user-facing note when something went wrong but a saved copy could still be shown. */
@@ -78,6 +80,7 @@ export async function loadChannel(source: ChannelSource, deps: LoadDeps): Promis
             name: saved.manifest.channel.name,
             seq: saved.manifest.seq,
             tracks: saved.tracks,
+            blocked: [...saved.blocked],
             from: 'saved',
             notice,
           },
@@ -109,6 +112,7 @@ export async function loadChannel(source: ChannelSource, deps: LoadDeps): Promis
       name: v.value.manifest.channel.name,
       seq: v.value.manifest.seq,
       tracks: v.value.tracks,
+      blocked: [...v.value.blocked],
       from: 'network',
       notice: null,
     },

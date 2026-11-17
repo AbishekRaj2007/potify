@@ -11,6 +11,10 @@ import { formatExt, type CacheManager, type CatalogTrack } from '@swarmplay/core
 export interface FileOps {
   /** Download `url` straight to `path` (never through JS memory). Rejects on HTTP errors and when aborted. */
   download(url: string, path: string, signal?: AbortSignal): Promise<void>;
+  /** Write bytes received from a nearby peer to `path`. */
+  write(path: string, bytes: Uint8Array): Promise<void>;
+  /** Read a saved file back, to share it with a nearby peer. */
+  read(path: string): Promise<Uint8Array>;
   sha256(path: string): Promise<string>;
   size(path: string): Promise<number>;
   remove(path: string): Promise<void>;
@@ -70,6 +74,45 @@ export async function saveOffline(
     );
 
   const done = await cm.markComplete(track.infohash, size);
+  if (!done.ok) return fail('Could not finish saving this song.');
+  return { ok: true, path };
+}
+
+/**
+ * Keep a song that arrived from a nearby peer (as bytes, over WebRTC). The same gates as a download: space is
+ * reserved through CacheManager first (as `hot`, so it can be evicted like any played song), and the file is kept
+ * only if its SHA-256 and size match the catalog. A peer is a stranger: this check is what makes its bytes safe.
+ */
+export async function saveFromPeer(
+  track: CatalogTrack,
+  bytes: Uint8Array,
+  deps: { cm: CacheManager; files: FileOps; dir: string },
+): Promise<SaveResult> {
+  const { cm, files, dir } = deps;
+  const path = audioPath(dir, track);
+  if (cm.get(track.infohash)?.complete) return { ok: true, path };
+  if (bytes.length !== track.sizeBytes)
+    return { ok: false, message: 'The song from the nearby device was incomplete. Try again.' };
+  const reserved = await cm.reserve(track.infohash, track.sizeBytes, 'hot');
+  if (!reserved.ok)
+    return { ok: false, message: 'Not enough room under your storage limit for this song.' };
+  await Promise.all(reserved.value.evicted.map((h) => removeAnyFormat(files, dir, h)));
+  const fail = async (message: string): Promise<SaveResult> => {
+    await files.remove(path).catch(() => undefined);
+    await cm.remove(track.infohash);
+    return { ok: false, message };
+  };
+  try {
+    await files.write(path, bytes);
+  } catch {
+    return fail('Could not save the song on this phone.');
+  }
+  const hash = await files.sha256(path).catch(() => null);
+  if (hash !== track.sha256)
+    return fail(
+      'The song from the nearby device did not match its fingerprint, so it was deleted.',
+    );
+  const done = await cm.markComplete(track.infohash, bytes.length);
   if (!done.ok) return fail('Could not finish saving this song.');
   return { ok: true, path };
 }

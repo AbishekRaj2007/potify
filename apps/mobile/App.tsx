@@ -5,6 +5,7 @@ import { ColorField } from './src/components/ColorField';
 import { NowPlayingBar } from './src/components/NowPlayingBar';
 import { TabBar } from './src/components/TabBar';
 import { TopBar } from './src/components/TopBar';
+import { autoStartLobby } from './src/nearby/lobby';
 import { AudioEngine } from './src/player/AudioEngine';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LikedScreen, MyMusicScreen, OfflineScreen } from './src/screens/LibraryScreens';
@@ -70,6 +71,7 @@ export default function App() {
     void useOffline.getState().init();
     void useTaste.getState().load();
     void useCatalog.getState().load();
+    void autoStartLobby();
     const sub = BackHandler.addEventListener('hardwareBackPress', () => useNav.getState().back());
     return () => sub.remove();
   }, []);

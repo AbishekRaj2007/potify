@@ -29,3 +29,8 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+
+// WebRTC and the relay library need a real network and native code; tests use pure functions instead.
+jest.mock('react-native-webrtc', () => ({ RTCPeerConnection: jest.fn() }));
+jest.mock('trystero/nostr', () => ({ joinRoom: jest.fn() }));
+jest.mock('react-native-get-random-values', () => ({}));

@@ -16,7 +16,7 @@ export const fmtBytes = (b: number) =>
 /** My music: your songs on this phone (liked, saved offline). Adding files from the phone comes next. */
 export function MyMusicScreen() {
   const likes = useTaste((s) => Object.keys(s.likes).length);
-  const saved = useOffline((s) => Object.keys(s.saved).length);
+  const saved = useOffline((s) => Object.keys(s.pinned).length);
   const push = useNav((n) => n.push);
   return (
     <ScrollView contentContainerStyle={s.page}>
@@ -79,8 +79,8 @@ export function LikedScreen() {
 
 export function OfflineScreen() {
   const all = useAllTracks();
-  const { saved, usageBytes, capBytes } = useOffline();
-  const mine = all.filter((t) => saved[t.infohash]);
+  const { pinned, usageBytes, capBytes } = useOffline();
+  const mine = all.filter((t) => pinned[t.infohash]);
   const pct = capBytes > 0 ? Math.min(1, usageBytes / capBytes) : 0;
   return (
     <TrackList

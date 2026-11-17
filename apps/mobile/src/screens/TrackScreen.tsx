@@ -21,6 +21,7 @@ export function TrackScreen({ id }: { id: string }) {
   const active = usePlayer(currentTrack);
   const paused = usePlayer((s) => s.paused);
   const saved = useOffline((s) => Boolean(s.saved[id]));
+  const pinned = useOffline((s) => Boolean(s.pinned[id]));
   const busy = useOffline((s) => Boolean(s.busy[id]));
   const fromNearby = useNearby((s) => Boolean(s.ids[id]));
   const toast = useToast((s) => s.show);
@@ -62,12 +63,12 @@ export function TrackScreen({ id }: { id: string }) {
           label={isCurrent && !paused ? 'Pause' : 'Play'}
           onPress={() => (isCurrent ? usePlayer.getState().toggle() : void playSong(all, t))}
         />
-        {saved ? (
+        {pinned ? (
           <Button label="Remove from phone" onPress={() => void useOffline.getState().remove(id)} />
         ) : (
           <Button
             label={busy ? 'Saving…' : 'Save offline'}
-            disabled={busy || !t.webSeedUrl}
+            disabled={busy || (!t.webSeedUrl && !saved)}
             onPress={() => void save()}
           />
         )}

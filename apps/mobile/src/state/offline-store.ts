@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { CacheManager, type CatalogTrack } from '@swarmplay/core';
 import { AUDIO_DIR, deviceCacheStorage, deviceFiles } from '../cache/device';
-import { audioPath, removeOffline, saveOffline } from '../cache/offline';
+import { audioPath, removeOffline, saveFromPeer, saveOffline } from '../cache/offline';
 import { kv } from '../storage/kv';
 
 const GB = 1024 ** 3;
@@ -13,12 +13,18 @@ interface OfflineState {
   ready: boolean;
   capBytes: number;
   usageBytes: number;
-  /** infohash -> saved and verified */
+  /** infohash -> on this phone and verified (saved offline, or kept after playing it from a peer) */
   saved: Record<string, true>;
+  /** infohash -> saved offline on purpose (never evicted): what the Offline page lists */
+  pinned: Record<string, true>;
   /** infohash -> download in progress */
   busy: Record<string, true>;
   init(): Promise<void>;
   save(t: CatalogTrack): Promise<{ ok: boolean; message?: string }>;
+  /** Keep a song received from a nearby peer, if it matches its fingerprint. */
+  keepFromPeer(t: CatalogTrack, bytes: Uint8Array): Promise<{ ok: boolean; message?: string }>;
+  /** Read a song on this phone (to share it with a nearby peer). */
+  read(t: Pick<CatalogTrack, 'infohash' | 'format'>): Promise<Uint8Array | null>;
   remove(infohash: string): Promise<void>;
   setCap(bytes: number): Promise<{ ok: boolean; message?: string }>;
 }
@@ -29,8 +35,13 @@ export const useOffline = create<OfflineState>((set, get) => {
   const refresh = () => {
     if (!cm) return;
     const saved: Record<string, true> = {};
-    for (const t of cm.list()) if (t.complete) saved[t.infohash] = true;
-    set({ saved, usageBytes: cm.usageBytes, capBytes: cm.capBytes });
+    const pinned: Record<string, true> = {};
+    for (const t of cm.list()) {
+      if (!t.complete) continue;
+      saved[t.infohash] = true;
+      if (t.pool === 'pinned') pinned[t.infohash] = true;
+    }
+    set({ saved, pinned, usageBytes: cm.usageBytes, capBytes: cm.capBytes });
   };
   const deps = () => {
     if (!cm) throw new Error('Offline storage is not ready yet.');
@@ -42,6 +53,7 @@ export const useOffline = create<OfflineState>((set, get) => {
     capBytes: DEFAULT_CAP_BYTES,
     usageBytes: 0,
     saved: {},
+    pinned: {},
     busy: {},
     async init() {
       if (cm) return;
@@ -66,6 +78,18 @@ export const useOffline = create<OfflineState>((set, get) => {
         set({ busy: rest });
         refresh();
       }
+    },
+    async keepFromPeer(t, bytes) {
+      try {
+        const r = await saveFromPeer(t, bytes, deps());
+        return r.ok ? { ok: true } : { ok: false, message: r.message };
+      } finally {
+        refresh();
+      }
+    },
+    async read(t) {
+      if (!get().saved[t.infohash]) return null;
+      return deviceFiles.read(audioPath(AUDIO_DIR, t)).catch(() => null);
     },
     async remove(infohash) {
       await removeOffline(infohash, deps());

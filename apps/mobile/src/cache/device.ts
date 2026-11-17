@@ -1,6 +1,7 @@
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import type { CacheStorage, LocalTrack } from '@swarmplay/core';
 import { kv } from '../storage/kv';
+import { base64ToBytes, bytesToBase64 } from '../util/base64';
 import type { FileOps } from './offline';
 
 /** Saved songs live in the app's private documents folder (removed with the app, invisible to other apps). */
@@ -27,6 +28,12 @@ export const deviceFiles: FileOps = {
       signal?.removeEventListener('abort', onAbort);
     }
   },
+  async write(path, bytes) {
+    if (!(await ReactNativeBlobUtil.fs.exists(AUDIO_DIR)))
+      await ReactNativeBlobUtil.fs.mkdir(AUDIO_DIR);
+    await ReactNativeBlobUtil.fs.writeFile(path, bytesToBase64(bytes), 'base64');
+  },
+  read: async (path) => base64ToBytes(await ReactNativeBlobUtil.fs.readFile(path, 'base64')),
   sha256: (path) => ReactNativeBlobUtil.fs.hash(path, 'sha256'),
   size: async (path) => Number((await ReactNativeBlobUtil.fs.stat(path)).size),
   async remove(path) {

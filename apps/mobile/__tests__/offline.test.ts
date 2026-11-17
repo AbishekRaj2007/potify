@@ -1,8 +1,15 @@
 import { CacheManager, MemoryCacheStorage, type CatalogTrack } from '@swarmplay/core';
-import { audioPath, removeOffline, saveOffline, type FileOps } from '../src/cache/offline';
+import {
+  audioPath,
+  removeOffline,
+  saveFromPeer,
+  saveOffline,
+  type FileOps,
+} from '../src/cache/offline';
 
 const MB = 1024 * 1024;
 const DIR = '/data/audio';
+const GOOD_PEER_SHA = 'c'.repeat(64);
 
 const song = (n: number, over: Partial<CatalogTrack> = {}): CatalogTrack => ({
   id: `h${n}`,
@@ -31,6 +38,14 @@ function fakeFiles(served: Record<string, { sha256: string; size: number }>) {
       if (!f) throw new Error('HTTP 404');
       disk.set(path, f);
     },
+    async write(path, bytes) {
+      // the "hash" of written bytes: the first byte marks good (1) or bad (0) data in these tests
+      disk.set(path, {
+        sha256: bytes[0] === 1 ? GOOD_PEER_SHA : 'f'.repeat(64),
+        size: bytes.length,
+      });
+    },
+    read: async () => new Uint8Array(0),
     sha256: async (p) => disk.get(p)?.sha256 ?? '',
     size: async (p) => disk.get(p)?.size ?? 0,
     remove: async (p) => void disk.delete(p),
@@ -137,5 +152,35 @@ describe('saveOffline', () => {
     await removeOffline(t.infohash, { cm, files, dir: DIR });
     expect(cm.has(t.infohash)).toBe(false);
     expect(files.disk.size).toBe(0);
+  });
+});
+
+describe('saveFromPeer (bytes from a nearby stranger)', () => {
+  const peerSong = song(20, { sha256: GOOD_PEER_SHA, sizeBytes: 4, webSeedUrl: null });
+
+  it('keeps bytes that match the fingerprint, as an evictable played song', async () => {
+    const cm = await manager(500);
+    const files = fakeFiles({});
+    const r = await saveFromPeer(peerSong, Uint8Array.from([1, 2, 3, 4]), { cm, files, dir: DIR });
+    expect(r.ok).toBe(true);
+    expect(cm.get(peerSong.infohash)).toMatchObject({ complete: true, pool: 'hot' });
+  });
+
+  it('deletes bytes that do not match, and frees the space', async () => {
+    const cm = await manager(500);
+    const files = fakeFiles({});
+    const r = await saveFromPeer(peerSong, Uint8Array.from([0, 2, 3, 4]), { cm, files, dir: DIR });
+    expect(!r.ok && r.message).toMatch(/fingerprint/);
+    expect(cm.has(peerSong.infohash)).toBe(false);
+    expect(files.disk.size).toBe(0);
+  });
+
+  it('refuses a truncated transfer before writing anything', async () => {
+    const cm = await manager(500);
+    const files = fakeFiles({});
+    expect(
+      (await saveFromPeer(peerSong, Uint8Array.from([1, 2]), { cm, files, dir: DIR })).ok,
+    ).toBe(false);
+    expect(cm.usageBytes).toBe(0);
   });
 });

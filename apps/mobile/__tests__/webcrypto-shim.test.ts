@@ -81,7 +81,7 @@ describe('Web Crypto shim (what Hermes lacks)', () => {
   });
 
   it('refuses everything it does not implement (no silent wrong answers)', async () => {
-    await expect(subtleShim.digest('SHA-1', new Uint8Array(1))).rejects.toThrow(/not available/);
+    await expect(subtleShim.digest('SHA-512', new Uint8Array(1))).rejects.toThrow(/not available/);
     await expect(subtleShim.sign()).rejects.toThrow(/not available/);
     await expect(
       subtleShim.importKey('pkcs8', new Uint8Array(48), { name: 'Ed25519' }, false, ['sign']),
@@ -93,5 +93,53 @@ describe('Web Crypto shim (what Hermes lacks)', () => {
     const target: { crypto?: unknown } = { crypto: real };
     installWebCryptoShim(target);
     expect(target.crypto).toBe(real);
+  });
+
+  it('AES-GCM (16-byte IV, as trystero uses) interoperates with real Web Crypto both ways', async () => {
+    const keyBytes = Uint8Array.from({ length: 32 }, (_, i) => i * 7);
+    const iv = Uint8Array.from({ length: 16 }, (_, i) => 255 - i);
+    const msg = new TextEncoder().encode('{"sdp":"v=0 offer from a phone"}');
+    const real = await webcrypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, [
+      'encrypt',
+      'decrypt',
+    ]);
+    const mine = await subtleShim.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, [
+      'encrypt',
+      'decrypt',
+    ]);
+    const byBrowser = new Uint8Array(
+      await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, real, msg),
+    );
+    const byPhone = new Uint8Array(await subtleShim.encrypt({ name: 'AES-GCM', iv }, mine, msg));
+    expect(Array.from(byPhone)).toEqual(Array.from(byBrowser));
+    const opened = new Uint8Array(
+      await subtleShim.decrypt({ name: 'AES-GCM', iv }, mine, byBrowser),
+    );
+    expect(new TextDecoder().decode(opened)).toBe('{"sdp":"v=0 offer from a phone"}');
+    byBrowser[3] = (byBrowser[3] ?? 0) ^ 1; // tampered in transit
+    await expect(subtleShim.decrypt({ name: 'AES-GCM', iv }, mine, byBrowser)).rejects.toThrow();
+  });
+
+  it('SHA-1 matches Node (trystero room topics)', async () => {
+    const data = new TextEncoder().encode('Trystero:swarmplay:room');
+    const expected = createHash('sha1').update(data).digest('hex');
+    const got = Buffer.from(await subtleShim.digest('SHA-1', data)).toString('hex');
+    expect(got).toBe(expected);
+  });
+});
+
+describe('UTF-8 decoder stand-in', () => {
+  it('decodes like TextDecoder, including emoji and broken bytes', () => {
+    const { Utf8Decoder } = jest.requireActual(
+      '../src/crypto/browser-stubs',
+    ) as typeof import('../src/crypto/browser-stubs');
+    const real = new TextDecoder();
+    const mine = new Utf8Decoder();
+    for (const s of ['plain', 'Café Zoë', 'ナイス', 'tone 🎵 ok']) {
+      const b = new TextEncoder().encode(s);
+      expect(mine.decode(b)).toBe(real.decode(b));
+    }
+    const broken = Uint8Array.from([0x61, 0xe2, 0x82]); // "a" then a cut-off 3-byte character
+    expect(mine.decode(broken)).toBe(real.decode(broken));
   });
 });

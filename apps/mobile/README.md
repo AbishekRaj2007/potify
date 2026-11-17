@@ -6,15 +6,17 @@ channel key built into the app, and keeps the verified copy for offline use.
 
 ## What it does (v1)
 
-- **Home, Search, Offline, Settings**, in the web app's dark glass style (same icons, colours, tab bar, player bar).
+- **The web app's look:** colour field, liquid glass, top bar, and the five tabs (Home, Search, My music, Nearby,
+  Settings). Home has the greeting, Liked / Recently played shelves and core's on-device suggestions.
+- **Nearby:** joins the same lobby as browsers on your wifi (trystero over react-native-webrtc, Nostr relays),
+  plays what they share straight from their devices (verified by SHA-256), and shares back the songs it holds.
 - **Plays songs** from the channel's hosted copy (the web seed, https only) or a saved file, in the background,
   with notification controls (react-native-video / Android Media3). The queue lives in a small JS store.
 - **Saves songs offline** (long-press a song). Space is reserved through core's `CacheManager` first, the file
   goes straight to disk, and it is deleted unless its SHA-256 and size match the catalog.
 - **Shares logic with the web app** through `packages/core`: catalog verification, CacheManager, search.
 
-Not yet: sharing songs device to device (WebTorrent / Nearby / the public swarm), publishing, recommendations,
-embedded cover pictures. Songs that only exist peer-to-peer show as "not hosted yet".
+Not yet: adding your own files from the phone, the public swarm, WebTorrent, publishing, embedded cover pictures.
 
 ## Run it
 
