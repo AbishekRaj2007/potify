@@ -1,7 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useActiveTrack, useIsPlaying, useProgress } from 'react-native-track-player';
-import { next, previous, togglePlay } from '../player/player';
-import type { PlayerTrack } from '../player/source';
+import { currentTrack, usePlayer } from '../player/player-store';
 import { colors, radius, space } from '../theme';
 import { Cover } from './Cover';
 import { PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon } from './icons';
@@ -10,35 +8,29 @@ const FROM = { cache: 'from your device', http: 'from the web seed' } as const;
 
 /** The floating player bar (the web's NowPlayingBar at phone width): cover, title, source, controls, progress. */
 export function NowPlayingBar() {
-  const track = useActiveTrack() as (PlayerTrack & { [k: string]: unknown }) | undefined;
-  const { playing, bufferingDuringPlay } = useIsPlaying();
-  const { position, duration } = useProgress(500);
+  const track = usePlayer(currentTrack);
+  const { paused, buffering, position, duration, toggle, next, previous } = usePlayer();
   if (!track) return null;
+  const playing = !paused;
   const pct = duration > 0 ? Math.min(1, position / duration) : 0;
 
   return (
     <View style={s.bar} accessibilityRole="toolbar" accessibilityLabel="Player">
       <View style={s.row}>
-        {/* the infohash seeds the same gradient the list shows (sha256 is not on the native track) */}
-        <Cover seed={String(track.id)} size={42} />
+        <Cover seed={track.sha256} size={42} />
         <View style={s.text}>
           <Text numberOfLines={1} style={s.title}>
             {track.title}
           </Text>
           <Text numberOfLines={1} style={s.sub}>
-            {bufferingDuringPlay ? 'Loading…' : `${track.artist} · ${FROM[track.from] ?? ''}`}
+            {buffering && playing ? 'Loading…' : `${track.artist} · ${FROM[track.from]}`}
           </Text>
         </View>
-        <Pressable
-          onPress={() => void previous()}
-          hitSlop={8}
-          accessibilityLabel="Previous"
-          style={s.btn}
-        >
+        <Pressable onPress={previous} hitSlop={8} accessibilityLabel="Previous" style={s.btn}>
           <SkipBackIcon width={22} height={22} color={colors.fg} />
         </Pressable>
         <Pressable
-          onPress={() => void togglePlay()}
+          onPress={toggle}
           hitSlop={8}
           accessibilityLabel={playing ? 'Pause' : 'Play'}
           style={s.play}
@@ -49,7 +41,7 @@ export function NowPlayingBar() {
             <PlayIcon width={22} height={22} color="#000" />
           )}
         </Pressable>
-        <Pressable onPress={() => void next()} hitSlop={8} accessibilityLabel="Next" style={s.btn}>
+        <Pressable onPress={next} hitSlop={8} accessibilityLabel="Next" style={s.btn}>
           <SkipForwardIcon width={22} height={22} color={colors.fg} />
         </Pressable>
       </View>

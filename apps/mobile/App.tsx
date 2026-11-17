@@ -3,7 +3,7 @@ import { StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { NowPlayingBar } from './src/components/NowPlayingBar';
 import { TabBar, type Tab } from './src/components/TabBar';
-import { ensurePlayer } from './src/player/player';
+import { AudioEngine } from './src/player/AudioEngine';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OfflineScreen } from './src/screens/OfflineScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
@@ -41,12 +41,12 @@ export default function App() {
   useEffect(() => {
     void useOffline.getState().init();
     void useCatalog.getState().load();
-    void ensurePlayer().catch(() => undefined); // retried on the first tap if it failed here
   }, []);
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
+      <AudioEngine />
       <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
         <View style={s.screen}>
           <Screen />

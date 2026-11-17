@@ -1,8 +1,7 @@
 import { useCallback, type ReactElement } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
-import { useActiveTrack } from 'react-native-track-player';
 import type { CatalogTrack } from '@swarmplay/core';
-import { playFrom } from '../player/player';
+import { currentTrack, usePlayer } from '../player/player-store';
 import { isPlayable } from '../state/catalog-store';
 import { localPathOf, useOffline } from '../state/offline-store';
 import { useToast } from '../state/toast-store';
@@ -26,13 +25,13 @@ export function TrackList({
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
-  const active = useActiveTrack();
+  const active = usePlayer(currentTrack);
   const saved = useOffline((s) => s.saved);
   const toast = useToast((s) => s.show);
 
   const play = useCallback(
-    async (t: CatalogTrack) => {
-      const ok = await playFrom(tracks, t.id, localPathOf).catch(() => false);
+    (t: CatalogTrack) => {
+      const ok = usePlayer.getState().playFrom(tracks, t.id, localPathOf);
       if (!ok) toast('This song cannot play yet: it has no hosted copy.', 'error');
     },
     [tracks, toast],
@@ -89,7 +88,7 @@ export function TrackList({
           current={active?.id === item.infohash}
           playable={isPlayable(item) || Boolean(saved[item.infohash])}
           offline={Boolean(saved[item.infohash])}
-          onPress={() => void play(item)}
+          onPress={() => play(item)}
           onLongPress={() => offlineMenu(item)}
         />
       )}

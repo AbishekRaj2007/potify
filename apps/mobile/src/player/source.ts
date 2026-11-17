@@ -3,6 +3,8 @@ import { formatMime, type CatalogTrack } from '@swarmplay/core';
 /** What the native player is given for one song. `from` drives the "from your device / from the web seed" label. */
 export interface PlayerTrack {
   id: string;
+  /** File hash: seeds the cover gradient, so the player bar shows the same cover as the list. */
+  sha256: string;
   url: string;
   title: string;
   artist: string;
@@ -20,6 +22,7 @@ export interface PlayerTrack {
 export function toPlayerTrack(t: CatalogTrack, localPath: string | null): PlayerTrack | null {
   const base = {
     id: t.infohash,
+    sha256: t.sha256,
     title: t.title,
     artist: t.artist,
     ...(t.album ? { album: t.album } : {}),

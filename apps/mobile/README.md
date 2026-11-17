@@ -1,97 +1,43 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Swarmplay for Android (React Native)
 
-# Getting Started
+The phone version of Swarmplay, built with the React Native CLI. Same channel, same rules, same look as the web app.
+There is still no account and no server database: the phone fetches the signed catalog, checks it against the
+channel key built into the app, and keeps the verified copy for offline use.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## What it does (v1)
 
-## Step 1: Start Metro
+- **Home, Search, Offline, Settings**, in the web app's dark glass style (same icons, colours, tab bar, player bar).
+- **Plays songs** from the channel's hosted copy (the web seed, https only) or a saved file, in the background,
+  with notification controls (react-native-video / Android Media3). The queue lives in a small JS store.
+- **Saves songs offline** (long-press a song). Space is reserved through core's `CacheManager` first, the file
+  goes straight to disk, and it is deleted unless its SHA-256 and size match the catalog.
+- **Shares logic with the web app** through `packages/core`: catalog verification, CacheManager, search.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+Not yet: sharing songs device to device (WebTorrent / Nearby / the public swarm), publishing, recommendations,
+embedded cover pictures. Songs that only exist peer-to-peer show as "not hosted yet".
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Run it
 
-```sh
-# Using npm
-npm start
+Needs Java 17 and the Android SDK (`ANDROID_HOME`), plus an emulator or a phone with USB debugging.
 
-# OR using Yarn
-yarn start
+```bash
+pnpm --filter @swarmplay/mobile start      # Metro (JS dev server)
+pnpm --filter @swarmplay/mobile android    # build and install the debug app
+pnpm --filter @swarmplay/mobile test       # Jest unit tests
 ```
 
-## Step 2: Build and run your app
+Release APK (bundles the JS, no Metro needed; signed with the debug key, so for testing only):
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+```bash
+cd apps/mobile/android && ./gradlew assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
 ```
 
-### iOS
+## How it fits the monorepo
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- **pnpm workspace:** `metro.config.js` watches `packages/core` and the root pnpm store; `jest.config.js`
+  transforms pnpm's `.pnpm` paths; `@react-native/gradle-plugin`, `@react-native/codegen` and `hermes-compiler` are listed
+  as dev dependencies so Gradle finds them inside this app (pnpm only links direct dependencies).
+- **Web Crypto:** Hermes has no `crypto.subtle`, so `src/crypto/webcrypto-shim.ts` provides SHA-256 and Ed25519
+  verify (via @noble) before core loads. It cannot sign: the phone never holds a private key.
+- **The channel key** is pinned in `src/config.ts`. Changing the channel key needs an app update.

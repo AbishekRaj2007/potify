@@ -21,4 +21,6 @@ test('renders the shell with the four tabs', async () => {
     .findAll((n) => n.props.accessibilityRole === 'tab')
     .map((n) => n.props.accessibilityLabel);
   expect([...new Set(labels)]).toEqual(['Home', 'Search', 'Offline', 'Settings']);
+  // Unmount inside act so the list's pending updates finish before the test ends.
+  await ReactTestRenderer.act(async () => tree?.unmount());
 });
