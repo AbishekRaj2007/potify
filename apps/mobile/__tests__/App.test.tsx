@@ -12,7 +12,7 @@ beforeAll(() => {
   }) as unknown as typeof fetch;
 });
 
-test('renders the shell with the four tabs', async () => {
+test('renders the shell with the five tabs of the web app', async () => {
   let tree: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(<App />);
@@ -20,7 +20,7 @@ test('renders the shell with the four tabs', async () => {
   const labels = tree?.root
     .findAll((n) => n.props.accessibilityRole === 'tab')
     .map((n) => n.props.accessibilityLabel);
-  expect([...new Set(labels)]).toEqual(['Home', 'Search', 'Offline', 'Settings']);
+  expect([...new Set(labels)]).toEqual(['Home', 'Search', 'My music', 'Nearby', 'Settings']);
   // Unmount inside act so the list's pending updates finish before the test ends.
   await ReactTestRenderer.act(async () => tree?.unmount());
 });

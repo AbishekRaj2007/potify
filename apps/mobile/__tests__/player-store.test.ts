@@ -64,3 +64,33 @@ describe('player queue', () => {
     expect(now()).toBeUndefined();
   });
 });
+
+describe('listening record (core rules)', () => {
+  const { useTaste } = jest.requireActual(
+    '../src/state/taste-store',
+  ) as typeof import('../src/state/taste-store');
+  beforeEach(() => useTaste.setState({ plays: [], feedback: [], likes: {} }));
+
+  it('counts a play after 30 s of real listening, once', () => {
+    usePlayer.getState().playFrom(list, 'h1', () => null);
+    for (let t = 0.5; t <= 40; t += 0.5) usePlayer.getState().onProgress(t);
+    expect(useTaste.getState().plays.map((p) => p.infohash)).toEqual(['h1']);
+  });
+
+  it('a seek is not listening', () => {
+    usePlayer.getState().playFrom(list, 'h1', () => null);
+    usePlayer.getState().onProgress(0.5);
+    usePlayer.getState().onProgress(120); // jumped ahead
+    expect(useTaste.getState().plays).toHaveLength(0);
+  });
+
+  it('leaving early by choice is a skip; a song that ends is not', () => {
+    usePlayer.getState().playFrom(list, 'h1', () => null);
+    for (let t = 0.5; t <= 5; t += 0.5) usePlayer.getState().onProgress(t);
+    usePlayer.getState().next();
+    expect(useTaste.getState().feedback.map((f) => [f.kind, f.infohash])).toEqual([['skip', 'h1']]);
+    for (let t = 0.5; t <= 5; t += 0.5) usePlayer.getState().onProgress(t);
+    usePlayer.getState().onEnd();
+    expect(useTaste.getState().feedback).toHaveLength(1);
+  });
+});

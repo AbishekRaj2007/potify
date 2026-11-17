@@ -11,7 +11,7 @@ export interface PlayerTrack {
   album?: string;
   duration?: number;
   contentType: string;
-  from: 'cache' | 'http';
+  from: 'cache' | 'http' | 'peer';
 }
 
 /**

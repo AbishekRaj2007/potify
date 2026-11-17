@@ -1,16 +1,18 @@
 import { useCallback, type ReactElement } from 'react';
-import { Alert, FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
 import type { CatalogTrack } from '@swarmplay/core';
+import { playSong } from '../player/play-song';
 import { currentTrack, usePlayer } from '../player/player-store';
-import { isPlayable } from '../state/catalog-store';
-import { localPathOf, useOffline } from '../state/offline-store';
-import { useToast } from '../state/toast-store';
+import { usePlayable } from '../state/library';
+import { useNav } from '../state/nav-store';
+import { useNearby } from '../state/nearby-store';
+import { useOffline } from '../state/offline-store';
 import { colors, space } from '../theme';
 import { TrackRow } from './TrackRow';
 
 /**
- * A list of songs: tap plays (the rest of the list becomes the queue), long-press saves or removes it offline.
- * Shared by Home, Search and Offline so the three behave the same, like the web's TrackList.
+ * A list of songs (the web's TrackList): tap plays (the rest of the list becomes the queue), long-press opens the
+ * song page. Shared by every screen so they all behave the same.
  */
 export function TrackList({
   tracks,
@@ -20,59 +22,26 @@ export function TrackList({
   onRefresh,
 }: {
   tracks: CatalogTrack[];
-  empty: string;
+  empty: string | ReactElement;
   header?: ReactElement;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
   const active = usePlayer(currentTrack);
   const saved = useOffline((s) => s.saved);
-  const toast = useToast((s) => s.show);
+  const sharers = useNearby((s) => s.sharers);
+  const playable = usePlayable();
+  const push = useNav((n) => n.push);
 
-  const play = useCallback(
-    (t: CatalogTrack) => {
-      const ok = usePlayer.getState().playFrom(tracks, t.id, localPathOf);
-      if (!ok) toast('This song cannot play yet: it has no hosted copy.', 'error');
-    },
-    [tracks, toast],
-  );
-
-  const offlineMenu = useCallback(
-    (t: CatalogTrack) => {
-      const { saved: isSaved, save, remove } = useOffline.getState();
-      if (isSaved[t.infohash]) {
-        Alert.alert(t.title, 'Remove the saved copy from this phone?', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Remove', style: 'destructive', onPress: () => void remove(t.infohash) },
-        ]);
-        return;
-      }
-      const mb = Math.round(t.sizeBytes / 1024 / 1024);
-      Alert.alert(t.title, `Save for offline listening? (${mb} MB)`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Save',
-          onPress: () => {
-            toast(`Saving "${t.title}"…`);
-            void save(t).then((r) =>
-              r.ok
-                ? toast(`"${t.title}" is saved for offline listening.`, 'success')
-                : r.message && toast(r.message, 'error'),
-            );
-          },
-        },
-      ]);
-    },
-    [toast],
-  );
+  const play = useCallback((t: CatalogTrack) => void playSong(tracks, t), [tracks]);
 
   return (
     <FlatList
       data={tracks}
-      keyExtractor={(t) => t.id}
+      keyExtractor={(t) => t.infohash}
       contentContainerStyle={s.content}
       ListHeaderComponent={header}
-      ListEmptyComponent={<Text style={s.empty}>{empty}</Text>}
+      ListEmptyComponent={typeof empty === 'string' ? <Text style={s.empty}>{empty}</Text> : empty}
       refreshControl={
         onRefresh ? (
           <RefreshControl
@@ -82,22 +51,27 @@ export function TrackList({
           />
         ) : undefined
       }
-      renderItem={({ item }) => (
-        <TrackRow
-          track={item}
-          current={active?.id === item.infohash}
-          playable={isPlayable(item) || Boolean(saved[item.infohash])}
-          offline={Boolean(saved[item.infohash])}
-          onPress={() => play(item)}
-          onLongPress={() => offlineMenu(item)}
-        />
-      )}
+      renderItem={({ item }) => {
+        const n = sharers[item.infohash] ?? 0;
+        const can = playable(item);
+        return (
+          <TrackRow
+            track={item}
+            current={active?.id === item.infohash}
+            playable={can}
+            offline={Boolean(saved[item.infohash])}
+            note={!can ? 'not available right now' : n > 1 ? `shared by ${n} people` : undefined}
+            onPress={() => play(item)}
+            onLongPress={() => push({ name: 'track', id: item.infohash })}
+          />
+        );
+      }}
     />
   );
 }
 
 const s = StyleSheet.create({
   // room at the bottom for the floating player and tab bar
-  content: { paddingHorizontal: space.lg, paddingBottom: 190 },
+  content: { paddingHorizontal: space.lg, paddingBottom: 200 },
   empty: { color: colors.muted, textAlign: 'center', paddingVertical: 40, lineHeight: 20 },
 });

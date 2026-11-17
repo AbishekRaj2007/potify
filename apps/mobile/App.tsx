@@ -1,68 +1,99 @@
-import { useEffect, useState } from 'react';
-import { StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { BackHandler, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ColorField } from './src/components/ColorField';
 import { NowPlayingBar } from './src/components/NowPlayingBar';
-import { TabBar, type Tab } from './src/components/TabBar';
+import { TabBar } from './src/components/TabBar';
+import { TopBar } from './src/components/TopBar';
 import { AudioEngine } from './src/player/AudioEngine';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { OfflineScreen } from './src/screens/OfflineScreen';
+import { LikedScreen, MyMusicScreen, OfflineScreen } from './src/screens/LibraryScreens';
+import { NearbyScreen } from './src/screens/NearbyScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { TrackScreen } from './src/screens/TrackScreen';
 import { useCatalog } from './src/state/catalog-store';
+import { useNav, type Route, type Tab } from './src/state/nav-store';
 import { useOffline } from './src/state/offline-store';
+import { useTaste } from './src/state/taste-store';
 import { useToast } from './src/state/toast-store';
-import { colors, radius, space } from './src/theme';
+import { colors, glassStrong, radius, space } from './src/theme';
 
-const SCREENS: Record<Tab, () => React.JSX.Element> = {
+const TABS: Record<Tab, () => React.JSX.Element> = {
   home: HomeScreen,
   search: SearchScreen,
-  offline: OfflineScreen,
+  music: MyMusicScreen,
+  nearby: NearbyScreen,
   settings: SettingsScreen,
 };
+
+function Page({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'liked':
+      return <LikedScreen />;
+    case 'offline':
+      return <OfflineScreen />;
+    case 'track':
+      return <TrackScreen id={route.id} />;
+  }
+}
 
 function Toast() {
   const { message, kind } = useToast();
   if (!message) return null;
   return (
-    <View style={s.toast} accessibilityLiveRegion="polite" accessibilityRole="alert">
-      <Text style={[s.toastText, kind === 'error' && { color: colors.bad }]}>{message}</Text>
+    <View style={[glassStrong, s.toast]} accessibilityLiveRegion="polite" accessibilityRole="alert">
+      <Text
+        style={[
+          s.toastText,
+          kind === 'error' && { color: colors.bad },
+          kind === 'success' && { color: colors.good },
+        ]}
+      >
+        {message}
+      </Text>
     </View>
   );
 }
 
 /**
- * The app shell (the web's AppShell at phone width): one screen at a time, the player and the floating tab bar
- * on top. Like the web's root layout, the player lives here so playback continues across tabs.
+ * The app shell (the web's AppShell at phone width): the colour field behind everything, the top bar, one screen,
+ * and the player and tab bar floating on top. Like the web's root layout, the audio lives here so playback
+ * continues across tabs.
  */
 export default function App() {
-  const [tab, setTab] = useState<Tab>('home');
-  const Screen = SCREENS[tab];
+  const { tab, stack } = useNav();
+  const Screen = TABS[tab];
+  const page = stack[stack.length - 1];
 
   useEffect(() => {
     void useOffline.getState().init();
+    void useTaste.getState().load();
     void useCatalog.getState().load();
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => useNav.getState().back());
+    return () => sub.remove();
   }, []);
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
       <AudioEngine />
+      <ColorField />
       <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
-        <View style={s.screen}>
-          <Screen />
-        </View>
+        <TopBar />
+        <View style={s.screen}>{page ? <Page route={page} /> : <Screen />}</View>
       </SafeAreaView>
       <SafeAreaView style={s.dock} edges={['bottom']} pointerEvents="box-none">
         <Toast />
         <NowPlayingBar />
-        <TabBar tab={tab} onChange={setTab} />
+        <TabBar />
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.canvas },
+  root: { flex: 1 },
   screen: { flex: 1 },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: space.sm },
   toast: {
@@ -70,9 +101,6 @@ const s = StyleSheet.create({
     marginBottom: space.sm,
     padding: space.md,
     borderRadius: radius.md,
-    backgroundColor: 'rgba(28, 28, 34, 0.96)',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
   },
   toastText: { color: colors.fg, fontSize: 14, lineHeight: 19 },
 });

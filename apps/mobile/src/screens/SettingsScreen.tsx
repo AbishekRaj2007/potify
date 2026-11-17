@@ -1,27 +1,30 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SlidersIcon } from '../components/icons';
+import { Button, PageHeader, Section } from '../components/ui';
 import { BUILTIN_CHANNEL, SITE_URL } from '../config';
 import { useCatalog } from '../state/catalog-store';
 import { CAP_CHOICES, useOffline } from '../state/offline-store';
+import { useTaste } from '../state/taste-store';
 import { useToast } from '../state/toast-store';
-import { colors, glass, radius, space, type } from '../theme';
-import { fmtBytes } from './OfflineScreen';
+import { colors, radius, space, type } from '../theme';
+import { fmtBytes } from './LibraryScreens';
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <View style={[glass, s.section]}>
-    <Text style={type.heading}>{title}</Text>
-    {children}
-  </View>
-);
-
-/** Settings: storage limit, the channel, and what this app does and does not do (kept honest, as on the web). */
+/** Settings: storage limit, suggestions, the channel, and what this app does and does not do (kept honest). */
 export function SettingsScreen() {
   const { capBytes, usageBytes, setCap } = useOffline();
   const { channelName, from, tracks } = useCatalog();
+  const plays = useTaste((t) => t.plays.length);
   const toast = useToast((st) => st.show);
 
   return (
     <ScrollView contentContainerStyle={s.content}>
-      <Text style={type.title}>Settings</Text>
+      <PageHeader
+        label="Preferences"
+        title="Settings"
+        description="Everything here stays on this phone."
+        Icon={SlidersIcon}
+        tint={['#6e6e78', '#36363c']}
+      />
 
       <Section title="Storage limit">
         <Text style={type.small}>
@@ -47,6 +50,34 @@ export function SettingsScreen() {
         </View>
       </Section>
 
+      <Section title="Recommendations">
+        <Text style={type.small}>
+          Home suggests songs from what you play, like and skip, computed on this phone. {plays}{' '}
+          counted play{plays === 1 ? '' : 's'} so far.
+        </Text>
+        <Button
+          small
+          label="Reset what Home learned"
+          onPress={() =>
+            Alert.alert(
+              'Reset what Home learned?',
+              'Plays and skips are forgotten. Your liked songs stay.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Reset',
+                  style: 'destructive',
+                  onPress: () => {
+                    useTaste.getState().resetHistory();
+                    toast('Home starts fresh.');
+                  },
+                },
+              ],
+            )
+          }
+        />
+      </Section>
+
       <Section title="Channel">
         <Text style={type.body}>{channelName}</Text>
         <Text style={type.small}>
@@ -64,9 +95,9 @@ export function SettingsScreen() {
           No account and no server database: the catalog and your saved songs live on this phone.
         </Text>
         <Text style={s.para}>
-          This first phone version streams songs from the channel&apos;s hosted copy ({SITE_URL})
-          and plays saved songs offline. It does not yet share songs device to device; Nearby and
-          the public swarm are on the web app for now.
+          Songs come from the channel&apos;s hosted copy ({SITE_URL}), from your saved copies, or
+          straight from devices on your wifi through Nearby. Sharing happens only while the app is
+          open.
         </Text>
       </Section>
     </ScrollView>
@@ -74,8 +105,7 @@ export function SettingsScreen() {
 }
 
 const s = StyleSheet.create({
-  content: { padding: space.lg, paddingBottom: 190, gap: space.lg },
-  section: { padding: space.lg, gap: space.sm },
+  content: { paddingHorizontal: space.lg, paddingBottom: 200, gap: space.lg },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
   chip: {
     paddingHorizontal: space.lg,

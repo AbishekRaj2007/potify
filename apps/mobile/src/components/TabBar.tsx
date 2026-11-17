@@ -1,28 +1,30 @@
 import type { ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SvgProps } from 'react-native-svg';
-import { colors, radius, space } from '../theme';
-import { DownloadIcon, HomeIcon, SearchIcon, SlidersIcon } from './icons';
+import { useNav, type Tab } from '../state/nav-store';
+import { colors, glassStrong, radius, space } from '../theme';
+import { HomeIcon, NoteIcon, SearchIcon, SlidersIcon, WifiIcon } from './icons';
 
-export type Tab = 'home' | 'search' | 'offline' | 'settings';
-
+/** The web's phone tabs (AppShell MOBILE_TABS): Home, Search, My music, Nearby, Settings. */
 const TABS: Array<{ key: Tab; label: string; Icon: ComponentType<SvgProps> }> = [
   { key: 'home', label: 'Home', Icon: HomeIcon },
   { key: 'search', label: 'Search', Icon: SearchIcon },
-  { key: 'offline', label: 'Offline', Icon: DownloadIcon },
+  { key: 'music', label: 'My music', Icon: NoteIcon },
+  { key: 'nearby', label: 'Nearby', Icon: WifiIcon },
   { key: 'settings', label: 'Settings', Icon: SlidersIcon },
 ];
 
-/** The web's phone tab bar: one floating sheet of glass, red when active. */
-export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+/** One floating sheet of glass, the active tab in red. */
+export function TabBar() {
+  const { tab, go } = useNav();
   return (
-    <View style={s.bar} accessibilityRole="tablist">
+    <View style={[glassStrong, s.bar]} accessibilityRole="tablist">
       {TABS.map(({ key, label, Icon }) => {
         const on = key === tab;
         return (
           <Pressable
             key={key}
-            onPress={() => onChange(key)}
+            onPress={() => go(key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={label}
@@ -44,11 +46,7 @@ const s = StyleSheet.create({
     marginHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.glassStrong,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    boxShadow: '0 12px 44px rgba(0, 0, 0, 0.5)',
   },
-  item: { alignItems: 'center', gap: 2, paddingHorizontal: space.sm, minWidth: 64 },
+  item: { alignItems: 'center', gap: 2, flex: 1 },
   label: { fontSize: 11, fontWeight: '500' },
 });
