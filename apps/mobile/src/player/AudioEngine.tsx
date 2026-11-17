@@ -31,6 +31,8 @@ export function AudioEngine() {
       paused={paused}
       playInBackground
       playWhenInactive
+      // iPhone: keep playing with the ring/silent switch on silent, like any music app (Android ignores this)
+      ignoreSilentSwitch="ignore"
       showNotificationControls
       progressUpdateInterval={500}
       onLoad={(e) => p.onLoad(e.duration)}

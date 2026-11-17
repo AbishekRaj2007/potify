@@ -13,6 +13,7 @@ export default tseslint.config(
       'apps/web/public/**',
       'catalog/audio/**',
       'apps/mobile/android/**',
+      'apps/mobile/ios/**',
     ],
   },
   js.configs.recommended,
