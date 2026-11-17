@@ -30,9 +30,9 @@ export default tseslint.config(
     },
   },
   {
-    // React Native's tooling configs (Metro, Babel, Jest) are CommonJS by convention.
-    files: ['apps/mobile/*.config.js'],
-    languageOptions: { sourceType: 'commonjs' },
+    // React Native's tooling configs (Metro, Babel, Jest and its setup file) are CommonJS by convention.
+    files: ['apps/mobile/*.config.js', 'apps/mobile/jest.setup.js'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.jest } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );

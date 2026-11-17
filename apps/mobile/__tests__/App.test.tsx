@@ -2,12 +2,23 @@
  * @format
  */
 
-import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
+// Loading the catalog uses the network: answer as if offline, so the app shows its "could not reach" state.
+beforeAll(() => {
+  global.fetch = jest.fn(async () => {
+    throw new Error('offline in tests');
+  }) as unknown as typeof fetch;
+});
+
+test('renders the shell with the four tabs', async () => {
+  let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<App />);
   });
+  const labels = tree?.root
+    .findAll((n) => n.props.accessibilityRole === 'tab')
+    .map((n) => n.props.accessibilityLabel);
+  expect([...new Set(labels)]).toEqual(['Home', 'Search', 'Offline', 'Settings']);
 });
