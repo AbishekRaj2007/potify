@@ -28,11 +28,10 @@ pnpm --filter @swarmplay/mobile android    # build and install the debug app
 pnpm --filter @swarmplay/mobile test       # Jest unit tests
 ```
 
-Release APK (bundles the JS, no Metro needed; signed with the debug key, so for testing only):
+Release APKs for real users (signed with your release key, one per phone CPU): see `docs/release.md`.
 
 ```bash
-cd apps/mobile/android && ./gradlew assembleRelease
-# -> app/build/outputs/apk/release/app-release.apk
+pnpm mobile:release -- --base-url https://your-host/downloads
 ```
 
 ## How it fits the monorepo

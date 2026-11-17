@@ -1,4 +1,4 @@
-package com.swarmplaymobile
+package app.swarmplay
 
 import android.app.Application
 import com.facebook.react.PackageList

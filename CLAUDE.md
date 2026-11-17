@@ -84,6 +84,7 @@ pnpm catalog:build          # hash files + build .torrent files only
 pnpm catalog:validate       # check every track has license + source (also runs in CI)
 pnpm --filter @swarmplay/mobile android   # Android app (React Native): build + install debug (needs Java 17 + Android SDK)
 pnpm --filter @swarmplay/mobile test      # Android app unit tests (Jest)
+pnpm mobile:release -- --base-url https://… # signed release APKs + android-latest.json (needs the release key, docs/release.md)
 ```
 
 `pnpm test` also runs the web unit tests, the Android app's Jest tests and the real-swarm integration tests in `apps/seeder`. The repo pins pnpm 10 (`packageManager`); an older global pnpm wants to reinstall everything, so use `npx pnpm@10.34.9` (or corepack) for installs. The E2E run synthesizes its own throwaway test tones (`apps/web/e2e/fixtures.mjs`). `pnpm sim -- --all --nodes 20` runs every scenario; add `--mode browser` to drive real Chromium (needs the stack running).

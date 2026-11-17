@@ -18,6 +18,7 @@ import { useNav, type Route, type Tab } from './src/state/nav-store';
 import { useOffline } from './src/state/offline-store';
 import { useTaste } from './src/state/taste-store';
 import { useToast } from './src/state/toast-store';
+import { useUpdate } from './src/state/update-store';
 import { colors, glassStrong, radius, space } from './src/theme';
 
 const TABS: Record<Tab, () => React.JSX.Element> = {
@@ -72,6 +73,7 @@ export default function App() {
     void useTaste.getState().load();
     void useCatalog.getState().load();
     void autoStartLobby();
+    void useUpdate.getState().check();
     const sub = BackHandler.addEventListener('hardwareBackPress', () => useNav.getState().back());
     return () => sub.remove();
   }, []);

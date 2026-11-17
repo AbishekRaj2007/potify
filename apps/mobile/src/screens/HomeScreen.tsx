@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { recommend, type CatalogTrack } from '@swarmplay/core';
 import { Shelf, TrackCard } from '../components/Shelf';
 import { TrackList } from '../components/TrackList';
+import { UpdateBanner } from '../components/UpdateBanner';
 import { Button, Card } from '../components/ui';
 import { playSong } from '../player/play-song';
 import { currentTrack, usePlayer } from '../player/player-store';
@@ -89,6 +90,7 @@ export function HomeScreen() {
 
   const header = (
     <View>
+      <UpdateBanner />
       {isNew && !hideWelcome ? (
         <Card strong style={s.welcome}>
           <Text style={s.welcomeTitle}>Welcome. Find music near you?</Text>

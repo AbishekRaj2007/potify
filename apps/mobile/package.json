@@ -6,7 +6,8 @@
     "android": "react-native run-android",
     "start": "react-native start",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "1.3.0",

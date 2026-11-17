@@ -1,11 +1,13 @@
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SlidersIcon } from '../components/icons';
+import { UpdateBanner } from '../components/UpdateBanner';
 import { Button, PageHeader, Section } from '../components/ui';
 import { BUILTIN_CHANNEL, SITE_URL } from '../config';
 import { useCatalog } from '../state/catalog-store';
 import { CAP_CHOICES, useOffline } from '../state/offline-store';
 import { useTaste } from '../state/taste-store';
 import { useToast } from '../state/toast-store';
+import { APP_VERSION } from '../state/update-store';
 import { colors, radius, space, type } from '../theme';
 import { fmtBytes } from './LibraryScreens';
 
@@ -25,6 +27,7 @@ export function SettingsScreen() {
         Icon={SlidersIcon}
         tint={['#6e6e78', '#36363c']}
       />
+      <UpdateBanner />
 
       <Section title="Storage limit">
         <Text style={type.small}>
@@ -98,6 +101,14 @@ export function SettingsScreen() {
           Songs come from the channel&apos;s hosted copy ({SITE_URL}), from your saved copies, or
           straight from devices on your wifi through Nearby. Sharing happens only while the app is
           open.
+        </Text>
+        <Text style={s.para}>
+          Privacy: in Nearby, devices in the same room can see your connection&apos;s IP address, as
+          with any peer-to-peer connection, and public Nostr relays introduce the devices to each
+          other. Nothing else leaves this phone: no account, no tracking, no server database.
+        </Text>
+        <Text style={s.mono}>
+          Version {APP_VERSION.versionName} ({APP_VERSION.versionCode})
         </Text>
       </Section>
     </ScrollView>

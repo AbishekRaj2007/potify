@@ -1,4 +1,4 @@
-package com.swarmplaymobile
+package app.swarmplay
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

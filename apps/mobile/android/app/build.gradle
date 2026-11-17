@@ -60,6 +60,25 @@ react {
 def enableProguardInReleaseBuilds = false
 
 /**
+ * One version for the whole app: apps/mobile/version.json, which the app also reads for its update check.
+ * Bump versionCode by 1 for every release (Android only installs an update with a higher one).
+ */
+def appVersion = new groovy.json.JsonSlurper().parse(file("../../version.json"))
+
+/**
+ * Release signing. The key and its passwords never live in this repo: they come from Gradle properties on the
+ * release machine (~/.gradle/gradle.properties), see docs/release.md. Without them a release build fails instead of
+ * falling back to the public debug key, which would let anyone publish a fake "update".
+ */
+def releaseKeys = [
+    storeFile    : findProperty("SWARMPLAY_UPLOAD_STORE_FILE"),
+    storePassword: findProperty("SWARMPLAY_UPLOAD_STORE_PASSWORD"),
+    keyAlias     : findProperty("SWARMPLAY_UPLOAD_KEY_ALIAS"),
+    keyPassword  : findProperty("SWARMPLAY_UPLOAD_KEY_PASSWORD"),
+]
+def hasReleaseKey = releaseKeys.values().every { it }
+
+/**
  * The preferred build flavor of JavaScriptCore (JSC)
  *
  * For example, to use the international variant, you can use:
@@ -77,13 +96,13 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.swarmplaymobile"
+    namespace "app.swarmplay"
     defaultConfig {
-        applicationId "com.swarmplaymobile"
+        applicationId "app.swarmplay"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersion.versionCode as int
+        versionName appVersion.versionName as String
     }
     signingConfigs {
         debug {
@@ -92,15 +111,34 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseKey) {
+            release {
+                storeFile file(releaseKeys.storeFile)
+                storePassword releaseKeys.storePassword
+                keyAlias releaseKeys.keyAlias
+                keyPassword releaseKeys.keyPassword
+            }
+        }
+    }
+    /**
+     * One APK per phone CPU family instead of one universal file (115 MB with emulator CPUs and WebRTC): arm64-v8a
+     * covers nearly every phone from the last years, armeabi-v7a older ones; x86_64 is only for emulators.
+     */
+    splits {
+        abi {
+            enable true
+            reset()
+            include "arm64-v8a", "armeabi-v7a", "x86_64"
+            universalApk false
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Never the debug key: see releaseKeys above.
+            signingConfig hasReleaseKey ? signingConfigs.release : null
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -116,4 +154,14 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+}
+
+// Refuse to produce an unsigned or debug-signed release (the failure message says what to do).
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name ==~ /(assemble|bundle|package)Release/ }
+    if (wantsRelease && !hasReleaseKey)
+        throw new GradleException(
+            "No release signing key configured. Set SWARMPLAY_UPLOAD_STORE_FILE, SWARMPLAY_UPLOAD_STORE_PASSWORD, " +
+            "SWARMPLAY_UPLOAD_KEY_ALIAS and SWARMPLAY_UPLOAD_KEY_PASSWORD in ~/.gradle/gradle.properties " +
+            "(see docs/release.md).")
 }

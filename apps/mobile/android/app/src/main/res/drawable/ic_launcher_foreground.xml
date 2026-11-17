@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The web app's logo mark (icons.tsx LogoMark): four white sound-wave bars, its 24-unit grid scaled 3x into the
+     middle of the 108dp adaptive-icon canvas, well inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="3"
+        android:scaleY="3"
+        android:translateX="17.4"
+        android:translateY="17.4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M6.5,12.4h1.8v-1.6H6.5zM9.7,16h1.8V8.4H9.7zM12.9,13.6h1.8v-2.8h-1.8zM16.1,15h1.8V9.4h-1.8z" />
+    </group>
+</vector>
