@@ -348,3 +348,31 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 **Verified on an Android 16 emulator with the web app in a browser on the same Mac:** both joined the same room (`cf42bd`), connected directly, the browser's signed catalog reached the phone, and tapping the song fetched it from the browser over WebRTC, verified it and played it. 47 Jest tests cover the shim, catalog intake, peer saving, base64 and the STUN address parser.
 
 **Limits.** In the emulator a direct connection took minutes (the emulator sits behind its own private network and cannot resolve Chromium's mDNS `.local` addresses); real phones on real wifi are expected to connect faster but were not tested. The web only shares while its tab is visible or playing, so a background browser tab will not send songs (seen during testing). Sharing from the phone (adding your own files) is the next phase; the phone only re-shares songs it already holds. Not tested on a physical phone.
+
+## 0033: Shared cloud storage in ButterDB
+
+**Question.** Channel songs only play if a peer or the web host has them. Can one common store give every listener (web, Android, iPhone) a guaranteed source, for free, without adding a server, accounts or a database?
+
+**Decision.** Yes: a single ButterDB bucket (S3-compatible, bytes kept in the owner's Telegram account) holds the channel's songs and `.torrent` files, readable by anyone over https. Full plan: `docs/cloud-storage-butterdb.md`; setup: `docs/guide/cloud-storage.md`.
+
+- **Publisher-only writes.** `pnpm catalog:push-butterdb` uploads `<sha256>.<ext>` and `<sha256>.<ext>.torrent`, then re-signs the catalog. The key lives in `~/.swarmplay/butterdb.json` (outside the repo, must be mode 0600). Tracks without a license and source are refused (rule 1).
+- **No app changes.** The catalog's `webSeedUrl`/`torrentUrl` now point at the bucket; apps already fetch cache, then peers, then web seed, and verify SHA-256 (rule 5), so a damaged or swapped object is never played.
+- **No new dependency.** SigV4 on Web Crypto (`packages/core/src/s3`), tested against Amazon's published vectors. The client is publisher-side only: no secret reaches a browser or phone (rule 3).
+- **Content-addressed names** make re-runs skip stored files and make overwriting an existing song impossible. Rebuilding a `.torrent` with the new web seed URL keeps the infohash (it covers only the pieces); the command aborts if it ever changes.
+- **Trade-offs.** The store is only up while the owner's machine and tunnel are; then songs fall back to peers and offline copies. One Telegram account serves everyone, so heavy use may be rate-limited (the same command can target R2 instead). ButterDB is beta: keep the original files.
+
+## 0034: Local publisher dashboard
+
+**Question.** The ButterDB admin app cannot open our S3 server's bucket (it only opens projects it made itself and has no S3 listener or access keys). How does the publisher see and manage the shared song store without putting a key in a browser or adding server code to the deployed app?
+
+**Decision.** A small local web page, `pnpm dashboard` (`apps/seeder/src/dashboard/`), served only on `127.0.0.1:3200`. Plan: `docs/publisher-dashboard.md`.
+
+- **Screens:** Songs (bucket joined with `seed.json` and the signed catalog, with a state per song and a play button), Add song (upload and sign), Health (ButterDB, public address, CORS, storage, last signing), Takedown (blocklist, optional delete).
+- **Keys stay server-side.** The page never receives the ButterDB key or the channel key. The deployed web app gains no server code, so rule 3 and the no-server design are unchanged.
+- **Access control.** Loopback bind, `Host` allow-list (DNS rebinding), `Origin` check, a random per-run token traded for an HttpOnly SameSite=Strict cookie, and an extra `x-dashboard` header on every change.
+- **One code path.** Signing moved to `catalog-sign.ts` and uploads reuse `pushTrack`, so the dashboard and the commands apply the same license, blocklist, SHA-256 and infohash rules. Page text from the bucket or `seed.json` is set with `textContent`, never HTML.
+- **Takedown.** The blocklist is the real takedown (devices drop the song on their next catalog update). Deleting from the bucket is optional and needs a key with delete permission; the key we issue has read, list and write only, so delete reports a clear error unless you widen it.
+- **No new dependency.** Plain `node:http`, plain HTML and script. Uploads are capped at 150 MB, sent as a raw body with metadata in the query.
+- **Song details come from the file.** Choosing a file pre-fills title, artist, album (from ID3v2, MP4/M4A atoms, FLAC and Ogg Vorbis/Opus tags, read by the dependency-free `packages/core/src/audio-tags.ts`, which treats the file as untrusted and never throws), plus duration and bitrate (from the browser's own audio decoder). Nothing is stored until you press upload; license and source are never guessed from tags.
+- **Add song needs only a file and a source link.** The license is read from the source page (`dashboard/source.ts`): a `rel="license"` link, or a page that names exactly one supported Creative Commons license (4.0 family, CC0, public-domain mark); anything unclear returns nothing and the form asks for the license, so rule 1 still holds. The page is fetched from the publisher's machine only for public https hosts (loopback, private ranges and redirects into them are refused), 10 s, 1 MB.
+- **The source link is optional, the record is not.** Rule 1 still needs every song to say where it came from. With no source link the publisher must tick "This is my own work and I hold the rights"; the song is then recorded with the fixed marker `self:own-work` (core `SELF_SOURCE`, already accepted by the signed catalog and the apps). A real link always wins over the checkbox. `catalog:validate` accepts the marker. The license is still required, and for own work it is picked by hand because there is no page to read it from.

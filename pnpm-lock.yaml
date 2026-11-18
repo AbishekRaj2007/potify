@@ -93,6 +93,9 @@ importers:
       '@react-native-community/cli-platform-android':
         specifier: 20.2.0
         version: 20.2.0
+      '@react-native-community/cli-platform-ios':
+        specifier: 20.2.0
+        version: 20.2.0
       '@react-native/babel-preset':
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.13)
