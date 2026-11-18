@@ -21,6 +21,9 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "catalog:keygen": "pnpm --filter @swarmplay/seeder channel keygen",
     "catalog:sign": "pnpm --filter @swarmplay/seeder channel sign",
+    "catalog:push-butterdb": "pnpm --filter @swarmplay/seeder push-butterdb",
+    "catalog:ls-butterdb": "pnpm --filter @swarmplay/seeder ls-butterdb",
+    "dashboard": "pnpm --filter @swarmplay/seeder dashboard",
     "catalog:publish": "pnpm catalog:build && pnpm catalog:sign",
     "relay": "pnpm --filter @swarmplay/seeder relay",
     "mobile:release": "pnpm --filter @swarmplay/mobile release"
