@@ -22,3 +22,18 @@ export const mimeForFileName = (name: string): string => {
   const hit = (Object.keys(FORMATS) as AudioFormat[]).find((f) => FORMATS[f].ext === ext);
   return formatMime(hit ?? 'aac');
 };
+
+/**
+ * The MIME type of audio bytes, read from their first bytes (null if unrecognised). Needed when a stored file comes
+ * back without a type: Chrome then guesses the format, but Safari cannot and refuses the file ("source not supported").
+ */
+export function sniffAudioMime(head: Uint8Array): string | null {
+  const at = (i: number): number => head[i] ?? 0;
+  const text = (i: number, s: string): boolean =>
+    [...s].every((c, k) => at(i + k) === c.charCodeAt(0));
+  if (text(0, 'fLaC')) return formatMime('flac');
+  if (text(0, 'OggS')) return formatMime('opus');
+  if (text(4, 'ftyp')) return formatMime('aac');
+  if (text(0, 'ID3') || (at(0) === 0xff && (at(1) & 0xe0) === 0xe0)) return formatMime('mp3');
+  return null;
+}
