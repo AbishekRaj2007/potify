@@ -1,1 +1,43 @@
-{ "version": 1, "tracks": [] }
+{
+  "version": 1,
+  "tracks": [
+    {
+      "id": "9a47271e-a12d-430b-b16a-cb95b70fcd1b",
+      "slug": "sai-abhyankkar-nargis-dutt-ashna-vivek-qualitypi",
+      "title": "Radhimaa (From \"Think Indie\")",
+      "artist": "Sai Abhyankkar, Nargis Dutt, Ashna, Vivek - @QualityPixels",
+      "album": "Radhimaa (From \"Think Indie\")",
+      "durationS": 260,
+      "format": "flac",
+      "bitrateKbps": 1784,
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sourceUrl": "self:own-work",
+      "file": "catalog/audio/sai-abhyankkar-nargis-dutt-ashna-vivek-qualitypi.flac",
+      "infohash": "f0083c252e1775f9b5be7c2b414d832826f16c1c",
+      "sha256": "da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf",
+      "sizeBytes": 57939540,
+      "torrentUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf.flac.torrent",
+      "webSeedUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf.flac"
+    },
+    {
+      "id": "e90bfcc9-ad24-48a2-9afe-372b7cca05a3",
+      "slug": "sai-abhyankkar-arun-srinivasan-tippu-veezha-veer",
+      "title": "Veezha Veera (From \"OM Chapter 1: Udhiram  - The Blood Wood\") [Tamil]",
+      "artist": "Sai Abhyankkar, Arun Srinivasan & Tippu",
+      "album": "Veezha Veera (From \"OM Chapter 1: Udhiram  - The Blood Wood\") [Tamil]",
+      "durationS": 236,
+      "format": "flac",
+      "bitrateKbps": 1868,
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sourceUrl": "self:own-work",
+      "file": "catalog/audio/sai-abhyankkar-arun-srinivasan-tippu-veezha-veer.flac",
+      "infohash": "9e89ab67fc886e010a5247885599942df27ed2a4",
+      "sha256": "6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c",
+      "sizeBytes": 55134806,
+      "torrentUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c.flac.torrent",
+      "webSeedUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c.flac"
+    }
+  ]
+}
