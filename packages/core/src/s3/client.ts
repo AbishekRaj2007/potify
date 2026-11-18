@@ -54,8 +54,9 @@ export class S3Client {
     key: string,
     body: Uint8Array | undefined,
     headers: Record<string, string>,
+    query?: URLSearchParams,
   ): Promise<Response> {
-    const url = objectUrl(this.cfg.endpoint, bucket, key);
+    const url = objectUrl(this.cfg.endpoint, bucket, key) + (query ? `?${query.toString()}` : '');
     const signed = await signRequest({
       method,
       url,
@@ -102,4 +103,37 @@ export class S3Client {
     const res = await this.send('PUT', bucket, key, body, { 'content-type': contentType });
     if (!res.ok) await this.fail(`PUT ${bucket}/${key}`, res);
   }
+
+  async deleteObject(bucket: string, key: string): Promise<void> {
+    const res = await this.send('DELETE', bucket, key, undefined, {});
+    if (!res.ok && res.status !== 404) await this.fail(`DELETE ${bucket}/${key}`, res);
+  }
+
+  /** Every object in the bucket (ListObjectsV2, following continuation tokens). */
+  async listObjects(bucket: string): Promise<{ key: string; size: number }[]> {
+    const out: { key: string; size: number }[] = [];
+    let token: string | undefined;
+    do {
+      const q = new URLSearchParams({ 'list-type': '2' });
+      if (token) q.set('continuation-token', token);
+      const res = await this.send('GET', bucket, '', undefined, {}, q);
+      if (!res.ok) return this.fail(`LIST ${bucket}`, res);
+      const xml = await res.text();
+      for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+        const key = /<Key>([^<]*)<\/Key>/.exec(m[1] ?? '')?.[1];
+        const size = /<Size>(\d+)<\/Size>/.exec(m[1] ?? '')?.[1];
+        if (key !== undefined) out.push({ key: unescapeXml(key), size: Number(size ?? 0) });
+      }
+      token = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1];
+    } while (token);
+    return out;
+  }
 }
+
+const unescapeXml = (s: string): string =>
+  s
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
