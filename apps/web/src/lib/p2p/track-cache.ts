@@ -10,6 +10,7 @@ import { captureCoverFromBytes } from '../music/cover-capture';
 import { blobName } from './cache-storage';
 import { getBlobStore } from './blob-store';
 import { idbPut } from './idb';
+import { withAudioType } from './typed-blob';
 
 /**
  * The only code path that puts audio bytes into OPFS/IndexedDB, and it always asks CacheManager first
@@ -22,11 +23,12 @@ export class BrowserTrackCache implements TrackCache {
   /** Returns a playable blob: URL for a complete cached track, or null. */
   async open(infohash: string) {
     if (!this.cm.has(infohash)) return null;
-    const blob = await (await getBlobStore()).read(blobName(infohash));
-    if (!blob) {
+    const stored = await (await getBlobStore()).read(blobName(infohash));
+    if (!stored) {
       await this.cm.remove(infohash); // index said yes, bytes said no: heal the index
       return null;
     }
+    const blob = await withAudioType(stored);
     const src = URL.createObjectURL(blob);
     return { src, sizeBytes: blob.size, dispose: () => URL.revokeObjectURL(src) };
   }
