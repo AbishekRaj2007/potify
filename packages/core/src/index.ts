@@ -1,4 +1,6 @@
 export * from './types';
+export * from './audio-format';
+export * from './audio-tags';
 export * from './result';
 export * from './hash';
 export * from './settings';
@@ -22,7 +24,9 @@ export * from './lobby';
 export * from './cover-reason';
 export * from './duplicates';
 export * from './tags';
+export * from './search';
 export * from './rtc';
 export * from './shards';
 export * from './public-limits';
 export * from './public-swarm';
+export * from './s3';

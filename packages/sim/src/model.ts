@@ -22,7 +22,6 @@ import { Rng } from './rng';
 
 const MB = 1024 * 1024;
 const BITRATE_BPS = 16_000; // 128 kbps AAC ~ 16 KB/s
-const DEMAND_BPS = BITRATE_BPS * 1.25; // a little headroom so playback doesn't stall
 
 export interface SimTrack {
   infohash: string;
@@ -67,6 +66,8 @@ export interface SimConfig {
   /** Nodes that start with one track already cached (the uploader). */
   initialHolds?: Array<{ nodeId: number; trackIndex: number }>;
   controllerTickMin?: number;
+  /** Playback bitrate in bytes/s (default 16 KB/s = 128 kbps AAC; FLAC is about 112 KB/s). */
+  bitrateBps?: number;
 }
 
 export interface SimResult {
@@ -97,6 +98,7 @@ interface NodeState {
 }
 
 export async function runSim(cfg: SimConfig): Promise<SimResult> {
+  const demandBps = (cfg.bitrateBps ?? BITRATE_BPS) * 1.25; // a little headroom so playback doesn't stall
   const rng = new Rng(cfg.seed);
   let minute = 0;
   const nodes: NodeState[] = cfg.nodes.map((spec) => ({
@@ -226,7 +228,7 @@ export async function runSim(cfg: SimConfig): Promise<SimResult> {
     );
     const capacity = peers.reduce((s, p) => s + Math.max(0, p.spec.uplinkBps - p.load), 0);
     const backup = track.hasBackup && cfg.seederOnline(m);
-    let peerShare = Math.min(1, capacity / DEMAND_BPS);
+    let peerShare = Math.min(1, capacity / demandBps);
     if (!backup && peers.length === 0) {
       failed++;
       return; // nobody can serve it
@@ -240,7 +242,7 @@ export async function runSim(cfg: SimConfig): Promise<SimResult> {
     bytes.peers += fromPeers;
     bytes.webseed += fromWeb;
     // Commit uplink from the chosen peers for the length of the track.
-    let need = peerShare * DEMAND_BPS;
+    let need = peerShare * demandBps;
     for (const p of peers) {
       if (need <= 0) break;
       const give = Math.min(need, Math.max(0, p.spec.uplinkBps - p.load));

@@ -10,6 +10,9 @@
     "build-catalog": "tsx src/build-catalog.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "push-butterdb": "tsx src/push-butterdb.ts",
+    "ls-butterdb": "tsx src/ls-butterdb.ts",
+    "dashboard": "tsx src/dashboard/server.ts",
     "channel": "tsx src/channel.ts",
     "relay": "tsx src/relay.ts"
   },

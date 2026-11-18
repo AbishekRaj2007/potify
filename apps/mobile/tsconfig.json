@@ -1,0 +1,12 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    // packages/core is written against Web APIs (crypto.subtle, TextEncoder, atob). At runtime Hermes provides
+    // TextEncoder/atob and src/crypto/webcrypto-shim.ts provides crypto.subtle; DOM types let tsc check core here.
+    "lib": ["ES2023", "DOM"],
+    "types": ["jest", "node"],
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/node_modules", "android"]
+}

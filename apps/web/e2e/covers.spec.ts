@@ -26,7 +26,7 @@ test('a song in your own folder shows the cover found inside its file; the other
   await expect(page.getByTestId('cover-report')).toContainText(/no picture inside/);
 });
 
-test('a converted MP3 keeps its cover through sharing: the person who downloads it sees the picture', async ({
+test('an MP3 keeps its cover through sharing: the person who downloads it sees the picture', async ({
   browser,
 }) => {
   test.setTimeout(180_000);

@@ -97,7 +97,7 @@ test('a file that is not audio is refused with an actionable message', async ({ 
   await expect(page.locator('p[role=alert]')).toContainText(/does not look like an audio file/);
 });
 
-test('an MP3 is converted to AAC in the browser and added', async ({ page }) => {
+test('an MP3 is added as it is (no re-encoding)', async ({ page }) => {
   test.setTimeout(180_000); // the converter (~30 MB) is downloaded on first use
   await page.goto('/publish');
   await page.getByRole('button', { name: 'Create a new key' }).click();

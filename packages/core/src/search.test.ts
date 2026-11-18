@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CatalogTrack } from '@swarmplay/core';
-import { searchTracks } from '@/lib/catalog/search';
+import type { CatalogTrack } from './types';
+import { searchTracks } from './search';
 
 const t = (title: string, artist: string, album: string | null = null): CatalogTrack => ({
   id: title,

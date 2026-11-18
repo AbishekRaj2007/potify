@@ -1,6 +1,7 @@
 /**
  *   pnpm sim -- --scenario cold-start --nodes 10            (model, deterministic)
  *   pnpm sim -- --all --nodes 20                            (every scenario + a markdown table)
+ *   pnpm sim -- --all --nodes 200 --track-mb 30 --bitrate-kbps 900   (FLAC-sized songs)
  *   pnpm sim -- --mode browser --scenario growing-swarm --nodes 8 --base http://localhost:3100
  */
 import { writeFileSync } from 'node:fs';
@@ -28,6 +29,8 @@ async function main() {
   const seed = Number(a.get('seed', '1'));
   const hours = Number(a.get('hours', '24'));
   const mode = a.get('mode', 'model');
+  const trackMB = a.get('track-mb') ? Number(a.get('track-mb')) : undefined;
+  const bitrateKbps = a.get('bitrate-kbps') ? Number(a.get('bitrate-kbps')) : undefined;
 
   if (mode === 'browser') {
     const scenario = a.get('scenario', 'growing-swarm') as
@@ -67,7 +70,7 @@ async function main() {
     rows.push({
       scenario: name,
       nodes: n,
-      result: await runSim(buildScenario(name, { nodes: n, seed, hours: h })),
+      result: await runSim(buildScenario(name, { nodes: n, seed, hours: h, trackMB, bitrateKbps })),
     });
   }
   const md = table(rows);

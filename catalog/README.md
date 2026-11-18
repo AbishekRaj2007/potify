@@ -33,7 +33,8 @@ Pick tracks from Jamendo, Free Music Archive or the Internet Archive. For each o
 
 1. Confirm the license on the track's own page (CC0, CC-BY, CC-BY-SA, public domain, or written artist permission).
    Avoid NC/ND licenses if the project might ever be monetized.
-2. Convert to the canonical format: `ffmpeg -i in.mp3 -c:a aac -b:a 128k -movflags +faststart -map_metadata -1 out.m4a`
+2. Keep the original if it is MP3, AAC (.m4a) or FLAC. Convert anything else to FLAC (lossless): `ffmpeg -i in.wav -c:a flac -map_metadata -1 out.flac`.
+   (Hand-made catalogs below still use AAC `.m4a`; for a FLAC entry set `format: "flac"` and the right `bitrateKbps`.)
 3. Put the file in `catalog/audio/` and add an entry to `seed.json`:
    `id` (uuid), `slug`, `title`, `artist`, `album`, `durationS`, `format: "aac"`, `bitrateKbps: 128`,
    `license`, `licenseUrl` (the license deed), `sourceUrl` (the track's page), `file: "catalog/audio/<name>.m4a"`,

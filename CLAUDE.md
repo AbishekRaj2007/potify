@@ -45,6 +45,7 @@ Check current docs for Next.js (App Router) and WebTorrent (v3 ESM + service-wor
 ```
 apps/
   web/            # Next.js (App Router) PWA; also hosts Route Handlers for uploads/admin
+  mobile/         # Android app (React Native CLI): same channel and core logic, HTTP-first (no P2P yet)
   seeder/         # headless seeder + backup puller (Node)
 packages/
   core/           # framework-free logic: TrackFetcher, CacheManager, presence state machine,
@@ -81,9 +82,15 @@ pnpm catalog:publish        # hash files, build .torrent files, sign the catalog
 pnpm catalog:sign           # re-sign only (e.g. after editing blocked.json)
 pnpm catalog:build          # hash files + build .torrent files only
 pnpm catalog:validate       # check every track has license + source (also runs in CI)
+pnpm catalog:push-butterdb  # upload songs + .torrent files to the shared ButterDB bucket, repoint the catalog, re-sign (docs/guide/cloud-storage.md)
+pnpm catalog:ls-butterdb    # list what is stored in the ButterDB bucket (read-only)
+pnpm dashboard              # local publisher dashboard on 127.0.0.1:3200 (songs, add, health, takedown)
+pnpm --filter @swarmplay/mobile android   # Android app (React Native): build + install debug (needs Java 17 + Android SDK)
+pnpm --filter @swarmplay/mobile test      # Android app unit tests (Jest)
+pnpm mobile:release -- --base-url https://… # signed release APKs + android-latest.json (needs the release key, docs/release.md)
 ```
 
-`pnpm test` also runs the web unit tests and the real-swarm integration tests in `apps/seeder`. The E2E run synthesizes its own throwaway test tones (`apps/web/e2e/fixtures.mjs`). `pnpm sim -- --all --nodes 20` runs every scenario; add `--mode browser` to drive real Chromium (needs the stack running).
+`pnpm test` also runs the web unit tests, the Android app's Jest tests and the real-swarm integration tests in `apps/seeder`. The repo pins pnpm 10 (`packageManager`); an older global pnpm wants to reinstall everything, so use `npx pnpm@10.34.9` (or corepack) for installs. The E2E run synthesizes its own throwaway test tones (`apps/web/e2e/fixtures.mjs`). `pnpm sim -- --all --nodes 20` runs every scenario; add `--mode browser` to drive real Chromium (needs the stack running).
 
 If a command does not exist yet, create it as part of the relevant phase and document it here.
 

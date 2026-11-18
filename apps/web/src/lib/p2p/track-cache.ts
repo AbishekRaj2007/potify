@@ -1,5 +1,11 @@
 'use client';
-import type { CacheManager, CatalogTrack, Pool, TrackCache } from '@swarmplay/core';
+import {
+  formatMime,
+  type CacheManager,
+  type CatalogTrack,
+  type Pool,
+  type TrackCache,
+} from '@swarmplay/core';
 import { captureCoverFromBytes } from '../music/cover-capture';
 import { blobName } from './cache-storage';
 import { getBlobStore } from './blob-store';
@@ -36,7 +42,7 @@ export class BrowserTrackCache implements TrackCache {
     const reserved = await this.cm.reserve(track.infohash, data.length, pool);
     if (!reserved.ok) return 'skipped'; // everything evictable is gone and it still doesn't fit: stream without caching
     try {
-      await (await getBlobStore()).write(blobName(track.infohash), data, 'audio/mp4');
+      await (await getBlobStore()).write(blobName(track.infohash), data, formatMime(track.format));
       await idbPut('local_meta', track.infohash, track); // so pinned tracks list + play with no network
       const done = await this.cm.markComplete(track.infohash, data.length);
       if (!done.ok) throw new Error('cache entry vanished');

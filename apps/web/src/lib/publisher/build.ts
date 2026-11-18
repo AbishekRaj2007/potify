@@ -1,30 +1,14 @@
 'use client';
-import { sha256Hex } from '@swarmplay/core';
+import { formatExt, formatMime, sha256Hex, type AudioFormat } from '@swarmplay/core';
 import { publicEnv } from '../env';
 import { coverFromBytes } from '../music/cover';
+import { planFor } from './sniff';
 
 /** Torrent piece length: small pieces start playback sooner and make a bad piece cheap to re-fetch. */
 const PIECE_LENGTH = 64 * 1024;
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 export class PublishError extends Error {}
-
-/** AAC in an MP4/M4A container (the canonical format) starts with an `ftyp` box. */
-export const looksLikeM4a = (b: Uint8Array): boolean =>
-  b.length > 12 && String.fromCharCode(b[4] ?? 0, b[5] ?? 0, b[6] ?? 0, b[7] ?? 0) === 'ftyp';
-
-/** Other audio containers we can convert, recognised by their header (never by file name). */
-export function sniffOtherAudio(b: Uint8Array): 'mp3' | 'wav' | 'flac' | 'ogg' | 'webm' | null {
-  const s = (at: number, str: string) =>
-    str.split('').every((c, i) => b[at + i] === c.charCodeAt(0));
-  if (b.length < 12) return null;
-  if (s(0, 'ID3') || (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0)) return 'mp3';
-  if (s(0, 'RIFF') && s(8, 'WAVE')) return 'wav';
-  if (s(0, 'fLaC')) return 'flac';
-  if (s(0, 'OggS')) return 'ogg';
-  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'webm';
-  return null;
-}
 
 /** The slice of @ffmpeg/ffmpeg's API we use (loaded at runtime from /ffmpeg/lib, so there are no bundled types). */
 interface FFmpegLike {
@@ -36,11 +20,11 @@ interface FFmpegLike {
 }
 
 /**
- * Convert to the canonical format: AAC-LC 128 kbps in M4A with the index first (`+faststart`), tags stripped. The cover
- * thumbnail (if the original had one) is written back in as the M4A `covr` picture, so whoever downloads the song
- * can show its cover: it travels inside the file, there is nothing else to host.
+ * Convert to FLAC, which is lossless: the decoded audio is stored bit for bit, so nothing is lost (ALAC, WAV) and
+ * nothing more is lost for formats that were already lossy (Ogg, WebM). Tags are stripped; the cover thumbnail (if the
+ * original had one) is written back in as the FLAC picture, so it travels inside the file and there is nothing else to host.
  */
-async function transcodeToAac(input: Uint8Array, cover?: Uint8Array | null): Promise<Uint8Array> {
+async function transcodeToFlac(input: Uint8Array, cover?: Uint8Array | null): Promise<Uint8Array> {
   // ffmpeg.wasm is ~30 MB, so it is only fetched when a conversion is actually needed.
   const { FFmpeg } = (await import(
     /* webpackIgnore: true */ /* turbopackIgnore: true */ '/ffmpeg/lib/index.js' as string
@@ -49,16 +33,7 @@ async function transcodeToAac(input: Uint8Array, cover?: Uint8Array | null): Pro
   try {
     await ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' });
     await ff.writeFile('in', input);
-    const common = [
-      '-c:a',
-      'aac',
-      '-b:a',
-      '128k',
-      '-movflags',
-      '+faststart',
-      '-map_metadata',
-      '-1',
-    ];
+    const common = ['-c:a', 'flac', '-map_metadata', '-1'];
     let code = 1;
     if (cover) {
       await ff.writeFile('cover.jpg', cover);
@@ -76,16 +51,16 @@ async function transcodeToAac(input: Uint8Array, cover?: Uint8Array | null): Pro
         'copy',
         '-disposition:v:0',
         'attached_pic',
-        'out.m4a',
+        'out.flac',
       ]);
     }
     // No cover, or the picture could not be muxed in: convert the audio alone rather than fail the whole add.
-    if (code !== 0) code = await ff.exec(['-i', 'in', '-vn', ...common, 'out.m4a']);
+    if (code !== 0) code = await ff.exec(['-i', 'in', '-vn', ...common, 'out.flac']);
     if (code !== 0)
       throw new PublishError(
         'Could not convert that file. It may be damaged or use an unusual encoding.',
       );
-    const out = await ff.readFile('out.m4a');
+    const out = await ff.readFile('out.flac');
     if (typeof out === 'string') throw new PublishError('Conversion failed.');
     return out;
   } finally {
@@ -99,6 +74,8 @@ export interface PreparedFile {
   durationS: number;
   infohash: string;
   converted: boolean;
+  /** What the bytes are: `aac` (m4a), `mp3` or `flac`. Decides the torrent's file name and the MIME type. */
+  format: AudioFormat;
 }
 
 export async function prepareFile(
@@ -110,30 +87,35 @@ export async function prepareFile(
   let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
   let converted = false;
   // The extension and MIME type are not trustworthy: look at the file's own header.
-  if (!looksLikeM4a(bytes)) {
-    if (!sniffOtherAudio(bytes))
-      throw new PublishError(
-        'That does not look like an audio file. Use MP3, M4A, WAV, FLAC, OGG or WebM.',
-      );
-    onStatus('Converting to AAC (first time downloads the converter, about 30 MB)…');
-    bytes = await transcodeToAac(bytes, await coverFromBytes(bytes).catch(() => null));
+  const plan = planFor(bytes);
+  if (!plan)
+    throw new PublishError(
+      'That does not look like an audio file. Use MP3, M4A, WAV, FLAC, OGG or WebM.',
+    );
+  let format = plan.format;
+  if (plan.convert) {
+    onStatus(
+      'Converting to FLAC, which keeps full quality (first time downloads the converter, about 30 MB)…',
+    );
+    bytes = await transcodeToFlac(bytes, await coverFromBytes(bytes).catch(() => null));
+    format = 'flac';
     converted = true;
     if (bytes.length > MAX_FILE_BYTES)
       throw new PublishError('The converted file is over 100 MB. Try a shorter track.');
   }
   onStatus('Reading track length…');
-  const durationS = await probeDuration(bytes);
+  const durationS = await probeDuration(bytes, format);
   onStatus('Fingerprinting and packaging…');
   const sha256 = await sha256Hex(bytes);
   // The infohash depends only on the file name + piece hashes, not on where it is hosted.
-  const { infohash } = await buildTorrent(bytes, sha256, 'https://placeholder.invalid/x.m4a');
-  return { bytes, sha256, durationS, infohash, converted };
+  const { infohash } = await buildTorrent(bytes, sha256, format, 'https://placeholder.invalid/x');
+  return { bytes, sha256, durationS, infohash, converted, format };
 }
 
-function probeDuration(bytes: Uint8Array): Promise<number> {
+function probeDuration(bytes: Uint8Array, format: AudioFormat): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(
-      new Blob([bytes as unknown as BlobPart], { type: 'audio/mp4' }),
+      new Blob([bytes as unknown as BlobPart], { type: formatMime(format) }),
     );
     const audio = new Audio();
     const done = (fn: () => void) => {
@@ -159,10 +141,11 @@ function probeDuration(bytes: Uint8Array): Promise<number> {
   });
 }
 
-/** Single-file torrent named `<sha256>.m4a` (never a user-chosen name), with trackers and the HTTP web seed (BEP-19). */
+/** Single-file torrent named `<sha256>.<ext>` (never a user-chosen name), with trackers and the HTTP web seed (BEP-19). */
 export async function buildTorrent(
   bytes: Uint8Array,
   sha256: string,
+  format: AudioFormat,
   webSeedUrl?: string,
 ): Promise<{ torrent: Uint8Array; infohash: string }> {
   const [{ default: createTorrent }, { default: parseTorrent }] = await Promise.all([
@@ -173,7 +156,7 @@ export async function buildTorrent(
     createTorrent(
       bytes,
       {
-        name: `${sha256}.m4a`,
+        name: `${sha256}.${formatExt(format)}`,
         pieceLength: PIECE_LENGTH,
         announceList: publicEnv.trackers.map((t) => [t]),
         ...(webSeedUrl ? { urlList: [webSeedUrl] } : {}),

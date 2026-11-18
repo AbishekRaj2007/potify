@@ -5,6 +5,7 @@ import {
   RtcWire,
   SwarmplayError,
   emptyBytesBySource,
+  formatMime,
   songRoomId,
   type BytesBySource,
   type CatalogTrack,
@@ -124,7 +125,7 @@ export function createRtcTransport(): Transport {
         const bytes = data;
         url = URL.createObjectURL(
           new Blob([bytes as unknown as BlobPart], {
-            type: track.format === 'opus' ? 'audio/ogg' : 'audio/mp4',
+            type: formatMime(track.format),
           }),
         );
         const mix: BytesBySource = { ...emptyBytesBySource(), peers: bytes.length };

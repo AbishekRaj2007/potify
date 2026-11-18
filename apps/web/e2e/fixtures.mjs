@@ -92,6 +92,27 @@ function setup() {
     '128k',
     join(work, 'convert', 'tone.mp3'),
   ]);
+  // Lossless sources: a 24-bit FLAC (must be shared untouched), plus ALAC in an .m4a and a WAV (must become FLAC).
+  const lossless = (name, codec, ...extra) =>
+    run('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=770:duration=4',
+      '-c:a',
+      codec,
+      '-ar',
+      '48000',
+      ...extra,
+      join(work, 'convert', name),
+    ]);
+  lossless('lossless.flac', 'flac', '-sample_fmt', 's32', '-strict', '-2');
+  lossless('lossless-alac.m4a', 'alac');
+  lossless('lossless.wav', 'pcm_s24le');
   // A distinct song for the nearby-lobby test (same encoder settings as the real library).
   run('ffmpeg', [
     '-hide_banner',
@@ -116,7 +137,7 @@ function setup() {
     'artist=Alice Band',
     join(work, 'convert', 'nearby.m4a'),
   ]);
-  // A cover picture, an MP3 that carries it (for the cover-art tests: it must be converted on sharing), and one more
+  // A cover picture, an MP3 that carries it (for the cover-art tests), and one more
   // copy inside the local folder below.
   const coverPng = join(work, 'convert', 'cover.png');
   run('ffmpeg', [

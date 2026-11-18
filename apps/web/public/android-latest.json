@@ -1,0 +1,24 @@
+{
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "publishedAt": "2026-11-17T08:55:53.861Z",
+  "minAndroid": "7.0",
+  "files": [
+    {
+      "abi": "arm64-v8a",
+      "note": "Almost every phone from the last several years",
+      "name": "swarmplay-1.0.0-arm64.apk",
+      "sizeBytes": 39245892,
+      "sha256": "04fe750fd4b42489e1a2678b6568768a3396a83f30bc844b794d54f663a2f0f9",
+      "url": "https://github.com/pottiple/android-app/releases/download/v1.0.0/swarmplay-1.0.0-arm64.apk"
+    },
+    {
+      "abi": "armeabi-v7a",
+      "note": "Older phones",
+      "name": "swarmplay-1.0.0-arm32.apk",
+      "sizeBytes": 29328748,
+      "sha256": "9f20d72172b6dc183a35f1b618d8f6dfcda52f22244eb782983c6bef14563a09",
+      "url": "https://github.com/pottiple/android-app/releases/download/v1.0.0/swarmplay-1.0.0-arm32.apk"
+    }
+  ]
+}

@@ -128,7 +128,7 @@ Replaces the Supabase/R2 backend of plan.md Phases 4-7 (requested: no cloud, no 
 `/publish` does the publisher's work (what `catalog:publish` does) in the browser, so adding songs needs no terminal and no server.
 
 - **Key:** an Ed25519 pair generated in the browser and stored in IndexedDB (extractable on purpose, so it can be backed up and so a CLI key can be imported). Trade-off: anyone with access to the browser profile or a leaked backup can publish as the channel. The page says so and offers a backup download.
-- **Songs:** AAC in `.m4a` is used as-is (recognised by the file's `ftyp` header, never its name). MP3, WAV, FLAC, OGG and WebM are recognised by header and converted in the browser to AAC-LC 128 kbps with ffmpeg.wasm (self-hosted under `/ffmpeg`, ~30 MB, fetched only when a conversion is needed). Anything else is refused. Dependencies re-added for this: `@ffmpeg/ffmpeg` and `@ffmpeg/core`. The CSP gains `'wasm-unsafe-eval'` for it, and nothing else. Each song requires a license from the allowed list, a license link, a source link and a rights confirmation; the export self-verifies with the same `verifyManifest` listeners use, so an invalid entry cannot ship.
+- **Songs (superseded by 0030, which keeps the original quality):** AAC in `.m4a` is used as-is (recognised by the file's `ftyp` header, never its name). MP3, WAV, FLAC, OGG and WebM are recognised by header and converted in the browser to AAC-LC 128 kbps with ffmpeg.wasm (self-hosted under `/ffmpeg`, ~30 MB, fetched only when a conversion is needed). Anything else is refused. Dependencies re-added for this: `@ffmpeg/ffmpeg` and `@ffmpeg/core`. The CSP gains `'wasm-unsafe-eval'` for it, and nothing else. Each song requires a license from the allowed list, a license link, a source link and a rights confirmation; the export self-verifies with the same `verifyManifest` listeners use, so an invalid entry cannot ship.
 - **Packaging:** torrent named `<sha256>.m4a`, rebuilt at export time with the _current_ hosting address so the web-seed URL inside the torrent is right. `seq` is always greater than any previously exported value (anti-rollback for subscribers).
 - **Output:** plain files via the File System Access API (Chromium) or individual downloads. Pointing it at `apps/web/public` makes the app host its own audio as a web seed; that is fine for a small catalog but is bound by the host's bandwidth, so larger libraries should use an object store or CDN (set the audio address).
 - **Continuing:** "Load" fetches a published catalog and accepts it only if signed by the imported key. Audio for such songs is not re-exported unless it is still in the browser.
@@ -290,3 +290,89 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - _Learning from the whole catalog's popularity._ Only the sharer count is used, and only as a small tie-breaker.
 
 **Limits.** With a small library there is little to suggest, and a new listener sees only the swarm's popular songs. Tags are only as good as the files' tags: songs with no artist teach the profile nothing about taste.
+
+## 0030: Keep the original quality (no lossy re-encoding)
+
+**Question.** Converting every upload to AAC 128 kbps (0001) lowered the quality of lossless files and re-compressed MP3s. Can a song be shared without losing quality, in every format?
+
+**Decision.** Yes: the bytes the publisher adds are shared untouched whenever every browser can play them, and everything else is converted only to a lossless format.
+
+| Added file    | Shared as          | Quality                                          |
+| ------------- | ------------------ | ------------------------------------------------ |
+| AAC in `.m4a` | `.m4a`, untouched  | unchanged                                        |
+| MP3           | `.mp3`, untouched  | unchanged (never re-encoded)                     |
+| FLAC          | `.flac`, untouched | lossless                                         |
+| ALAC (`.m4a`) | FLAC               | lossless (Chrome cannot play ALAC)               |
+| WAV           | FLAC               | lossless, about half the size                    |
+| Ogg, WebM     | FLAC               | no further loss (Safari cannot play all of them) |
+
+- **Schema.** `AudioFormat` is now `aac | mp3 | flac | opus`. The torrent's file name is `<sha256>.<ext>` (the extension picks the Content-Type for the service-worker stream and the web seed). Old entries are `aac`, and `aac` keeps `.m4a`, so existing infohashes do not change. Manifest validation accepts the new formats and bitrates up to 10 000 kbps (hi-res FLAC).
+- **Detection** is by header, never by file name (`planFor` in `lib/publisher/sniff.ts`). ALAC is found by the `alac` sample entry inside the `.m4a`.
+- **Verified.** ALAC to FLAC and WAV to FLAC decode to identical samples (24-bit, 96 kHz, hashed with ffmpeg); E2E proves FLAC and MP3 are stored byte for byte and ALAC and WAV come out as FLAC.
+
+**Trade-offs.** FLAC is about 5-10 times larger than 128 kbps AAC (roughly 25-40 MB a track): downloads take longer, fewer songs fit under the cache cap, and mobile data use goes up. The 100 MB per-file limit is unchanged. Files shared untouched keep their tags (artist, comments, embedded cover), where conversion used to strip them: the person adding a song should know that.
+
+**Not verified.** Firefox and Safari playback of FLAC (the format table says they support it; only Chromium was run). The in-browser converter's output was checked with native ffmpeg, which is the same code as the wasm build but not the same binary.
+
+## 0031: An Android app with the React Native CLI, HTTP-first
+
+**Question.** Can Swarmplay have a native Android app built with the React Native CLI, using "the same backend" and the same UI?
+
+**Decision.** Yes, in `apps/mobile`, with one honest correction: there is no backend or API to reuse. The "backend" is the signed catalog, the hosted audio (web seed) and the shared logic in `packages/core`, and the phone uses all three. Version 1 is **HTTP-first**: it plays songs from the hosted copy and saves them offline, and does not yet share songs device to device.
+
+- **Same rules, shared code.** Catalog verification, `CacheManager` and search come from `packages/core` (search moved there from the web app for this). The phone follows CLAUDE.md rules 4 and 5 like the web app: a catalog is accepted only if signed by the pinned key, older catalogs are refused (rollback), the saved copy is re-verified on every start, space is reserved through `CacheManager` before a download, and a file whose SHA-256 or size does not match is deleted.
+- **The key is pinned in the app** (`src/config.ts`), not read from the website's `channel.json`: the phone has no origin to trust, and a compromised site cannot swap the key. Changing the channel key needs an app update.
+- **Web Crypto on Hermes.** React Native's engine has no `crypto.subtle`. A small shim implements only what core needs to _read_ (SHA-256, Ed25519 verify) with @noble, and refuses everything else. Tests sign a catalog with real Web Crypto and verify it through the shim.
+- **Same look.** The web's dark theme tokens, the same 30 SVG icons (ported path for path), the cover gradient formula, the floating glass tab bar and player bar. React Native 0.88 draws CSS gradients and box shadows natively, so no extra UI libraries.
+- **Audio: react-native-video, not react-native-track-player.** Track-player (last release March 2026) is written for React Native's old architecture: on 0.88 it failed to compile, then failed to load (its methods return a coroutine `Job`, which the new architecture reads as synchronous), then crashed through `ReactNativeHost` and Android 14's foreground-service rules. Patching further would have meant maintaining a fork. react-native-video (maintained, Media3/ExoPlayer) plays the https web seed or a saved file, in the background, with notification controls; the queue lives in a small JS store, and one hidden player sits in the app root like the web's `<audio>`.
+- **Monorepo wiring.** Metro watches `packages/core` and the pnpm store; Jest transforms pnpm's `.pnpm` paths; Gradle needs `@react-native/gradle-plugin`, `@react-native/codegen` and `hermes-compiler` listed in the app (pnpm only links direct dependencies); the root lint rules cover the app (the template's own eslint 8 / prettier 2 setup was removed).
+
+**Options considered.** A Capacitor wrapper would have kept WebTorrent/WebRTC and the exact UI for little work, but it is a web view, not the React Native app that was asked for. Full P2P in React Native from the start needs `react-native-webrtc` and a torrent implementation that has no proven React Native port; it is the next phase, not the first.
+
+**Verified.** 31 Jest tests (shim against real Web Crypto, catalog rules, offline saving with the real CacheManager, queue rules, app shell). A release APK built with Java 17 and the Android SDK, installed on an Android 16 emulator: it starts, fetches the live channel from swarmplay.vercel.app, verifies the signature on the device and shows Home, Search, Offline and Settings.
+**Not verified.** Playing and saving a real song (the live channel has no hosted songs), notification and lock-screen controls, a physical phone.
+
+**Not done yet.** Device-to-device sharing (since added, see 0032), the public swarm, WebTorrent, publishing, embedded cover pictures, iOS. With today's channel (no hosted songs) the phone shows an empty catalog; songs that exist only peer-to-peer show as "not hosted yet".
+
+## 0032: Nearby on the phone, and the web app's look
+
+**Question.** The phone app (0031) looked plainer than the web app and had no Nearby. Can it match the web's look, and join the same Nearby lobby as browsers?
+
+**Decision.** Yes to both.
+
+- **Look.** The web's colour field (four blurred lights), liquid glass (sheen, bright top rim, soft shadow), the top bar, the five phone tabs (Home, Search, My music, Nearby, Settings), Home's greeting and shelves (Liked songs, Recently played and core's on-device suggestions with their honest reason line), the "Browse all" licence tiles, hearts, a song page and an always-visible player bar. React Native 0.88 draws gradients and inset shadows natively; the one thing it cannot do without a native library is the web's backdrop blur, so the glass is slightly more opaque instead. The phone keeps the same listening record as the web (a play counts after ~30 s of real audio, leaving early by choice is a skip), so suggestions follow the same rules.
+- **Nearby, same protocol as the web.** The phone runs trystero (the web's version) over react-native-webrtc: the same app id, Nostr relays, room names and actions as the web's torrent-free path, so phones and browsers on one network meet in one room. The lobby logic is core's (`LobbyNode`, `RtcWire`, room from a hash of the public address). The web also meets peers through torrent trackers; the phone uses only the relay path, which browsers already support.
+- **What trystero needed.** SHA-1 and AES-GCM (16-byte IV) were added to the crypto shim (@noble/ciphers, @noble/hashes), secure random numbers come from react-native-get-random-values, and two browser-only globals get stand-ins (`addEventListener` as a no-op, a UTF-8 `TextDecoder`). Tests prove AES-GCM output is byte-identical to real Web Crypto in both directions and that tampered messages are rejected.
+- **Same safety rules.** Catalogs heard nearby are trust-on-first-use, verified, limited (50 people, 300 songs each), rollback-safe, blockable, and filtered by the channel's blocklist. A song fetched from a peer is kept only if its SHA-256 and size match, through CacheManager (as an evictable played song); blocked songs are never fetched or shared. Songs on the phone are offered back to the lobby while it is joined.
+
+**Verified on an Android 16 emulator with the web app in a browser on the same Mac:** both joined the same room (`cf42bd`), connected directly, the browser's signed catalog reached the phone, and tapping the song fetched it from the browser over WebRTC, verified it and played it. 47 Jest tests cover the shim, catalog intake, peer saving, base64 and the STUN address parser.
+
+**Limits.** In the emulator a direct connection took minutes (the emulator sits behind its own private network and cannot resolve Chromium's mDNS `.local` addresses); real phones on real wifi are expected to connect faster but were not tested. The web only shares while its tab is visible or playing, so a background browser tab will not send songs (seen during testing). Sharing from the phone (adding your own files) is the next phase; the phone only re-shares songs it already holds. Not tested on a physical phone.
+
+## 0033: Shared cloud storage in ButterDB
+
+**Question.** Channel songs only play if a peer or the web host has them. Can one common store give every listener (web, Android, iPhone) a guaranteed source, for free, without adding a server, accounts or a database?
+
+**Decision.** Yes: a single ButterDB bucket (S3-compatible, bytes kept in the owner's Telegram account) holds the channel's songs and `.torrent` files, readable by anyone over https. Full plan: `docs/cloud-storage-butterdb.md`; setup: `docs/guide/cloud-storage.md`.
+
+- **Publisher-only writes.** `pnpm catalog:push-butterdb` uploads `<sha256>.<ext>` and `<sha256>.<ext>.torrent`, then re-signs the catalog. The key lives in `~/.swarmplay/butterdb.json` (outside the repo, must be mode 0600). Tracks without a license and source are refused (rule 1).
+- **No app changes.** The catalog's `webSeedUrl`/`torrentUrl` now point at the bucket; apps already fetch cache, then peers, then web seed, and verify SHA-256 (rule 5), so a damaged or swapped object is never played.
+- **No new dependency.** SigV4 on Web Crypto (`packages/core/src/s3`), tested against Amazon's published vectors. The client is publisher-side only: no secret reaches a browser or phone (rule 3).
+- **Content-addressed names** make re-runs skip stored files and make overwriting an existing song impossible. Rebuilding a `.torrent` with the new web seed URL keeps the infohash (it covers only the pieces); the command aborts if it ever changes.
+- **Trade-offs.** The store is only up while the owner's machine and tunnel are; then songs fall back to peers and offline copies. One Telegram account serves everyone, so heavy use may be rate-limited (the same command can target R2 instead). ButterDB is beta: keep the original files.
+
+## 0034: Local publisher dashboard
+
+**Question.** The ButterDB admin app cannot open our S3 server's bucket (it only opens projects it made itself and has no S3 listener or access keys). How does the publisher see and manage the shared song store without putting a key in a browser or adding server code to the deployed app?
+
+**Decision.** A small local web page, `pnpm dashboard` (`apps/seeder/src/dashboard/`), served only on `127.0.0.1:3200`. Plan: `docs/publisher-dashboard.md`.
+
+- **Screens:** Songs (bucket joined with `seed.json` and the signed catalog, with a state per song and a play button), Add song (upload and sign), Health (ButterDB, public address, CORS, storage, last signing), Takedown (blocklist, optional delete).
+- **Keys stay server-side.** The page never receives the ButterDB key or the channel key. The deployed web app gains no server code, so rule 3 and the no-server design are unchanged.
+- **Access control.** Loopback bind, `Host` allow-list (DNS rebinding), `Origin` check, a random per-run token traded for an HttpOnly SameSite=Strict cookie, and an extra `x-dashboard` header on every change.
+- **One code path.** Signing moved to `catalog-sign.ts` and uploads reuse `pushTrack`, so the dashboard and the commands apply the same license, blocklist, SHA-256 and infohash rules. Page text from the bucket or `seed.json` is set with `textContent`, never HTML.
+- **Takedown.** The blocklist is the real takedown (devices drop the song on their next catalog update). Deleting from the bucket is optional and needs a key with delete permission; the key we issue has read, list and write only, so delete reports a clear error unless you widen it.
+- **No new dependency.** Plain `node:http`, plain HTML and script. Uploads are capped at 150 MB, sent as a raw body with metadata in the query.
+- **Song details come from the file.** Choosing a file pre-fills title, artist, album (from ID3v2, MP4/M4A atoms, FLAC and Ogg Vorbis/Opus tags, read by the dependency-free `packages/core/src/audio-tags.ts`, which treats the file as untrusted and never throws), plus duration and bitrate (from the browser's own audio decoder). Nothing is stored until you press upload; license and source are never guessed from tags.
+- **Add song needs only a file and a source link.** The license is read from the source page (`dashboard/source.ts`): a `rel="license"` link, or a page that names exactly one supported Creative Commons license (4.0 family, CC0, public-domain mark); anything unclear returns nothing and the form asks for the license, so rule 1 still holds. The page is fetched from the publisher's machine only for public https hosts (loopback, private ranges and redirects into them are refused), 10 s, 1 MB.
+- **The source link is optional, the record is not.** Rule 1 still needs every song to say where it came from. With no source link the publisher must tick "This is my own work and I hold the rights"; the song is then recorded with the fixed marker `self:own-work` (core `SELF_SOURCE`, already accepted by the signed catalog and the apps). A real link always wins over the checkbox. `catalog:validate` accepts the marker. The license is still required, and for own work it is picked by hand because there is no page to read it from.
