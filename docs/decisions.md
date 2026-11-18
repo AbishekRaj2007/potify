@@ -348,3 +348,15 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 **Verified on an Android 16 emulator with the web app in a browser on the same Mac:** both joined the same room (`cf42bd`), connected directly, the browser's signed catalog reached the phone, and tapping the song fetched it from the browser over WebRTC, verified it and played it. 47 Jest tests cover the shim, catalog intake, peer saving, base64 and the STUN address parser.
 
 **Limits.** In the emulator a direct connection took minutes (the emulator sits behind its own private network and cannot resolve Chromium's mDNS `.local` addresses); real phones on real wifi are expected to connect faster but were not tested. The web only shares while its tab is visible or playing, so a background browser tab will not send songs (seen during testing). Sharing from the phone (adding your own files) is the next phase; the phone only re-shares songs it already holds. Not tested on a physical phone.
+
+## 0033: Shared cloud storage in ButterDB
+
+**Question.** Channel songs only play if a peer or the web host has them. Can one common store give every listener (web, Android, iPhone) a guaranteed source, for free, without adding a server, accounts or a database?
+
+**Decision.** Yes: a single ButterDB bucket (S3-compatible, bytes kept in the owner's Telegram account) holds the channel's songs and `.torrent` files, readable by anyone over https. Full plan: `docs/cloud-storage-butterdb.md`; setup: `docs/guide/cloud-storage.md`.
+
+- **Publisher-only writes.** `pnpm catalog:push-butterdb` uploads `<sha256>.<ext>` and `<sha256>.<ext>.torrent`, then re-signs the catalog. The key lives in `~/.swarmplay/butterdb.json` (outside the repo, must be mode 0600). Tracks without a license and source are refused (rule 1).
+- **No app changes.** The catalog's `webSeedUrl`/`torrentUrl` now point at the bucket; apps already fetch cache, then peers, then web seed, and verify SHA-256 (rule 5), so a damaged or swapped object is never played.
+- **No new dependency.** SigV4 on Web Crypto (`packages/core/src/s3`), tested against Amazon's published vectors. The client is publisher-side only: no secret reaches a browser or phone (rule 3).
+- **Content-addressed names** make re-runs skip stored files and make overwriting an existing song impossible. Rebuilding a `.torrent` with the new web seed URL keeps the infohash (it covers only the pieces); the command aborts if it ever changes.
+- **Trade-offs.** The store is only up while the owner's machine and tunnel are; then songs fall back to peers and offline copies. One Telegram account serves everyone, so heavy use may be rate-limited (the same command can target R2 instead). ButterDB is beta: keep the original files.
