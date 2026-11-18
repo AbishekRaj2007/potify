@@ -1,5 +1,6 @@
 export * from './types';
 export * from './audio-format';
+export * from './audio-tags';
 export * from './result';
 export * from './hash';
 export * from './settings';
