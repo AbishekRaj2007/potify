@@ -24,6 +24,8 @@
     "catalog:push-butterdb": "pnpm --filter @swarmplay/seeder push-butterdb",
     "catalog:ls-butterdb": "pnpm --filter @swarmplay/seeder ls-butterdb",
     "dashboard": "pnpm --filter @swarmplay/seeder dashboard",
+    "studio": "pnpm --filter @swarmplay/seeder studio",
+    "studio:login": "pnpm --filter @swarmplay/seeder studio-login",
     "catalog:publish": "pnpm catalog:build && pnpm catalog:sign",
     "relay": "pnpm --filter @swarmplay/seeder relay",
     "mobile:release": "pnpm --filter @swarmplay/mobile release"

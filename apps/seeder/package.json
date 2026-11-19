@@ -13,6 +13,8 @@
     "push-butterdb": "tsx src/push-butterdb.ts",
     "ls-butterdb": "tsx src/ls-butterdb.ts",
     "dashboard": "tsx src/dashboard/server.ts",
+    "studio": "tsx src/studio/studio.ts",
+    "studio-login": "tsx src/studio/login.ts",
     "channel": "tsx src/channel.ts",
     "relay": "tsx src/relay.ts"
   },
