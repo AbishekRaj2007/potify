@@ -17,8 +17,8 @@
       "infohash": "f0083c252e1775f9b5be7c2b414d832826f16c1c",
       "sha256": "da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf",
       "sizeBytes": 57939540,
-      "torrentUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf.flac.torrent",
-      "webSeedUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf.flac"
+      "torrentUrl": "https://swarmplay.vercel.app/catalog/torrents/da635c0e958a9bf02ca9f3ce3f6b5a01f4dc8ac086a9b257ac78bb10d2269dcf.flac.torrent",
+      "webSeedUrl": "https://abisheks-macbook-air.tail445425.ts.net:8443/v1/buckets/songs/objects/Vivek%20-%20Radhimaa%20%28From%20_Think%20Indie_%29.flac"
     },
     {
       "id": "e90bfcc9-ad24-48a2-9afe-372b7cca05a3",
@@ -36,8 +36,8 @@
       "infohash": "9e89ab67fc886e010a5247885599942df27ed2a4",
       "sha256": "6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c",
       "sizeBytes": 55134806,
-      "torrentUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c.flac.torrent",
-      "webSeedUrl": "https://abisheks-macbook-air.tail445425.ts.net/songs/6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c.flac"
+      "torrentUrl": "https://swarmplay.vercel.app/catalog/torrents/6848de301dd72f40271e968a6059412461700186c5168e6acef79522ecc5274c.flac.torrent",
+      "webSeedUrl": "https://abisheks-macbook-air.tail445425.ts.net:8443/v1/buckets/songs/objects/1_1_Veezha_Veera_From_OM_Chapter_1_Udhiram_The_Blood_Wood_Tamil.flac"
     }
   ]
 }
