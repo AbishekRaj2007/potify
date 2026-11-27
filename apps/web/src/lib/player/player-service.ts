@@ -9,6 +9,7 @@ import {
   type CatalogTrack,
   type FetchHandle,
   type PlayCounterState,
+  type SleepTimer,
 } from '@swarmplay/core';
 import { isLocalId, resolveLocalFile } from '../music/local-library';
 import { getServices } from '../p2p/services';
@@ -21,6 +22,7 @@ import {
 } from './media-session';
 import { logFeedback } from '../taste/feedback';
 import { logPlay } from './play-log';
+import { SleepController } from './sleep-controller';
 import { currentTrack, nextTrack, patchPlayer, usePlayer } from './store';
 
 /**
@@ -41,8 +43,10 @@ export class PlayerService {
   private playing = false;
   /** Blob URL of the local file being played, revoked when the next track loads. */
   private localUrl: string | null = null;
+  private readonly sleep: SleepController;
 
   constructor(private readonly audio: HTMLAudioElement) {
+    this.sleep = new SleepController(audio, () => this.pause());
     audio.preload = 'auto';
     const on = <K extends keyof HTMLMediaElementEventMap>(ev: K, fn: () => void) =>
       audio.addEventListener(ev, fn);
@@ -52,7 +56,11 @@ export class PlayerService {
     on('waiting', () => this.onWaiting());
     on('timeupdate', () => this.onTimeUpdate());
     on('durationchange', () => this.syncDuration());
-    on('volumechange', () => patchPlayer({ volume: audio.volume, muted: audio.muted }));
+    on('volumechange', () =>
+      patchPlayer(
+        !this.sleep.fading ? { volume: audio.volume, muted: audio.muted } : { muted: audio.muted }, // a sleep fade is not the listener changing the volume
+      ),
+    );
     on('error', () => this.onElementError());
     audio.volume = usePlayer.getState().volume;
     bindMediaSession({
@@ -118,8 +126,13 @@ export class PlayerService {
     this.audio.currentTime = Math.max(0, Math.min(seconds, max || seconds));
   }
   setVolume(v: number): void {
-    this.audio.volume = Math.max(0, Math.min(1, v));
+    const vol = Math.max(0, Math.min(1, v));
+    if (!this.sleep.setVolumeDuringFade(vol)) this.audio.volume = vol;
     if (this.audio.muted && v > 0) this.audio.muted = false;
+  }
+  /** Arm, change or cancel the sleep timer (see core `sleep-timer.ts`). */
+  setSleepTimer(t: SleepTimer): void {
+    this.sleep.set(t);
   }
   toggleMute(): void {
     this.audio.muted = !this.audio.muted;
@@ -323,6 +336,13 @@ export class PlayerService {
   private onEnded(): void {
     this.playing = false;
     setPresenceInputs({ audioPlaying: false });
+    if (this.sleep.onTrackEnded()) {
+      // Sleep timer "end of this song": stay on the finished song instead of advancing.
+      // onPause ignores ended media, so set the status here.
+      patchPlayer({ status: 'paused' });
+      setMediaPlaybackState('paused');
+      return;
+    }
     this.next(true);
   }
   private onWaiting(): void {
@@ -348,6 +368,7 @@ export class PlayerService {
     });
     this.counter = r.state;
     if (r.justCounted) void this.reportPlay();
+    this.sleep.check();
   }
 
   /** ~30 s of real audio happened: count the play (eviction frequency + the local stats log). */

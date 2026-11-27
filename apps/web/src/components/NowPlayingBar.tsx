@@ -5,6 +5,7 @@ import { getPlayer } from '@/lib/player/player-service';
 import { currentTrack, usePlayer } from '@/lib/player/store';
 import { Cover } from './Cover';
 import { HeartButton } from './HeartButton';
+import { SleepTimerButton } from './SleepTimerButton';
 import {
   MuteIcon,
   PauseIcon,
@@ -109,6 +110,10 @@ export function NowPlayingBar() {
           >
             <SkipForwardIcon className="h-5 w-5" />
           </button>
+          {/* Narrow screens hide the right-hand group, so the sleep timer sits here instead. */}
+          <div className="md:hidden">
+            <SleepTimerButton menuUp />
+          </div>
           <button
             className="icon-btn hidden md:grid"
             disabled={idle}
@@ -177,6 +182,7 @@ export function NowPlayingBar() {
         {/* right: queue + volume */}
         <div className="order-3 hidden shrink-0 items-center justify-end gap-1 md:flex">
           {track ? <HeartButton track={track} className="icon-btn" /> : null}
+          <SleepTimerButton />
           <button
             className="icon-btn"
             aria-expanded={s.queueOpen}
