@@ -44,8 +44,6 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_DEBUG_PANEL: '1',
         NEXT_PUBLIC_NOSTR_RELAYS: 'ws://localhost:8001',
-        // Every peer runs on this machine, so no public STUN: waiting on outside servers made timing tests flaky.
-        NEXT_PUBLIC_STUN_URLS: '',
       },
       port: 3100,
       reuseExistingServer: true,

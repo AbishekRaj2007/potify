@@ -12,9 +12,11 @@ import type { WtClient, WtConstructor } from './wt-types';
 
 let clientPromise: Promise<WtClient> | null = null;
 
-/** STUN (public servers unless NEXT_PUBLIC_STUN_URLS says otherwise); TURN credentials are fetched from our server (short-lived, see /api/turn) when TURN is configured. */
+/** STUN always; TURN credentials are fetched from our server (short-lived, see /api/turn) when TURN is configured. */
 export async function iceServers(): Promise<RTCIceServer[]> {
-  const servers: RTCIceServer[] = publicEnv.stunUrls.length ? [{ urls: publicEnv.stunUrls }] : [];
+  const servers: RTCIceServer[] = [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:global.stun.twilio.com:3478'] },
+  ];
   if (publicEnv.turnUrl) {
     try {
       const res = await fetch('/api/turn', { cache: 'no-store' });
