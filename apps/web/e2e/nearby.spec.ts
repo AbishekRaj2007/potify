@@ -31,6 +31,9 @@ test('two devices on one network share a song through the lobby; another network
   await expect(alice.getByText('Nearby Tone · Alice Band')).toBeVisible(); // title and artist were read from the file
 
   // Next time there is no question at all: picking files starts sharing straight away (this one is a duplicate).
+  // Wait until the first share has fully finished: the picker is disabled meanwhile, and files put into it then
+  // (only a test can) are dropped. The "Sharing" status above also matches the in-progress message.
+  await expect(alice.locator('#nearby-file')).toBeEnabled();
   await alice.locator('#nearby-file').setInputFiles(NEARBY);
   await expect(alice.locator('p[role=alert]')).toContainText(/already in your catalog/i);
   await expect(alice.getByLabel(/I have the right to share/)).toHaveCount(0);
