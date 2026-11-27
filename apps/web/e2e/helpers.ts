@@ -22,8 +22,6 @@ export async function startSeeder(): Promise<() => Promise<void>> {
         SEED_JSON: join(root, '.e2e', 'seed.json'),
         LIBRARY_DIR: join(root, '.e2e', 'audio'),
         TORRENTS_DIR: join(root, '.e2e', 'torrents'),
-        // Same as the browser build (playwright.config): every peer is on this machine, so no public STUN.
-        STUN_URLS: '',
       },
     },
   );

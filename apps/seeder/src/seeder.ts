@@ -25,16 +25,6 @@ export class Seeder {
         lsd: false,
         natUpnp: false,
         natPmp: false,
-        // Only when STUN_URLS is set; otherwise WebTorrent's defaults (public STUN servers) apply as before.
-        ...(cfg.stunUrls
-          ? {
-              tracker: {
-                rtcConfig: {
-                  iceServers: cfg.stunUrls.length ? [{ urls: cfg.stunUrls }] : [],
-                },
-              },
-            }
-          : {}),
       });
     this.client.on('error', (err) => console.error('[seeder] client error', err));
   }
