@@ -13,7 +13,16 @@ const work = join(root, '.e2e');
 const pub = join(root, 'apps', 'web', 'public');
 const TITLES = ['E2E Tone One', 'E2E Tone Two', 'E2E Tone Three'];
 const run = (cmd, args, env = {}) => {
-  const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } });
+  // On Windows `pnpm` is a .cmd file, which Node only runs through a shell. Only pnpm gets one: the ffmpeg
+  // calls pass file names with spaces, which a shell would split. (pnpm's arguments here have no spaces, so
+  // they are passed as one command line, the form Node expects with a shell.)
+  const shell = process.platform === 'win32' && cmd === 'pnpm';
+  const r = spawnSync(shell ? [cmd, ...args].join(' ') : cmd, shell ? [] : args, {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, ...env },
+    shell,
+  });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed`);
 };
 const fixtureEnv = {

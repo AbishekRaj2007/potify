@@ -1,22 +1,30 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 
 const root = join(__dirname, '..', '..', '..');
+const isWindows = process.platform === 'win32';
 
 /** Start the real always-on seeder as a child process and wait until it is seeding the catalog. */
 export async function startSeeder(): Promise<() => Promise<void>> {
-  const child: ChildProcess = spawn('pnpm', ['--filter', '@swarmplay/seeder', 'start'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true,
-    // Serve the fixture library that e2e/fixtures.mjs built (not the real catalog).
-    env: {
-      ...process.env,
-      SEED_JSON: join(root, '.e2e', 'seed.json'),
-      LIBRARY_DIR: join(root, '.e2e', 'audio'),
-      TORRENTS_DIR: join(root, '.e2e', 'torrents'),
+  const args = ['--filter', '@swarmplay/seeder', 'start'];
+  // `pnpm` is a .cmd file on Windows, which Node only runs through a shell (given as one command line).
+  const child: ChildProcess = spawn(
+    isWindows ? `pnpm ${args.join(' ')}` : 'pnpm',
+    isWindows ? [] : args,
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: !isWindows, // its own process group, so stopping it reaches pnpm -> tsx -> node
+      shell: isWindows,
+      // Serve the fixture library that e2e/fixtures.mjs built (not the real catalog).
+      env: {
+        ...process.env,
+        SEED_JSON: join(root, '.e2e', 'seed.json'),
+        LIBRARY_DIR: join(root, '.e2e', 'audio'),
+        TORRENTS_DIR: join(root, '.e2e', 'torrents'),
+      },
     },
-  });
+  );
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('seeder did not start in time')), 60_000);
     child.stdout?.on('data', (d: Buffer) => {
@@ -29,12 +37,16 @@ export async function startSeeder(): Promise<() => Promise<void>> {
     child.on('exit', (c) => reject(new Error(`seeder exited early (${c})`)));
   });
   return async () => {
-    if (child.pid) {
-      try {
-        process.kill(-child.pid, 'SIGTERM'); // the whole process group (pnpm -> tsx -> node)
-      } catch {
-        // already gone
-      }
+    if (!child.pid) return;
+    if (isWindows) {
+      // Windows has no process groups to signal; taskkill /T stops the process and everything it started.
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      return;
+    }
+    try {
+      process.kill(-child.pid, 'SIGTERM'); // the whole process group (pnpm -> tsx -> node)
+    } catch {
+      // already gone
     }
   };
 }
