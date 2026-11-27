@@ -386,3 +386,18 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - **Not re-implementing storage.** Building Telegram storage into Swarmplay would duplicate ButterDB's engine and add a large dependency; orchestrating the existing `butterdbd` gives the same experience with no new dependency.
 - **Never touch what it did not start.** A ButterDB already running (by hand or by launchd) is left alone; the installer refuses while a hand-started copy holds the data-directory lock.
 - **Limits.** Songs still need this Mac on for first plays; listeners need nothing but the site or the phone app. The dashboard was refactored into `startDashboard()` so both commands share it.
+
+## 0036: Sleep timer
+
+**Question.** Can a listener say "stop playing in 30 minutes" or "stop after this song", like a phone's music app?
+
+**Decision.** Yes: a moon button in the player bar (and on the song page, because phones hide the bar's right-hand controls) with 15/30/45/60 minutes, "End of this song" and "Off".
+
+- **Pure logic in core** (`packages/core/src/sleep-timer.ts`): `checkSleep(timer, now)` answers `none`, `fade` (with a volume factor) or `stop`; property-tested so the factor stays in 0..1, never rises over time, and the stop fires exactly at the end time. The web app's `SleepController` (`lib/player/sleep-controller.ts`) only applies the answer to the `<audio>` element, keeping `PlayerService` readable.
+- **Wall-clock end time, not a countdown.** The timer stores `endsAt`. A countdown kept by `setInterval` drifts and stalls in throttled background tabs; comparing with `Date.now()` is right whenever it is checked. It is checked on every `timeupdate` (about 4 times a second while playing) and once a second otherwise.
+- **The clock runs while paused**, as on phones: the timer means "stop by 23:30", not "30 more minutes of audio". If playback is already paused when it runs out, it is cleared quietly.
+- **Fade out over the last 10 s** on a squared curve (a linear fade sounds like nothing happens and then a drop). The fade lowers the element's volume without changing the stored volume, so the slider does not sink, and the volume is put back when playback stops or the timer is cancelled. Moving the slider during a fade sets the level the fade scales from.
+- **"End of this song"** stops when a song ends by itself instead of advancing; it stays on the finished song. It survives manual skips (it means "the song that is playing when it ends"). Both kinds are one-shot and say so with a short notice.
+- **Not persisted.** A reload stops the audio anyway, so a timer that survived it would only surprise.
+
+**Not done.** The Android app (it has its own player; the same core module can be reused), a custom duration, and a gentle fade for "End of this song" (the song's own ending is usually fade enough).
