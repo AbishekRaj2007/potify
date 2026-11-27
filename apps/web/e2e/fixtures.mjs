@@ -269,7 +269,20 @@ function teardown() {
   // Put the real signed catalog back (empty or not), if the publisher has a key.
   if (existsSync(join(root, 'catalog', 'channel.key.json')))
     run('pnpm', ['--filter', '@swarmplay/seeder', 'channel', 'sign']);
-  else rmSync(join(pub, 'catalog'), { recursive: true, force: true });
+  else restoreCommittedCatalog();
+}
+
+/**
+ * Without the key (CI, contributors), restore the catalog that is committed to git. Deleting the folder, as this
+ * used to, removed the real songs' catalog from a contributor's checkout, one commit away from taking it off the
+ * live site. If git cannot restore it (no catalog committed, or not a git checkout), remove the test catalog.
+ */
+function restoreCommittedCatalog() {
+  const r = spawnSync('git', ['checkout', '--', 'apps/web/public/catalog'], {
+    cwd: root,
+    stdio: 'ignore',
+  });
+  if (r.status !== 0) rmSync(join(pub, 'catalog'), { recursive: true, force: true });
 }
 
 const cmd = process.argv[2];
