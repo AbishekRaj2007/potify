@@ -85,6 +85,8 @@ pnpm catalog:validate       # check every track has license + source (also runs 
 pnpm catalog:push-butterdb  # upload songs + .torrent files to the shared ButterDB bucket, repoint the catalog, re-sign (docs/guide/cloud-storage.md)
 pnpm catalog:ls-butterdb    # list what is stored in the ButterDB bucket (read-only)
 pnpm dashboard              # local publisher dashboard on 127.0.0.1:3200 (songs, add, health, takedown)
+pnpm studio                 # one command: start/reuse ButterDB, check the Tailscale Funnel, open the dashboard
+pnpm studio:login install   # start ButterDB at every login (launchd agent); also: uninstall, status
 pnpm --filter @swarmplay/mobile android   # Android app (React Native): build + install debug (needs Java 17 + Android SDK)
 pnpm --filter @swarmplay/mobile test      # Android app unit tests (Jest)
 pnpm mobile:release -- --base-url https://… # signed release APKs + android-latest.json (needs the release key, docs/release.md)

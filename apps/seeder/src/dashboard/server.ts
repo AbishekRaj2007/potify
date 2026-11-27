@@ -15,6 +15,7 @@ import { checkHealth, readCatalog } from './health';
 import { joinSongs } from './songs';
 import { licenseFromSource } from './source';
 import { PAGE } from './ui';
+import { isMain } from '../is-main';
 
 const PORT = Number(process.env.DASHBOARD_PORT ?? 3200);
 const MAX_UPLOAD = 150 * 1024 * 1024;
@@ -42,7 +43,14 @@ async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-function main(): void {
+export interface RunningDashboard {
+  /** The one-time link (contains the token) to open the dashboard. */
+  url: string;
+  close: () => Promise<void>;
+}
+
+/** Start the dashboard on 127.0.0.1. Used by `pnpm dashboard` and by `pnpm studio`. */
+export function startDashboard(port: number = PORT): Promise<RunningDashboard> {
   const cfg = loadConfig();
   const b = loadButterConfig();
   const ctx: DashCtx = {
@@ -73,10 +81,10 @@ function main(): void {
   const server = createServer((req, res) => {
     void (async () => {
       try {
-        if (!hostAllowed(req.headers.host, PORT)) return send(res, 400, { error: 'bad host' });
-        if (!originAllowed(req.headers.origin, PORT))
+        if (!hostAllowed(req.headers.host, port)) return send(res, 400, { error: 'bad host' });
+        if (!originAllowed(req.headers.origin, port))
           return send(res, 403, { error: 'bad origin' });
-        const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
+        const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
 
         // First visit: the printed link carries the token; trade it for a cookie and drop it from the URL.
         if (url.searchParams.has('token')) {
@@ -166,10 +174,33 @@ function main(): void {
     })();
   });
 
-  server.listen(PORT, '127.0.0.1', () => {
-    console.log(`Swarmplay dashboard (this Mac only): http://127.0.0.1:${PORT}/?token=${token}`);
-    console.log('Open that link once; Ctrl-C stops the dashboard.');
+  return new Promise((resolve, reject) => {
+    server.once('error', (e: NodeJS.ErrnoException) =>
+      reject(
+        e.code === 'EADDRINUSE'
+          ? new Error(
+              `Port ${port} is busy: is the dashboard already running? (set DASHBOARD_PORT to use another)`,
+            )
+          : e,
+      ),
+    );
+    server.listen(port, '127.0.0.1', () =>
+      resolve({
+        url: `http://127.0.0.1:${port}/?token=${token}`,
+        close: () => new Promise<void>((done) => server.close(() => done())),
+      }),
+    );
   });
 }
 
-main();
+if (isMain(import.meta.url)) {
+  startDashboard()
+    .then((d) => {
+      console.log(`Swarmplay dashboard (this Mac only): ${d.url}`);
+      console.log('Open that link once; Ctrl-C stops the dashboard.');
+    })
+    .catch((e: unknown) => {
+      console.error(e instanceof Error ? e.message : e);
+      process.exit(1);
+    });
+}

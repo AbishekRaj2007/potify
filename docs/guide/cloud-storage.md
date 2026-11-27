@@ -62,3 +62,22 @@ pnpm dashboard
 
 Open the link it prints (it contains a one-time token). It works only on this Mac and needs ButterDB and the tunnel to be on.
 To list the bucket in the terminal instead: `pnpm catalog:ls-butterdb`.
+
+## 7. One command for everything
+
+```bash
+pnpm studio
+```
+
+It reuses ButterDB if it is running (or starts it and waits until it answers), makes sure the Tailscale Funnel is on,
+then starts the dashboard and opens it. Ctrl-C stops only what it started; the Funnel stays on. Add `--no-open` to skip
+opening the browser. Paths can be changed with `BUTTERDBD_BIN`, `BUTTERDB_CONFIG` and `TAILSCALE_BIN`.
+
+To have ButterDB start whenever you log in (and restart if it stops):
+
+```bash
+pnpm studio:login install
+```
+
+Stop any ButterDB you started by hand first. `pnpm studio:login status` shows the state; `pnpm studio:login uninstall`
+removes it. The log is `~/.swarmplay/logs/butterdbd.log`.
