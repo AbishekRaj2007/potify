@@ -39,8 +39,12 @@ export default defineConfig({
     },
     // A PRODUCTION build: offline/PWA behavior must be tested the way users get it (the dev server's HMR socket breaks offline pages).
     {
-      command:
-        'node e2e/fixtures.mjs setup && NEXT_PUBLIC_DEBUG_PANEL=1 NEXT_PUBLIC_NOSTR_RELAYS=ws://localhost:8001 pnpm build && pnpm start',
+      command: 'node e2e/fixtures.mjs setup && pnpm build && pnpm start',
+      // Set here rather than as `VAR=1 cmd` in the command, which Windows' cmd.exe cannot run.
+      env: {
+        NEXT_PUBLIC_DEBUG_PANEL: '1',
+        NEXT_PUBLIC_NOSTR_RELAYS: 'ws://localhost:8001',
+      },
       port: 3100,
       reuseExistingServer: true,
       timeout: 240_000,

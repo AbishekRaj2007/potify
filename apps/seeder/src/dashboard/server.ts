@@ -15,6 +15,7 @@ import { checkHealth, readCatalog } from './health';
 import { joinSongs } from './songs';
 import { licenseFromSource } from './source';
 import { PAGE } from './ui';
+import { isMain } from '../is-main';
 
 const PORT = Number(process.env.DASHBOARD_PORT ?? 3200);
 const MAX_UPLOAD = 150 * 1024 * 1024;
@@ -192,7 +193,7 @@ export function startDashboard(port: number = PORT): Promise<RunningDashboard> {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   startDashboard()
     .then((d) => {
       console.log(`Swarmplay dashboard (this Mac only): ${d.url}`);
