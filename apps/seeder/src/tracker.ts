@@ -4,6 +4,7 @@
  * In production use public WSS trackers first and run your own later (plan.md section 10).
  */
 import { Server } from 'bittorrent-tracker';
+import { isMain } from './is-main';
 
 export function startTracker(port = 8000): Promise<Server> {
   const server = new Server({ udp: false, http: true, ws: true, stats: false });
@@ -12,7 +13,7 @@ export function startTracker(port = 8000): Promise<Server> {
   return new Promise((resolve) => server.listen(port, '0.0.0.0', () => resolve(server)));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const port = Number(process.env.TRACKER_PORT ?? 8000);
   startTracker(port).then(() => console.log(`[tracker] ws+http listening on :${port}`));
 }

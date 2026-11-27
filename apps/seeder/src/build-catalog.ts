@@ -16,6 +16,7 @@ import parseTorrent from 'parse-torrent';
 import { sha256Hex } from '@swarmplay/core';
 import { loadConfig } from './config';
 import { readSeed } from './seed-file';
+import { isMain } from './is-main';
 
 const PIECE_LENGTH = 64 * 1024;
 
@@ -71,7 +72,7 @@ async function main(): Promise<void> {
   console.log(`\nupdated ${cfg.seedJson}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);

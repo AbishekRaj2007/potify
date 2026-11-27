@@ -5,6 +5,7 @@
  * not checked: this is a signalling mailbox for tests, never a production relay.
  */
 import { WebSocketServer, type WebSocket } from 'ws';
+import { isMain } from './is-main';
 
 interface Filter {
   kinds?: number[];
@@ -56,7 +57,7 @@ export function startRelay(port = 8001): Promise<WebSocketServer> {
   return new Promise((resolve) => wss.on('listening', () => resolve(wss)));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const port = Number(process.env.RELAY_PORT ?? 8001);
   startRelay(port).then(() => console.log(`[relay] nostr relay listening on :${port}`));
 }
