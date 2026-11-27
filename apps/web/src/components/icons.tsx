@@ -174,3 +174,8 @@ export const FlagIcon = (p: P) => (
     <path d="M5 2h2v2h12.5l-2 5 2 5H7v8H5zm2 4v6h9.4l-1.2-3 1.2-3z" />
   </svg>
 );
+export const MoonIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" />
+  </svg>
+);

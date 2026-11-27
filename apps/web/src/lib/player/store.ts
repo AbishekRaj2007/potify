@@ -1,6 +1,6 @@
 'use client';
 import { create } from 'zustand';
-import { queue as q, type CatalogTrack } from '@swarmplay/core';
+import { queue as q, sleepOff, type CatalogTrack, type SleepTimer } from '@swarmplay/core';
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
@@ -16,6 +16,8 @@ export interface PlayerState {
   error: string | null;
   transport: 'cache' | 'rtc' | 'swarm' | 'http' | null;
   queueOpen: boolean;
+  /** Not persisted: a reload stops the audio anyway, so a timer surviving it would only surprise. */
+  sleep: SleepTimer;
 }
 
 export const usePlayer = create<PlayerState>(() => ({
@@ -29,6 +31,7 @@ export const usePlayer = create<PlayerState>(() => ({
   error: null,
   transport: null,
   queueOpen: false,
+  sleep: sleepOff(),
 }));
 
 export const currentTrack = (s: PlayerState): CatalogTrack | null => {
