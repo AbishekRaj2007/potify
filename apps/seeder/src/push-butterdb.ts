@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import parseTorrent from 'parse-torrent';
-import { S3Client, sha256Hex } from '@swarmplay/core';
+import { S3Client, sha256Hex, webSeedUrls } from '@swarmplay/core';
 import { makeTorrent } from './build-catalog';
 import { signCatalog } from './catalog-sign';
 import { loadConfig } from './config';
@@ -107,7 +107,10 @@ export async function pushTrack(
 
   // Rebuild the .torrent so its BEP-19 web seed points at the shared store. The infohash covers only the
   // file's pieces, so it must not change; if it does, something is badly wrong.
-  const torrent = await makeTorrent(filePath, { trackers, webSeedUrl });
+  const torrent = await makeTorrent(filePath, {
+    trackers,
+    webSeedUrls: webSeedUrls({ webSeedUrl, mirrors: t.mirrors }),
+  });
   const parsed = await parseTorrent(torrent);
   if (t.infohash && parsed.infoHash !== t.infohash)
     throw new Error(

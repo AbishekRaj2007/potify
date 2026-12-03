@@ -228,6 +228,52 @@ describe('swarm integration (real WebTorrent)', () => {
     expect((await h.done).verified).toBe(true);
   });
 
+  it('mirrors: the .torrent lists every source, keeps its infohash, and a dead first web seed is survived', async () => {
+    const dead = 'http://127.0.0.1:1/song.bin';
+    const multi = await makeTorrent(file, {
+      trackers: [announce],
+      webSeedUrls: [dead, webseedUrl],
+    });
+    const parsed = await parseTorrent(multi);
+    expect(parsed.infoHash).toBe(infohash); // url-list is outside the info dict
+    expect(parsed.urlList).toEqual([dead, webseedUrl]);
+    const fetcher = new TrackFetcher({
+      cache: memoryCache(),
+      swarm: createNodeSwarmTransport({
+        client: mkClient(),
+        loadTorrent: async () => multi,
+        trackers: [announce],
+      }),
+      isBlocked: () => false,
+      sha256: sha256Hex,
+      swarmReadyTimeoutMs: 15_000,
+    });
+    const report = await (
+      await fetcher.fetch({ ...track, webSeedUrl: dead, mirrors: [webseedUrl] })
+    ).done;
+    expect(report.verified).toBe(true);
+    expect(report.sourceMix.webseed).toBeGreaterThan(0);
+  });
+
+  it('mirrors over plain HTTP: skips a dead primary and a mirror serving the wrong bytes', async () => {
+    const fetcher = new TrackFetcher({
+      cache: memoryCache(),
+      http: createHttpTransport(fetch, { probeTimeoutMs: 1000 }),
+      isBlocked: () => false,
+      sha256: sha256Hex,
+    });
+    const h = await fetcher.fetch({
+      ...track,
+      webSeedUrl: 'http://127.0.0.1:1/song.bin',
+      mirrors: [corruptUrl, webseedUrl],
+    });
+    expect(h.transport).toBe('http');
+    expect(h.src).toBe(corruptUrl); // first source that answered
+    const r = await h.done;
+    expect(r.verified).toBe(true);
+    expect(r.integrityRetries).toBe(1); // the corrupt mirror was excluded, the good one verified
+  });
+
   it('a corrupted web seed is detected by piece hashes and never completes', async () => {
     const badTorrent = await makeTorrent(file, { trackers: [announce], webSeedUrl: corruptUrl });
     const c = mkClient();
