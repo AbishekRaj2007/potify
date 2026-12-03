@@ -19,6 +19,7 @@ import { makeTorrent } from './build-catalog';
 import { signCatalog } from './catalog-sign';
 import { loadConfig } from './config';
 import { readSeed, type SeedTrack } from './seed-file';
+import { isMain } from './is-main';
 
 export interface ButterConfig {
   endpoint: string;
@@ -167,7 +168,7 @@ async function main(): Promise<void> {
   await signCatalog();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);

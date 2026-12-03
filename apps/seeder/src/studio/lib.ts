@@ -4,7 +4,11 @@
  * anything it did not start.
  */
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+// The studio drives macOS tools (launchd, Tailscale.app), so its paths are always POSIX, even when the code
+// (or its tests) run elsewhere; `path.join` would write backslashes on Windows.
+import { posix } from 'node:path';
+
+const { join } = posix;
 
 export interface StudioPaths {
   butterdbdBin: string;

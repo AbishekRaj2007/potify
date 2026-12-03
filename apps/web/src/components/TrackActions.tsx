@@ -10,6 +10,7 @@ import { currentTrack, usePlayer } from '@/lib/player/store';
 import { useNotices } from '@/lib/presence/network-store';
 import { AvailabilityBadge } from './AvailabilityBadge';
 import { HeartButton } from './HeartButton';
+import { SleepTimerButton } from './SleepTimerButton';
 import { CheckIcon, DownloadIcon, FlagIcon, PauseIcon, PlayIcon, PlusIcon } from './icons';
 import { notifyCacheChanged, useLocalTracks } from './use-local-tracks';
 
@@ -87,6 +88,8 @@ export function TrackActions({ track }: { track: CatalogTrack }) {
         >
           <PlusIcon className="h-7 w-7" />
         </button>
+        {/* Also here, not only in the player bar: on phones the bar hides its right-hand controls. */}
+        <SleepTimerButton className={iconBtn} iconClass="h-6 w-6" />
         {reportUrl ? (
           <a
             className={iconBtn}

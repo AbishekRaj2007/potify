@@ -36,6 +36,17 @@ test('queue: next/prev, shuffle and keyboard shortcuts work', async ({ page }) =
   await expect(nowPlaying(page)).toContainText('E2E Tone One');
   await page.getByRole('button', { name: /^Next/ }).click();
   await expect(nowPlaying(page)).toContainText('E2E Tone Two');
+  // Previous goes back only within the first 3 s of a song (later it restarts the song). A slow CI runner can be
+  // past 3 s by the time the click lands, so pin the position: wait until Tone Two plays, pause it, rewind to 0.
+  await page.waitForFunction(() => {
+    const a = document.querySelector('audio');
+    return !!a && !a.paused && a.currentTime > 0.3;
+  });
+  await page.keyboard.press(' ');
+  await expect(page.locator('audio')).toHaveJSProperty('paused', true);
+  await page.locator('audio').evaluate((a: HTMLAudioElement) => {
+    a.currentTime = 0;
+  });
   await page.getByRole('button', { name: /^Previous/ }).click(); // < 3 s in: goes to the previous track
   await expect(nowPlaying(page)).toContainText('E2E Tone One');
   await page.waitForFunction(() => {

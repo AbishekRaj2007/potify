@@ -16,6 +16,7 @@ export * from './manifest';
 export * from './scrape';
 export * from './metrics';
 export * from './play-counter';
+export * from './sleep-timer';
 export * as queue from './queue';
 export * as recommend from './recommend';
 export * from './fetch/http-transport';

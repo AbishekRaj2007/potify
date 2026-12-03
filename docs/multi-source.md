@@ -1,6 +1,6 @@
 # Multiple web sources per song
 
-Status: **built** (steps 1-6 below). Recorded as `docs/decisions.md` 0036 (0035 was already taken by `pnpm studio`).
+Status: **built** (steps 1-6 below). Recorded as `docs/decisions.md` 0037 (0035 and 0036 were already taken).
 Not built: the dashboard's optional copy to `apps/web/public/audio`, and the manual end-to-end run with `butterdbd`
 stopped (step 7).
 
