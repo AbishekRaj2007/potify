@@ -75,11 +75,20 @@ async function loadSongs() {
       tr.children[3].append(el('span', STATE[r.state] || r.state, 'tag ' + r.state));
       const act = el('td');
       if (r.url && r.state !== 'blocked') { const p = el('button', 'Play', 'small'); p.onclick = () => { const a = $('player'); a.src = r.url; a.classList.remove('hidden'); a.play(); }; act.append(p, ' '); }
+      if (r.sha256 && r.state !== 'blocked' && r.state !== 'orphan') { const m = el('button', 'Mirrors (' + r.mirrors.length + ')', 'small'); m.title = r.mirrors.join('\\n') || 'No mirrors: only the primary link serves this song'; m.onclick = () => editMirrors(r); act.append(m, ' '); }
       if (r.sha256 && r.state !== 'blocked') { const x = el('button', 'Take down', 'small'); x.onclick = () => takedown(r); act.append(x); }
       tr.append(act); t.append(tr);
     }
     body.append(t);
   } catch (e) { body.textContent = ''; say(e.message, 'err'); }
+}
+async function editMirrors(r) {
+  const text = prompt('Extra https links serving the IDENTICAL file, one per line or separated by spaces (max 8). Leave empty to remove all.', r.mirrors.join(' '));
+  if (text === null) return;
+  const mirrors = text.split(/\\s+/).filter(Boolean);
+  try { const o = await api('/api/mirrors', { method:'POST', headers:{ 'x-dashboard':'1', 'content-type':'application/json' }, body: JSON.stringify({ sha256: r.sha256, mirrors }) });
+    say('Saved ' + o.mirrors.length + ' mirror(s) and re-signed the catalog.', 'ok'); loadSongs();
+  } catch (e) { say(e.message, 'err'); }
 }
 async function takedown(r) {
   if (!confirm('Block "' + r.title + '"? Every device drops it on its next catalog update.')) return;
