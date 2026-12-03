@@ -19,6 +19,7 @@ export * from './play-counter';
 export * as queue from './queue';
 export * as recommend from './recommend';
 export * from './fetch/http-transport';
+export * from './fetch/next-source';
 export * from './replica-tick';
 export * from './lobby';
 export * from './cover-reason';

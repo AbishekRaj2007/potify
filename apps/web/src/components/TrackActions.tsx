@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import type { CatalogTrack } from '@swarmplay/core';
+import { webSeedUrls, type CatalogTrack } from '@swarmplay/core';
 import { useAvailability } from '@/lib/catalog/availability';
 import { useCatalog } from '@/lib/catalog/store';
 import { addToWishlist } from '@/lib/catalog/wishlist';
@@ -26,7 +26,7 @@ export function TrackActions({ track }: { track: CatalogTrack }) {
   const pinned = l?.pool === 'pinned' && l.complete;
   const peers = seeders[track.infohash] ?? 0;
   const netSize = useMemo(() => Object.values(seeders).reduce((n, v) => n + v, 0), [seeders]);
-  const backedUp = Boolean(track.webSeedUrl);
+  const backedUp = webSeedUrls(track).length > 0;
   const isCurrent = current?.id === track.id;
   const playing = isCurrent && status === 'playing';
 

@@ -5,6 +5,7 @@ import {
   type CatalogTrack,
   type Transport,
   type TrackSession,
+  webSeedUrls,
 } from '@swarmplay/core';
 import { publicEnv } from '../env';
 import { idbGet, idbPut } from './idb';
@@ -85,10 +86,14 @@ export function createBrowserSwarmTransport(): Transport {
       (track.torrentUrl ? await loadTorrentBytes(track, signal) : magnetFor(track.infohash));
     // `deselect` starts with NO pieces wanted: a prefetch then asks only for the head of the file
     // instead of WebTorrent's default of downloading the whole torrent in the background.
+    // Every web source from the SIGNED catalog (primary + mirrors) joins the swarm as a web seed, so a mirror
+    // added after the .torrent was built still helps; WebTorrent merges this with the file's own url-list.
+    const urlList = webSeedUrls(track);
     const t = client.add(source, {
       store: MemoryChunkStore,
       announce: publicEnv.trackers,
       deselect: headOnly,
+      ...(urlList.length ? { urlList } : {}),
     });
     inflight.set(track.infohash, t);
     if (typeof source === 'string') {
