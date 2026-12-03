@@ -1,4 +1,5 @@
 import type { CatalogTrack } from '@swarmplay/core';
+import { httpsSources } from './source';
 import { useNearby } from '../state/nearby-store';
 import { localPathOf, useOffline } from '../state/offline-store';
 import { useToast } from '../state/toast-store';
@@ -11,7 +12,7 @@ import { usePlayer } from './player-store';
  */
 export async function playSong(list: readonly CatalogTrack[], t: CatalogTrack): Promise<void> {
   const toast = useToast.getState().show;
-  const hosted = (x: CatalogTrack) => Boolean(x.webSeedUrl?.startsWith('https://'));
+  const hosted = (x: CatalogTrack) => httpsSources(x).length > 0;
   const saved = () => useOffline.getState().saved;
 
   if (!saved()[t.infohash] && !hosted(t)) {

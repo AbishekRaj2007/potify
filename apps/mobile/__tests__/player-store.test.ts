@@ -57,6 +57,21 @@ describe('player queue', () => {
     expect(now()).toBe('h2');
   });
 
+  it('switches to the next mirror at the same position before giving up on a song', () => {
+    const m = song(5, { mirrors: ['https://mirror.example/5.mp3'] });
+    usePlayer.getState().playFrom([m, song(6)], 'h5', () => null);
+    usePlayer.getState().onProgress(1);
+    usePlayer.getState().onProgress(2);
+    usePlayer.getState().onError('host down');
+    const s = usePlayer.getState();
+    expect(now()).toBe('h5');
+    expect(currentTrack(s)?.url).toBe('https://mirror.example/5.mp3');
+    expect(s.seekTo?.at).toBe(2);
+    expect(s.error).toBeNull();
+    usePlayer.getState().onError('mirror down too');
+    expect(now()).toBe('h6');
+  });
+
   it('refuses to start when nothing in the list can play', () => {
     expect(usePlayer.getState().playFrom([song(4, { webSeedUrl: null })], 'h4', () => null)).toBe(
       false,

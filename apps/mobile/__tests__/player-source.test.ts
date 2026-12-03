@@ -48,3 +48,20 @@ describe('fetch order on the phone: cache, then web seed', () => {
     expect(queue[0]?.from).toBe('cache');
   });
 });
+
+describe('several hosted sources (mirrors)', () => {
+  it('streams the first https source and keeps the rest as alternates, skipping plain http', () => {
+    const t = song(9, {
+      webSeedUrl: 'http://insecure.example/9.flac',
+      mirrors: ['https://m1.example/9.flac', 'https://m2.example/9.flac'],
+    });
+    expect(toPlayerTrack(t, null)).toMatchObject({
+      url: 'https://m1.example/9.flac',
+      alternates: ['https://m2.example/9.flac'],
+    });
+  });
+  it('a song hosted only on a mirror is playable', () => {
+    const t = song(10, { webSeedUrl: null, mirrors: ['https://m1.example/10.flac'] });
+    expect(buildQueue([t], 'h10', () => null).queue).toHaveLength(1);
+  });
+});

@@ -38,7 +38,8 @@ Pick tracks from Jamendo, Free Music Archive or the Internet Archive. For each o
 3. Put the file in `catalog/audio/` and add an entry to `seed.json`:
    `id` (uuid), `slug`, `title`, `artist`, `album`, `durationS`, `format: "aac"`, `bitrateKbps: 128`,
    `license`, `licenseUrl` (the license deed), `sourceUrl` (the track's page), `file: "catalog/audio/<name>.m4a"`,
-   and `infohash`, `sha256`, `sizeBytes`, `torrentUrl`, `webSeedUrl` as `null`.
+   and `infohash`, `sha256`, `sizeBytes`, `torrentUrl`, `webSeedUrl` as `null`. Optionally `mirrors`: up to 8 https
+   links serving the identical file, tried after `webSeedUrl` (`docs/multi-source.md`; the dashboard can set them).
 4. Run `pnpm catalog:validate && pnpm catalog:publish` (hashes the files, builds `.torrent` files, fills in the nulls, signs the catalog).
 
 Do not add anything you cannot link a license for. When in doubt, leave it out.

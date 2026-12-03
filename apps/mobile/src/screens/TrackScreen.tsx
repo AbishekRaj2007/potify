@@ -5,6 +5,7 @@ import { fmtTime } from '../components/TrackRow';
 import { Button, Card } from '../components/ui';
 import { playSong } from '../player/play-song';
 import { currentTrack, usePlayer } from '../player/player-store';
+import { httpsSources } from '../player/source';
 import { useAllTracks, useFindTrack, usePlayable } from '../state/library';
 import { useNearby } from '../state/nearby-store';
 import { useOffline } from '../state/offline-store';
@@ -68,7 +69,7 @@ export function TrackScreen({ id }: { id: string }) {
         ) : (
           <Button
             label={busy ? 'Saving…' : 'Save offline'}
-            disabled={busy || (!t.webSeedUrl && !saved)}
+            disabled={busy || (httpsSources(t).length === 0 && !saved)}
             onPress={() => void save()}
           />
         )}

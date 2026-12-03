@@ -126,6 +126,30 @@ describe('saveOffline', () => {
     expect(cm.usageBytes).toBe(0);
   });
 
+  it('falls through to a mirror when the primary is down or serves the wrong file', async () => {
+    const t = song(30, {
+      mirrors: ['https://dead.example/30.flac', 'https://good.example/30.flac'],
+    });
+    const cm = await manager(500);
+    const files = fakeFiles({
+      [t.webSeedUrl as string]: { sha256: 'f'.repeat(64), size: t.sizeBytes }, // wrong bytes
+      'https://good.example/30.flac': { sha256: t.sha256, size: t.sizeBytes },
+    });
+    const r = await saveOffline(t, { cm, files, dir: DIR });
+    expect(r.ok).toBe(true);
+    expect(cm.get(t.infohash)?.complete).toBe(true);
+  });
+
+  it('keeps nothing when every source fails or is wrong', async () => {
+    const t = song(31, { mirrors: ['https://dead.example/31.flac'] });
+    const cm = await manager(500);
+    const files = fakeFiles({ [t.webSeedUrl as string]: { sha256: 'f'.repeat(64), size: 1 } });
+    const r = await saveOffline(t, { cm, files, dir: DIR });
+    expect(r.ok).toBe(false);
+    expect(files.disk.size).toBe(0);
+    expect(cm.usageBytes).toBe(0);
+  });
+
   it('never downloads over plain http or without a hosted copy', async () => {
     const cm = await manager(500);
     const files = fakeFiles({});

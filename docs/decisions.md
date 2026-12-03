@@ -386,3 +386,18 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - **Not re-implementing storage.** Building Telegram storage into Swarmplay would duplicate ButterDB's engine and add a large dependency; orchestrating the existing `butterdbd` gives the same experience with no new dependency.
 - **Never touch what it did not start.** A ButterDB already running (by hand or by launchd) is left alone; the installer refuses while a hand-started copy holds the data-directory lock.
 - **Limits.** Songs still need this Mac on for first plays; listeners need nothing but the site or the phone app. The dashboard was refactored into `startDashboard()` so both commands share it.
+
+## 0036: Several web sources per song (mirrors)
+
+**Question.** A song has one web address (`webSeedUrl`). When that origin is down (the publisher's Mac, ButterDB or the tunnel), a device without a saved copy cannot play it. Proposal: `docs/multi-source.md`.
+
+**Decision.** A catalog entry may list up to 8 `mirrors`: extra http(s) addresses that serve the identical file. Every consumer reads sources through one core helper, `webSeedUrls(track)` (primary first, then mirrors, deduplicated), so the order is the same on the web, the seeder and the phone.
+
+- **Signed, validated, never trusted.** `mirrors` is part of the signed entry. A malformed list (not a list, more than 8, any non-http(s) or over-long URL) drops the whole entry with a warning rather than half-using it. Bytes from a mirror are checked against the catalog `sha256` like any other source; `TrackFetcher` skips a source that served wrong bytes (`SessionOptions.exclude`, `TrackSession.origin()`) and gives each source one chance, so one source behaves exactly as before (one retry).
+- **HTTP transport.** HEAD-probes sources in order (4 s each, so a hung mirror cannot stall playback); the first that answers is what the `<audio>` element streams. The full verified download starts there and moves to the next source if it breaks. Trade-off: the probe is sequential, so the worst case before playback is about 4 s per dead source; parallel probing would be faster but would hit every mirror on every play.
+- **Player.** If the element fails mid-song on an HTTP source, `nextWebSource()` (pure, core) picks the next untried source and playback resumes at the same position. Cache and swarm streams are not switched.
+- **Swarm.** `makeTorrent` writes every source into the BEP-19 url-list (outside the info dict, so the infohash is unchanged), and the browser passes the signed list to `client.add({ urlList })`, which WebTorrent merges with the file's own list. A mirror added after a `.torrent` was built therefore still helps without rebuilding it.
+- **Android/iPhone.** https sources only. The player keeps the others as `alternates` and switches on an error; "Save offline" tries each source and keeps the file only once one source's bytes match.
+- **Publishing.** `seed.json` gains `mirrors`; `catalog:sign`, `catalog:build` and `catalog:push-butterdb` carry them. The dashboard's Songs screen shows a "Mirrors (n)" button that checks each link (https, reachable, same size) before saving and re-signing. Old catalogs without mirrors behave exactly as before; old app versions ignore the field (the signature covers the raw entry).
+- **Not done.** Copying a file into `apps/web/public/audio` as a Vercel mirror from the dashboard (do it by hand and add the link); `gateway-sync` still writes only the primary into its `.torrent` url-list (browsers add the mirrors from the catalog anyway).
+- **No new dependency.**

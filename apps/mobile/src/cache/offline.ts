@@ -1,4 +1,5 @@
 import { formatExt, type CacheManager, type CatalogTrack } from '@swarmplay/core';
+import { httpsSources } from '../player/source';
 
 /**
  * "Save offline" on the phone. Same rules as the web app:
@@ -35,7 +36,8 @@ export async function saveOffline(
     await cm.pin(track.infohash);
     return { ok: true, path };
   }
-  if (!track.webSeedUrl?.startsWith('https://'))
+  const sources = httpsSources(track);
+  if (sources.length === 0)
     return { ok: false, message: 'This song has no hosted copy to download yet.' };
 
   const reserved = await cm.reserve(track.infohash, track.sizeBytes, 'pinned');
@@ -56,22 +58,30 @@ export async function saveOffline(
     return { ok: false, message };
   };
 
-  try {
-    await files.download(track.webSeedUrl, path, deps.signal);
-  } catch (e) {
-    return fail(
-      deps.signal?.aborted
-        ? 'Download cancelled.'
-        : `Download failed${e instanceof Error ? ` (${e.message})` : ''}. Try again on a better connection.`,
+  // Try each hosted source in order (primary, then mirrors). A source that fails or serves the wrong bytes is
+  // skipped; the file is kept only once one source's bytes match the catalog (rule 5).
+  let lastError: string | null = null;
+  let size: number | null = null;
+  for (const url of sources) {
+    try {
+      await files.download(url, path, deps.signal);
+    } catch (e) {
+      if (deps.signal?.aborted) return fail('Download cancelled.');
+      lastError = `Download failed${e instanceof Error ? ` (${e.message})` : ''}. Try again on a better connection.`;
+      continue;
+    }
+    const [hash, got] = await Promise.all([files.sha256(path), files.size(path)]).catch(
+      () => [null, null] as const,
     );
+    if (hash === track.sha256 && got === track.sizeBytes) {
+      size = got;
+      break;
+    }
+    await files.remove(path).catch(() => undefined);
+    lastError =
+      'The downloaded file did not match the catalog, so it was deleted. Try again later.';
   }
-  const [hash, size] = await Promise.all([files.sha256(path), files.size(path)]).catch(
-    () => [null, null] as const,
-  );
-  if (hash !== track.sha256 || size !== track.sizeBytes)
-    return fail(
-      'The downloaded file did not match the catalog, so it was deleted. Try again later.',
-    );
+  if (size === null) return fail(lastError ?? 'Download failed.');
 
   const done = await cm.markComplete(track.infohash, size);
   if (!done.ok) return fail('Could not finish saving this song.');

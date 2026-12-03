@@ -116,6 +116,19 @@ export const usePlayer = create<PlayerState>((set, get) => {
     onBuffer: (buffering) => set({ buffering }),
     onEnd: advance,
     onError(message) {
+      // A hosted source failed (that host is down): continue the same song from the next mirror, where it was.
+      const { queue, index, position } = get();
+      const cur = queue[index];
+      const [next, ...rest] = cur?.alternates ?? [];
+      if (cur && next) {
+        const swapped = { ...cur, url: next, alternates: rest };
+        set({
+          queue: queue.map((q, i) => (i === index ? swapped : q)),
+          error: null,
+          ...(position > 0 ? { seekTo: { at: position, n: (get().seekTo?.n ?? 0) + 1 } } : {}),
+        });
+        return;
+      }
       // Skip a song that cannot play instead of stopping the whole queue.
       set({ error: message });
       advance();
