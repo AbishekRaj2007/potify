@@ -45,6 +45,15 @@ for (const t of seed.tracks) {
   if (t.infohash != null && !/^[0-9a-f]{40}$/.test(t.infohash))
     errors.push(`${where}: bad infohash`);
   if (t.sha256 != null && !/^[0-9a-f]{64}$/.test(t.sha256)) errors.push(`${where}: bad sha256`);
+  // Mirrors (docs/multi-source.md): optional; at most 8 https links. A bad list would drop the song on every device.
+  if (t.mirrors !== undefined) {
+    if (!Array.isArray(t.mirrors) || t.mirrors.length > 8)
+      errors.push(`${where}: mirrors must be a list of at most 8 links`);
+    else
+      for (const m of t.mirrors)
+        if (typeof m !== 'string' || !m.startsWith('https://') || m.length > 2048 || !isHttp(m))
+          errors.push(`${where}: mirror "${String(m).slice(0, 60)}" must be an https URL`);
+  }
 }
 if (errors.length) {
   console.error(errors.join('\n'));
