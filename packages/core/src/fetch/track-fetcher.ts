@@ -5,6 +5,7 @@ import {
   IntegrityError,
   SwarmplayError,
 } from '../result';
+import { webSeedUrls } from '../manifest';
 import { emptyBytesBySource, type BytesBySource, type CatalogTrack, type Pool } from '../types';
 
 /**
@@ -20,7 +21,7 @@ import { emptyBytesBySource, type BytesBySource, type CatalogTrack, type Pool } 
 
 /** Something an <audio> element can play now, plus a way to get the whole verified file later. */
 export interface TrackSession {
-  /** URL to give the <audio> element. */
+  /** URL to give the <audio> element (final once `ready` resolves: HTTP picks the first source that answers). */
   readonly src: string;
   /** Resolves when enough data exists to start playing (rejects if the session can't start). */
   readonly ready: Promise<void>;
@@ -28,11 +29,15 @@ export interface TrackSession {
   bytes(): BytesBySource;
   /** Resolves with the whole file once downloaded (and rejects if the session fails). */
   readonly completed: Promise<Uint8Array>;
+  /** Which web source served the `completed` bytes, when one URL did (HTTP only); lets a bad mirror be skipped. */
+  origin?(): string | null;
   destroy(): void;
 }
 
 export interface SessionOptions {
   signal: AbortSignal;
+  /** Web sources not to use (they served bytes that failed verification). */
+  exclude?: ReadonlySet<string>;
 }
 
 export interface Transport {
@@ -180,7 +185,8 @@ export class TrackFetcher {
     const readyTimeout = this.deps.swarmReadyTimeoutMs ?? 6000;
     let session: TrackSession | null = null;
     let transport: 'rtc' | 'swarm' | 'http' = 'swarm';
-    if (this.deps.rtc && (!track.webSeedUrl || this.deps.preferRtc?.())) {
+    const hasWebSource = webSeedUrls(track).length > 0;
+    if (this.deps.rtc && (!hasWebSource || this.deps.preferRtc?.())) {
       let opened: TrackSession | null = null;
       try {
         opened = await this.deps.rtc.open(track, { signal: ctrl.signal });
@@ -206,7 +212,7 @@ export class TrackFetcher {
       }
     }
     if (!session) {
-      if (!this.deps.http || !track.webSeedUrl) {
+      if (!this.deps.http || !hasWebSource) {
         throw new SwarmplayError(
           'unavailable',
           'This track is not available right now. You can request it.',
@@ -270,6 +276,8 @@ export class TrackFetcher {
       mix.cache += b.cache;
     };
     const timeoutMs = this.deps.completeTimeoutMs ?? 5 * 60_000;
+    const badSources = new Set<string>();
+    const maxRetries = Math.max(1, webSeedUrls(track).length);
 
     try {
       for (;;) {
@@ -291,14 +299,18 @@ export class TrackFetcher {
           this.deps.onReport?.(report);
           return report;
         }
-        // Integrity failure: the swarm handed us bytes whose SHA-256 doesn't match the catalog.
-        // Retry ONCE from the origin (web seed); a second mismatch is fatal and nothing is cached.
+        // Integrity failure: the swarm (or a web source) handed us bytes whose SHA-256 doesn't match the catalog.
+        // Retry over HTTP, skipping every web source that already served bad bytes. With one source that is
+        // ONE retry, as before; with mirrors, each source gets one chance. Nothing unverified is ever cached.
+        const badOrigin = session.origin?.();
+        if (badOrigin) badSources.add(badOrigin);
         session.destroy();
-        if (retries >= 1 || !this.deps.http || !track.webSeedUrl)
+        const left = webSeedUrls(track).filter((u) => !badSources.has(u));
+        if (retries >= maxRetries || !this.deps.http || left.length === 0)
           throw new IntegrityError(track.sha256, actual);
         retries += 1;
         transport = 'http';
-        session = await this.deps.http.open(track, { signal });
+        session = await this.deps.http.open(track, { signal, exclude: badSources });
       }
     } finally {
       session.destroy();

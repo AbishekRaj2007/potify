@@ -31,4 +31,88 @@ describe('http transport', () => {
       ),
     ).rejects.toThrow();
   });
+
+  describe('several sources (primary + mirrors)', () => {
+    const multi = {
+      id: 't',
+      webSeedUrl: 'https://a/s.m4a',
+      mirrors: ['https://b/s.m4a', 'https://c/s.m4a'],
+    } as CatalogTrack;
+    const body = new Uint8Array([9, 8, 7]);
+    /** A fake network where `down` sources refuse HEAD and `broken` sources fail the GET. */
+    const net = (down: string[], broken: string[] = []) => {
+      const calls: string[] = [];
+      const f = (async (u: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${u}`);
+        if (init?.method === 'HEAD')
+          return new Response(null, { status: down.includes(u) ? 503 : 200 });
+        if (broken.includes(u)) throw new TypeError('connection reset');
+        return new Response(body);
+      }) as typeof fetch;
+      return { f, calls };
+    };
+    const open = (f: typeof fetch, exclude?: Set<string>) =>
+      createHttpTransport(f, { probeTimeoutMs: 50 }).open(multi, {
+        signal: new AbortController().signal,
+        exclude,
+      });
+
+    it('streams from the first source that answers, skipping a dead primary', async () => {
+      const { f } = net(['https://a/s.m4a']);
+      const s = await open(f);
+      await s.ready;
+      expect(s.src).toBe('https://b/s.m4a');
+      expect(Array.from(await s.completed)).toEqual([9, 8, 7]);
+      expect(s.origin?.()).toBe('https://b/s.m4a');
+    });
+
+    it('moves the full download to the next source when one breaks mid-way', async () => {
+      const { f } = net([], ['https://a/s.m4a']);
+      const s = await open(f);
+      await s.ready;
+      expect(s.src).toBe('https://a/s.m4a');
+      expect(Array.from(await s.completed)).toEqual([9, 8, 7]);
+      expect(s.origin?.()).toBe('https://b/s.m4a');
+    });
+
+    it('gives up a source that hangs after the probe timeout', async () => {
+      const f = (async (u: string, init?: RequestInit) => {
+        if (u === 'https://a/s.m4a')
+          return new Promise<Response>((_, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+          );
+        return init?.method === 'HEAD' ? new Response(null) : new Response(body);
+      }) as typeof fetch;
+      const s = await open(f);
+      await s.ready;
+      expect(s.src).toBe('https://b/s.m4a');
+      await s.completed;
+    });
+
+    it('never uses an excluded source (one that served bad bytes)', async () => {
+      const { f, calls } = net([]);
+      const s = await open(f, new Set(['https://a/s.m4a']));
+      await s.ready;
+      await s.completed;
+      expect(s.src).toBe('https://b/s.m4a');
+      expect(calls.some((c) => c.includes('https://a/'))).toBe(false);
+    });
+
+    it('rejects ready only when every source is down', async () => {
+      const { f } = net(['https://a/s.m4a', 'https://b/s.m4a', 'https://c/s.m4a']);
+      const s = await open(f);
+      await expect(s.ready).rejects.toThrow(/none of 3 sources/);
+      await expect(s.completed).rejects.toThrow();
+    });
+
+    it('plays a song that only has mirrors', async () => {
+      const { f } = net([]);
+      const s = await createHttpTransport(f).open(
+        { id: 't', webSeedUrl: null, mirrors: ['https://m/s.m4a'] } as CatalogTrack,
+        { signal: new AbortController().signal },
+      );
+      await s.ready;
+      expect(s.src).toBe('https://m/s.m4a');
+    });
+  });
 });

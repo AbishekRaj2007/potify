@@ -157,6 +157,75 @@ describe('TrackFetcher', () => {
     expect(cache.stored).toBe(0);
   });
 
+  it('with mirrors, skips a web source that served bad bytes and verifies the next one', async () => {
+    const t = await mkTrack({
+      webSeedUrl: 'https://a/s.m4a',
+      mirrors: ['https://b/s.m4a', 'https://c/s.m4a'],
+    });
+    const cache = noCache();
+    const bad = new TextEncoder().encode('tampered');
+    const excluded: string[][] = [];
+    // The primary serves the wrong file; the transport reports which source the bytes came from.
+    const http: Transport = {
+      open: vi.fn(async (_t, opts) => {
+        const skip = [...(opts.exclude ?? [])];
+        excluded.push(skip);
+        const from = ['https://a/s.m4a', 'https://b/s.m4a'].find((u) => !skip.includes(u));
+        return {
+          ...session(from === 'https://a/s.m4a' ? bad : GOOD, { webseed: 1 }),
+          origin: () => from ?? null,
+        };
+      }),
+    };
+    const f = new TrackFetcher({
+      cache,
+      swarm: transport(() => session(bad, { peers: 1 })),
+      http,
+      isBlocked: () => false,
+      sha256: sha256Hex,
+    });
+    const r = await (await f.fetch(t)).done;
+    expect(r.verified).toBe(true);
+    expect(r.integrityRetries).toBe(2);
+    expect(excluded).toEqual([[], ['https://a/s.m4a']]);
+    expect(cache.stored).toBe(1);
+  });
+
+  it('with mirrors, still fails (and caches nothing) when every source is bad', async () => {
+    const t = await mkTrack({ webSeedUrl: 'https://a/s', mirrors: ['https://b/s'] });
+    const cache = noCache();
+    const bad = new TextEncoder().encode('bad');
+    let n = 0;
+    const http: Transport = {
+      open: vi.fn(async () => {
+        const from = n++ === 0 ? 'https://a/s' : 'https://b/s';
+        return { ...session(bad, {}), origin: () => from };
+      }),
+    };
+    const f = new TrackFetcher({
+      cache,
+      swarm: transport(() => session(bad, {})),
+      http,
+      isBlocked: () => false,
+      sha256: sha256Hex,
+    });
+    await expect((await f.fetch(t)).done).rejects.toBeInstanceOf(IntegrityError);
+    expect(cache.stored).toBe(0);
+  });
+
+  it('uses HTTP for a song whose only web sources are mirrors', async () => {
+    const t = await mkTrack({ webSeedUrl: null, mirrors: ['https://m/s.m4a'] });
+    const f = new TrackFetcher({
+      cache: noCache(),
+      swarm: transport(() => session(GOOD, {}, { fail: true })),
+      http: transport(() => session(GOOD, { webseed: 1 })),
+      isBlocked: () => false,
+      sha256: sha256Hex,
+      swarmReadyTimeoutMs: 20,
+    });
+    expect((await f.fetch(t)).transport).toBe('http');
+  });
+
   it('refuses blocked hashes (catalog status or ban list)', async () => {
     const t = await mkTrack();
     const f = new TrackFetcher({
