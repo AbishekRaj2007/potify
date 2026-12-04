@@ -56,6 +56,8 @@ export interface WtAddOptions {
   skipVerify?: boolean;
   deselect?: boolean;
   storeCacheSlots?: number;
+  /** Extra BEP-19 web seeds, merged (deduplicated) with the .torrent's own url-list. */
+  urlList?: string[];
 }
 
 export interface WtClient {

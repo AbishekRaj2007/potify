@@ -10,6 +10,7 @@ import { loadConfig } from '../config';
 import { butterClient, loadButterConfig } from '../push-butterdb';
 import { readSeed } from '../seed-file';
 import { ActionError, addSong, blockSong, type DashCtx } from './actions';
+import { setMirrors } from './mirrors';
 import { cookieValue, hostAllowed, newToken, originAllowed, tokenOk } from './guard';
 import { checkHealth, readCatalog } from './health';
 import { joinSongs } from './songs';
@@ -152,6 +153,13 @@ export function startDashboard(port: number = PORT): Promise<RunningDashboard> {
               new Uint8Array(bytes),
             );
             return send(res, 200, out);
+          }
+          if (url.pathname === '/api/mirrors') {
+            const body = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8')) as {
+              sha256?: string;
+              mirrors?: unknown;
+            };
+            return send(res, 200, await setMirrors(ctx, body.sha256 ?? '', body.mirrors));
           }
           if (url.pathname === '/api/block') {
             const body = JSON.parse((await readBody(req, 4096)).toString('utf8')) as {

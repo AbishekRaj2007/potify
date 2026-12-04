@@ -1,6 +1,7 @@
 'use client';
 import {
   FetchAbortedError,
+  nextWebSource,
   queue as q,
   recommend,
   startTrack,
@@ -43,6 +44,8 @@ export class PlayerService {
   private playing = false;
   /** Blob URL of the local file being played, revoked when the next track loads. */
   private localUrl: string | null = null;
+  /** Web sources the element already failed on for the current track (mirror fallover; see onElementError). */
+  private triedSources = new Set<string>();
   private readonly sleep: SleepController;
 
   constructor(private readonly audio: HTMLAudioElement) {
@@ -231,6 +234,7 @@ export class PlayerService {
     this.abort = abort;
     this.counter = startTrack(track.id);
     this.rebuffers = 0;
+    this.triedSources = new Set();
     this.firstAudioMs = null;
     this.loadStartedAt = performance.now();
     patchPlayer({
@@ -354,7 +358,31 @@ export class PlayerService {
   }
   private onElementError(): void {
     if (!this.audio.src || usePlayer.getState().status === 'idle') return;
+    if (this.switchSource()) return;
     patchPlayer({ status: 'error', error: 'This track could not be decoded on this device.' });
+  }
+
+  /**
+   * The element failed while streaming one web source (e.g. that host went down mid-song): carry on from the
+   * same position on the next source of the song (primary, then mirrors). Returns false if there is none.
+   * Only HTTP sessions stream a web address; cache blobs and the swarm stream are not switched.
+   */
+  private switchSource(): boolean {
+    const track = currentTrack(usePlayer.getState());
+    if (!track || this.handle?.transport !== 'http') return false;
+    const failed = this.audio.currentSrc || this.audio.src;
+    this.triedSources.add(failed);
+    const next = nextWebSource(track, failed, this.triedSources);
+    if (!next) return false;
+    const at = this.audio.currentTime;
+    const resume = () => {
+      if (at > 0) this.audio.currentTime = at;
+      void this.audio.play().catch(() => patchPlayer({ status: 'paused' }));
+    };
+    this.audio.addEventListener('loadedmetadata', resume, { once: true });
+    this.audio.src = next;
+    patchPlayer({ status: 'loading', error: null });
+    return true;
   }
 
   private onTimeUpdate(): void {

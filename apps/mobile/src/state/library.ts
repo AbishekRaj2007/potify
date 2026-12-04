@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { CatalogTrack } from '@swarmplay/core';
+import { httpsSources } from '../player/source';
 import { useCatalog } from './catalog-store';
 import { useNearby } from './nearby-store';
 import { useOffline } from './offline-store';
@@ -37,7 +38,7 @@ export function usePlayable(): (t: CatalogTrack) => boolean {
   return useMemo(
     () => (t: CatalogTrack) =>
       Boolean(saved[t.infohash]) ||
-      Boolean(t.webSeedUrl?.startsWith('https://')) ||
+      httpsSources(t).length > 0 ||
       (lobbyOn && Boolean(nearbyIds[t.infohash])),
     [saved, lobbyOn, nearbyIds],
   );

@@ -1,4 +1,11 @@
-import { formatMime, type CatalogTrack } from '@swarmplay/core';
+import { formatMime, webSeedUrls, type CatalogTrack } from '@swarmplay/core';
+
+/**
+ * The song's hosted addresses the phone may use, primary first then mirrors (docs/multi-source.md). Only https:
+ * the catalog already rejects non-http(s) URLs, and plain http is refused on top.
+ */
+export const httpsSources = (t: Pick<CatalogTrack, 'webSeedUrl' | 'mirrors'>): string[] =>
+  webSeedUrls(t).filter((u) => u.startsWith('https://'));
 
 /** What the native player is given for one song. `from` drives the "from your device / from the web seed" label. */
 export interface PlayerTrack {
@@ -12,6 +19,8 @@ export interface PlayerTrack {
   duration?: number;
   contentType: string;
   from: 'cache' | 'http' | 'peer';
+  /** Other https sources to switch to if `url` fails while streaming (mirrors). */
+  alternates?: string[];
 }
 
 /**
@@ -30,7 +39,9 @@ export function toPlayerTrack(t: CatalogTrack, localPath: string | null): Player
     contentType: formatMime(t.format),
   };
   if (localPath) return { ...base, url: `file://${localPath}`, from: 'cache' };
-  if (t.webSeedUrl?.startsWith('https://')) return { ...base, url: t.webSeedUrl, from: 'http' };
+  const [first, ...rest] = httpsSources(t);
+  if (first)
+    return { ...base, url: first, from: 'http', ...(rest.length ? { alternates: rest } : {}) };
   return null;
 }
 

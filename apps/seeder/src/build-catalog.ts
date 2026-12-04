@@ -2,7 +2,8 @@
  * `pnpm catalog:build`: turns catalog/audio/*.m4a + seed.json metadata into a servable catalog.
  *   1. sha256 + size of every file
  *   2. a .torrent per file (single-file torrent, 64 KiB pieces, trackers + BEP-19 web seed url-list)
- *   3. seed.json updated with infohash / sha256 / sizeBytes / torrentUrl / webSeedUrl
+ *   3. seed.json updated with infohash / sha256 / sizeBytes / torrentUrl / webSeedUrl (`mirrors` are kept and
+ *      written into the torrent's url-list after the primary)
  *   4. files copied to apps/web/public/{audio,torrents} so Next serves them in dev
  *      (in production the same files live in R2; see docs/decisions.md)
  *
@@ -13,7 +14,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import createTorrent from 'create-torrent';
 import parseTorrent from 'parse-torrent';
-import { sha256Hex } from '@swarmplay/core';
+import { sha256Hex, webSeedUrls } from '@swarmplay/core';
 import { loadConfig } from './config';
 import { readSeed } from './seed-file';
 import { isMain } from './is-main';
@@ -22,7 +23,8 @@ const PIECE_LENGTH = 64 * 1024;
 
 export function makeTorrent(
   filePath: string,
-  opts: { trackers: string[]; webSeedUrl: string },
+  /** `webSeedUrls`: primary first, then mirrors (BEP-19 url-list; outside the info dict, so the infohash is unchanged). */
+  opts: { trackers: string[]; webSeedUrl?: string; webSeedUrls?: string[] },
 ): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     createTorrent(
@@ -31,7 +33,9 @@ export function makeTorrent(
         name: basename(filePath),
         pieceLength: PIECE_LENGTH,
         announceList: opts.trackers.map((t) => [t]),
-        urlList: [opts.webSeedUrl],
+        urlList: [
+          ...new Set([...(opts.webSeedUrl ? [opts.webSeedUrl] : []), ...(opts.webSeedUrls ?? [])]),
+        ],
         createdBy: 'swarmplay',
         // Fixed date => byte-identical .torrent files for the same input.
         creationDate: new Date(0),
@@ -56,7 +60,10 @@ async function main(): Promise<void> {
     const bytes = new Uint8Array(readFileSync(filePath));
     const file = basename(t.file);
     const webSeedUrl = `${cfg.webSeedBase}/${file}`;
-    const torrent = await makeTorrent(filePath, { trackers: cfg.trackers, webSeedUrl });
+    const torrent = await makeTorrent(filePath, {
+      trackers: cfg.trackers,
+      webSeedUrls: webSeedUrls({ webSeedUrl, mirrors: t.mirrors }),
+    });
     const parsed = await parseTorrent(torrent);
     t.sha256 = await sha256Hex(bytes);
     t.sizeBytes = bytes.length;

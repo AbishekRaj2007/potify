@@ -7,6 +7,7 @@ import { addSong, blockSong, validateNewSong, type DashCtx } from '../src/dashbo
 import { cookieValue, hostAllowed, originAllowed, tokenOk } from '../src/dashboard/guard';
 import { checkHealth, reached } from '../src/dashboard/health';
 import { joinSongs } from '../src/dashboard/songs';
+import { setMirrors } from '../src/dashboard/mirrors';
 import { parseButterConfig } from '../src/push-butterdb';
 import type { SeedTrack } from '../src/seed-file';
 
@@ -223,6 +224,50 @@ describe('addSong / blockSong', () => {
     expect(JSON.parse(readFileSync(ctx.blockedFile, 'utf8'))).toEqual([sha256]);
     expect(signedCount()).toBe(2);
     await expect(blockSong(ctx, 'nope', false)).rejects.toThrow(/SHA-256/);
+  });
+});
+
+describe('setMirrors', () => {
+  const headOk = (size: number) =>
+    (async () =>
+      new Response(null, { headers: { 'content-length': String(size) } })) as typeof fetch;
+
+  it('saves checked https mirrors to seed.json, drops the primary and duplicates, and re-signs', async () => {
+    const { ctx, signedCount } = setup();
+    const bytes = new Uint8Array(Buffer.from('mirror me '.repeat(300)));
+    const { sha256 } = await addSong(ctx, meta, bytes);
+    const primary = JSON.parse(readFileSync(ctx.seedJson, 'utf8')).tracks[0].webSeedUrl;
+    const out = await setMirrors(
+      ctx,
+      sha256,
+      ['https://m1.example/a.m4a', primary, ' https://m1.example/a.m4a ', ''],
+      headOk(bytes.length),
+    );
+    expect(out.mirrors).toEqual(['https://m1.example/a.m4a']);
+    expect(JSON.parse(readFileSync(ctx.seedJson, 'utf8')).tracks[0].mirrors).toEqual([
+      'https://m1.example/a.m4a',
+    ]);
+    expect(signedCount()).toBe(2);
+    await setMirrors(ctx, sha256, [], headOk(0));
+    expect(JSON.parse(readFileSync(ctx.seedJson, 'utf8')).tracks[0]).not.toHaveProperty('mirrors');
+  });
+
+  it('refuses http links, a different-size file, an unreachable host and too many mirrors', async () => {
+    const { ctx } = setup();
+    const bytes = new Uint8Array(Buffer.from('strict '.repeat(300)));
+    const { sha256 } = await addSong(ctx, meta, bytes);
+    const ok = headOk(bytes.length);
+    await expect(setMirrors(ctx, sha256, ['http://m.example/a'], ok)).rejects.toThrow(/https/);
+    await expect(
+      setMirrors(ctx, sha256, ['https://m.example/a'], headOk(bytes.length + 1)),
+    ).rejects.toThrow(/identical/);
+    const down = (async () => {
+      throw new TypeError('ENOTFOUND');
+    }) as typeof fetch;
+    await expect(setMirrors(ctx, sha256, ['https://m.example/a'], down)).rejects.toThrow(/reach/);
+    const many = Array.from({ length: 9 }, (_, i) => `https://m${i}.example/a`);
+    await expect(setMirrors(ctx, sha256, many, ok)).rejects.toThrow(/At most 8/);
+    await expect(setMirrors(ctx, 'nope', [], ok)).rejects.toThrow(/SHA-256/);
   });
 });
 

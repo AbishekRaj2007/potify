@@ -6,6 +6,8 @@ import {
   generateChannelKeys,
   signManifest,
   verifyManifest,
+  webSeedUrls,
+  MAX_MIRRORS,
   type Manifest,
   type ManifestTrack,
 } from './manifest';
@@ -191,6 +193,73 @@ describe('verifyManifest', () => {
       ]) {
         expect(await ok(bad), bad).toBe(false);
       }
+    });
+  });
+
+  describe('mirrors (several web sources per song)', () => {
+    const verifyOne = async (over: Partial<ManifestTrack> | Record<string, unknown>) => {
+      const signed = await signManifest(
+        manifest([track(1, over as Partial<ManifestTrack>)]),
+        keys.privateKey,
+      );
+      return verifyManifest(JSON.parse(JSON.stringify(signed)), keys.publicKey);
+    };
+
+    it('keeps a valid, signed list of mirrors in order', async () => {
+      const r = await verifyOne({
+        webSeedUrl: 'https://a.example/s.m4a',
+        mirrors: ['https://b.example/s.m4a', 'https://c.example/s.m4a'],
+      });
+      expect(r.ok && r.value.tracks[0]?.mirrors).toEqual([
+        'https://b.example/s.m4a',
+        'https://c.example/s.m4a',
+      ]);
+    });
+
+    it('treats a catalog without mirrors exactly as before', async () => {
+      const r = await verifyOne({ webSeedUrl: 'https://a.example/s.m4a' });
+      expect(r.ok && r.value.tracks[0]).not.toHaveProperty('mirrors');
+    });
+
+    it('rejects a mirror list that was changed after signing', async () => {
+      const signed = await signManifest(
+        manifest([track(1, { mirrors: ['https://b.example/s.m4a'] })]),
+        keys.privateKey,
+      );
+      const evil = JSON.parse(JSON.stringify(signed));
+      evil.manifest.tracks[0].mirrors = ['https://evil.example/s.m4a'];
+      expect(await verifyManifest(evil, keys.publicKey)).toMatchObject({
+        ok: false,
+        error: { code: 'bad-signature' },
+      });
+    });
+
+    it('drops an entry whose mirror list is malformed', async () => {
+      const tooMany = Array.from({ length: MAX_MIRRORS + 1 }, (_, i) => `https://m${i}.example/s`);
+      for (const mirrors of [
+        'https://b.example/s.m4a',
+        ['javascript:alert(1)'],
+        ['https://ok.example/s', 'file:///etc/passwd'],
+        [`https://x.example/${'a'.repeat(2100)}`],
+        tooMany,
+      ]) {
+        const r = await verifyOne({ mirrors });
+        expect(r.ok && r.value.tracks, JSON.stringify(mirrors).slice(0, 60)).toHaveLength(0);
+        expect(r.ok && r.value.warnings[0]).toMatch(/mirror/);
+      }
+    });
+
+    it('webSeedUrls lists the primary first, then mirrors, without duplicates', () => {
+      expect(
+        webSeedUrls({
+          webSeedUrl: 'https://a.example/s',
+          mirrors: ['https://b.example/s', 'https://a.example/s', 'ftp://c.example/s'],
+        }),
+      ).toEqual(['https://a.example/s', 'https://b.example/s']);
+      expect(webSeedUrls({ webSeedUrl: null, mirrors: ['https://b.example/s'] })).toEqual([
+        'https://b.example/s',
+      ]);
+      expect(webSeedUrls({})).toEqual([]);
     });
   });
 });

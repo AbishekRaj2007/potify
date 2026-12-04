@@ -215,7 +215,12 @@ export const usePublisher = create<PublisherState>((set, get) => {
         seq,
         updatedAt: new Date().toISOString(),
         // No web-seed or torrent URLs: these songs live only in the browsers that hold them.
-        tracks: mine.map((t) => ({ ...t.track, webSeedUrl: undefined, torrentUrl: undefined })),
+        tracks: mine.map((t) => ({
+          ...t.track,
+          webSeedUrl: undefined,
+          mirrors: undefined,
+          torrentUrl: undefined,
+        })),
         blocked: [],
       };
       set({ nearbySeq: seq });
@@ -235,7 +240,12 @@ export const usePublisher = create<PublisherState>((set, get) => {
         seq,
         updatedAt: new Date().toISOString(),
         // Same as nearby: no URLs, these songs live only in the browsers that hold them.
-        tracks: mine.map((t) => ({ ...t.track, webSeedUrl: undefined, torrentUrl: undefined })),
+        tracks: mine.map((t) => ({
+          ...t.track,
+          webSeedUrl: undefined,
+          mirrors: undefined,
+          torrentUrl: undefined,
+        })),
         blocked: [],
       };
       set({ publicSeq: seq });
@@ -465,6 +475,8 @@ export const usePublisher = create<PublisherState>((set, get) => {
               licenseUrl: t.licenseUrl ?? '',
               sourceUrl: t.sourceUrl ?? '',
               webSeedUrl: t.webSeedUrl ?? undefined,
+              // Keep the signed mirrors when an existing catalog is re-published from this page.
+              ...(t.mirrors?.length ? { mirrors: t.mirrors } : {}),
               torrentUrl: t.torrentUrl ?? undefined,
             },
             hasFile: false,

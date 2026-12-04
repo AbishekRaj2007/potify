@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CatalogTrack } from '@swarmplay/core';
+import { webSeedUrls, type CatalogTrack } from '@swarmplay/core';
 import { loadChannel } from '../catalog/load-channel';
 import { BUILTIN_CHANNEL, CATALOG_TIMEOUT_MS } from '../config';
 import { snapshotStore } from '../storage/kv';
@@ -47,4 +47,4 @@ export const useCatalog = create<CatalogState>((set, get) => ({
 }));
 
 /** Only songs with a hosted copy (web seed) can play on the phone until peer-to-peer arrives. */
-export const isPlayable = (t: CatalogTrack): boolean => Boolean(t.webSeedUrl);
+export const isPlayable = (t: CatalogTrack): boolean => webSeedUrls(t).length > 0;

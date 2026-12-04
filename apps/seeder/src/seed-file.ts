@@ -21,6 +21,8 @@ export interface SeedTrack {
   sizeBytes: number | null;
   torrentUrl: string | null;
   webSeedUrl: string | null;
+  /** Mirrors of `webSeedUrl` serving the same bytes (docs/multi-source.md), at most 8, https for phones. */
+  mirrors?: string[];
 }
 
 export interface SeedFile {

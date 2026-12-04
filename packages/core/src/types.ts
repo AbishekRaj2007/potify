@@ -28,6 +28,11 @@ export interface CatalogTrack {
   coverUrl?: string | null;
   /** HTTP(S) URL of the file (R2 or dev static dir); the BEP-19 web seed. Null until backed up. */
   webSeedUrl?: string | null;
+  /**
+   * Extra addresses serving the SAME bytes as `webSeedUrl` (mirrors), tried in order when the primary fails.
+   * Never trusted: every download is still checked against `sha256`. Use `webSeedUrls(track)` to read the list.
+   */
+  mirrors?: string[];
   /** URL of the .torrent file so a first peer can start without needing other peers for metadata. */
   torrentUrl?: string | null;
   uploaderId?: string | null;

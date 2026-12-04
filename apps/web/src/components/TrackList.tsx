@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import type { CatalogTrack } from '@swarmplay/core';
+import { webSeedUrls, type CatalogTrack } from '@swarmplay/core';
 import { useAvailability } from '@/lib/catalog/availability';
 import { useCatalog } from '@/lib/catalog/store';
 import { isLocalId } from '@/lib/music/local-library';
@@ -148,7 +148,7 @@ export function TrackList({
               <span className="hidden lg:block">
                 <AvailabilityBadge
                   replicas={seeders[t.infohash] ?? 0}
-                  backedUp={Boolean(t.webSeedUrl)}
+                  backedUp={webSeedUrls(t).length > 0}
                   networkSize={netSize}
                 />
               </span>

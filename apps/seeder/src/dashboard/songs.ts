@@ -23,6 +23,8 @@ export interface SongRow {
   /** Public link of the audio, when it is stored. */
   url: string | null;
   hasTorrent: boolean;
+  /** Extra sources (same bytes) from seed.json, tried after the primary. */
+  mirrors: string[];
 }
 
 const HASH_KEY = /^([0-9a-f]{64})\.[a-z0-9]+$/;
@@ -66,6 +68,7 @@ export function joinSongs(input: {
               : 'uploaded',
       url: stored ? `${input.publicBase}/${stored.key}` : null,
       hasTorrent: stored ? torrents.has(stored.key) : false,
+      mirrors: t.mirrors ?? [],
     });
   }
   for (const [sha, o] of audio) {
@@ -79,6 +82,7 @@ export function joinSongs(input: {
       state: input.blocked.has(sha) ? 'blocked' : 'orphan',
       url: `${input.publicBase}/${o.key}`,
       hasTorrent: torrents.has(o.key),
+      mirrors: [],
     });
   }
   return rows;

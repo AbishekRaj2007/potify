@@ -19,6 +19,8 @@ export const MAX_TRACKS = 5000;
 export const MAX_BLOCKED = 100_000;
 const MAX_SIZE_BYTES = 200 * 1024 * 1024;
 const MAX_DURATION_S = 60 * 60;
+/** Mirrors per song (on top of the primary `webSeedUrl`). Each URL is also capped at 2048 chars by `isHttpUrl`. */
+export const MAX_MIRRORS = 8;
 
 export interface ManifestTrack {
   title: string;
@@ -35,6 +37,8 @@ export interface ManifestTrack {
   sourceUrl: string;
   coverUrl?: string;
   webSeedUrl?: string;
+  /** Mirrors of `webSeedUrl` (same bytes), in the order to try them. */
+  mirrors?: string[];
   torrentUrl?: string;
 }
 
@@ -158,6 +162,18 @@ const text = (v: unknown, max: number): string | null =>
 const optText = (v: unknown, max: number): string | undefined => text(v, max) ?? undefined;
 const optUrl = (v: unknown): string | undefined => (isHttpUrl(v) ? v : undefined);
 
+/**
+ * Mirrors are optional, but if present they must be well formed: the list is signed, so a malformed one means
+ * the publisher's tooling is broken, and the entry is dropped (with a warning) rather than half-used.
+ */
+function parseMirrors(v: unknown): Result<string[] | undefined, string> {
+  if (v === undefined) return ok(undefined);
+  if (!Array.isArray(v)) return err('mirrors must be a list');
+  if (v.length > MAX_MIRRORS) return err(`at most ${MAX_MIRRORS} mirrors`);
+  if (!v.every(isHttpUrl)) return err('every mirror must be an http(s) URL');
+  return ok(v.length ? (v as string[]) : undefined);
+}
+
 /** Validate one entry. Returns the clean track or the reason it was rejected. */
 function parseTrack(raw: unknown): Result<ManifestTrack, string> {
   if (!isObj(raw)) return err('not an object');
@@ -186,6 +202,8 @@ function parseTrack(raw: unknown): Result<ManifestTrack, string> {
   if (typeof bitrate !== 'number' || !(bitrate > 0) || bitrate > 10_000)
     return err('bad bitrateKbps');
   if (!isAudioFormat(raw.format)) return err('bad format');
+  const mirrors = parseMirrors(raw.mirrors);
+  if (!mirrors.ok) return mirrors;
   return ok({
     title,
     artist,
@@ -201,6 +219,7 @@ function parseTrack(raw: unknown): Result<ManifestTrack, string> {
     sourceUrl: raw.sourceUrl,
     coverUrl: optUrl(raw.coverUrl),
     webSeedUrl: optUrl(raw.webSeedUrl),
+    mirrors: mirrors.value,
     torrentUrl: optUrl(raw.torrentUrl),
   });
 }
@@ -222,11 +241,26 @@ export const toCatalogTrack = (t: ManifestTrack): CatalogTrack => ({
   sourceUrl: t.sourceUrl,
   coverUrl: t.coverUrl ?? null,
   webSeedUrl: t.webSeedUrl ?? null,
+  ...(t.mirrors?.length ? { mirrors: [...t.mirrors] } : {}),
   torrentUrl: t.torrentUrl ?? null,
   uploaderId: null,
   status: 'active',
   playCount: 0,
 });
+
+/**
+ * Every HTTP address of a song, primary first, then mirrors, without duplicates. Every consumer (fetcher,
+ * player, torrent url-list, phone app) reads sources through this one helper so the order is the same everywhere.
+ */
+export function webSeedUrls(t: {
+  webSeedUrl?: string | null;
+  mirrors?: readonly string[] | null;
+}): string[] {
+  const out: string[] = [];
+  for (const u of [t.webSeedUrl, ...(t.mirrors ?? [])])
+    if (typeof u === 'string' && isHttpUrl(u) && !out.includes(u)) out.push(u);
+  return out;
+}
 
 /**
  * Verify a downloaded manifest against the PINNED public key of the channel the user subscribed to.
