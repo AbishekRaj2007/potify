@@ -1,6 +1,11 @@
 import { webSeedUrls } from '../manifest';
 import { FetchAbortedError, SwarmplayError } from '../result';
-import { emptyBytesBySource, type BytesBySource, type CatalogTrack } from '../types';
+import {
+  emptyBytesBySource,
+  type BytesByHost,
+  type BytesBySource,
+  type CatalogTrack,
+} from '../types';
 import { raceSources, type ProbeOutcome } from './source-race';
 import {
   rankSources,
@@ -54,6 +59,7 @@ export function createHttpTransport(
       const first = urls[0];
       if (!first) throw new SwarmplayError('no-web-seed', 'This track has no HTTP source yet.');
       let received = 0;
+      const byHost: BytesByHost = {};
       let src = first;
       let origin: string | null = null;
       const internal = new AbortController();
@@ -100,6 +106,7 @@ export function createHttpTransport(
       ready.catch(() => undefined);
 
       const download = async (url: string): Promise<Uint8Array> => {
+        const host = sourceKey(url) ?? url;
         const res = await fetchImpl(url, { signal: internal.signal });
         if (!res.ok || !res.body)
           throw new SwarmplayError('http', `Download failed (${res.status}).`);
@@ -112,6 +119,7 @@ export function createHttpTransport(
           chunks.push(value);
           got += value.length;
           received += value.length;
+          byHost[host] = (byHost[host] ?? 0) + value.length;
         }
         const out = new Uint8Array(got);
         let o = 0;
@@ -151,6 +159,7 @@ export function createHttpTransport(
         ready,
         completed,
         origin: () => origin,
+        webBytes: () => ({ ...byHost }),
         bytes(): BytesBySource {
           return { ...emptyBytesBySource(), webseed: received };
         },

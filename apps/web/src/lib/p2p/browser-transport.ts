@@ -1,6 +1,8 @@
 'use client';
 import {
   emptyBytesBySource,
+  sourceKey,
+  type BytesByHost,
   type BytesBySource,
   type CatalogTrack,
   type Transport,
@@ -33,25 +35,57 @@ export async function loadTorrentBytes(
   return bytes;
 }
 
-/** Splits a torrent's received bytes into peers vs web seed, surviving wires that close mid-download. */
-function trackSources(t: WtTorrent): () => BytesBySource {
+/**
+ * Which web seed URL a wire belongs to. WebTorrent keeps that only in the torrent's internal peer list (`_peers`,
+ * keyed by the URL for web seeds), not on the wire, so we look it up there. Best effort: if a WebTorrent upgrade
+ * renames that private field, bytes are credited to "unknown" instead of failing.
+ */
+function webSeedHost(t: WtTorrent, wire: WtWire): string {
+  const peers = (t as unknown as { _peers?: unknown })._peers;
+  if (peers instanceof Map)
+    for (const p of peers.values() as Iterable<{ type?: string; id?: string; wire?: unknown }>)
+      if (p.type === 'webSeed' && p.wire === wire && typeof p.id === 'string')
+        return sourceKey(p.id) ?? p.id;
+  return 'unknown';
+}
+
+/**
+ * Splits a torrent's received bytes into peers vs web seed (and web seed by host: primary vs each mirror),
+ * surviving wires that close mid-download.
+ */
+function trackSources(t: WtTorrent): { bytes: () => BytesBySource; webBytes: () => BytesByHost } {
   const closed = { peers: 0, webseed: 0 };
+  const closedHosts: BytesByHost = {};
+  // Resolve each web seed's host when it attaches: by the time it closes, WebTorrent may have dropped the peer.
+  const hosts = new WeakMap<WtWire, string>();
+  const hostOf = (w: WtWire) => hosts.get(w) ?? 'unknown';
   const attach = (w: WtWire) => {
+    if (w.type === 'webSeed') hosts.set(w, webSeedHost(t, w));
     w.on('close', () => {
-      if (w.type === 'webSeed') closed.webseed += w.downloaded;
-      else closed.peers += w.downloaded;
+      if (w.type === 'webSeed') {
+        closed.webseed += w.downloaded;
+        closedHosts[hostOf(w)] = (closedHosts[hostOf(w)] ?? 0) + w.downloaded;
+      } else closed.peers += w.downloaded;
     });
   };
   t.wires.forEach(attach);
   t.on('wire', ((w: WtWire) => attach(w)) as never);
-  return () => {
-    let peers = closed.peers;
-    let webseed = closed.webseed;
-    for (const w of t.wires) {
-      if (w.type === 'webSeed') webseed += w.downloaded;
-      else peers += w.downloaded;
-    }
-    return { ...emptyBytesBySource(), peers, webseed };
+  return {
+    bytes: () => {
+      let peers = closed.peers;
+      let webseed = closed.webseed;
+      for (const w of t.wires) {
+        if (w.type === 'webSeed') webseed += w.downloaded;
+        else peers += w.downloaded;
+      }
+      return { ...emptyBytesBySource(), peers, webseed };
+    },
+    webBytes: () => {
+      const out: BytesByHost = { ...closedHosts };
+      for (const w of t.wires)
+        if (w.type === 'webSeed') out[hostOf(w)] = (out[hostOf(w)] ?? 0) + w.downloaded;
+      return out;
+    },
   };
 }
 
@@ -129,7 +163,8 @@ export function createBrowserSwarmTransport(): Transport {
         src,
         ready: t.ready ? Promise.resolve() : ready,
         completed,
-        bytes: sources,
+        bytes: sources.bytes,
+        webBytes: sources.webBytes,
         destroy() {
           inflight.delete(track.infohash);
           void getWebTorrentClient().then((c) => c.remove(track.infohash).catch(() => undefined));

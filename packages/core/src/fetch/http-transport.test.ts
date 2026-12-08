@@ -74,6 +74,7 @@ describe('http transport', () => {
       expect(s.src).toBe('https://a/s.m4a');
       expect(Array.from(await s.completed)).toEqual([9, 8, 7]);
       expect(s.origin?.()).toBe('https://b/s.m4a');
+      expect(s.webBytes?.()).toEqual({ 'https://b': 3 }); // credited to the host that delivered
     });
 
     it('gives up a source that hangs after the probe timeout', async () => {

@@ -6,7 +6,14 @@ import {
   SwarmplayError,
 } from '../result';
 import { webSeedUrls } from '../manifest';
-import { emptyBytesBySource, type BytesBySource, type CatalogTrack, type Pool } from '../types';
+import {
+  addBytesByHost,
+  emptyBytesBySource,
+  type BytesByHost,
+  type BytesBySource,
+  type CatalogTrack,
+  type Pool,
+} from '../types';
 
 /**
  * Fetch order for any track: cache, then peers, then web seed.
@@ -27,6 +34,8 @@ export interface TrackSession {
   readonly ready: Promise<void>;
   /** Live per-source byte counters (peers / webseed). */
   bytes(): BytesBySource;
+  /** Web-seed bytes split by host origin, when the transport can tell which host sent them. */
+  webBytes?(): BytesByHost;
   /** Resolves with the whole file once downloaded (and rejects if the session fails). */
   readonly completed: Promise<Uint8Array>;
   /** Which web source served the `completed` bytes, when one URL did (HTTP only); lets a bad mirror be skipped. */
@@ -66,6 +75,8 @@ export interface FetchReport {
   trackId: string;
   infohash: string;
   sourceMix: BytesBySource;
+  /** The `webseed` part of sourceMix split by host origin (primary vs mirrors); may sum to less if unknown. */
+  webSources?: BytesByHost;
   /** ms from fetch start to first audible output (call handle.markFirstAudio()), else to ready. */
   ttfaMs: number | null;
   verified: boolean;
@@ -269,11 +280,13 @@ export class TrackFetcher {
     let transport = firstTransport;
     let retries = 0;
     const mix = emptyBytesBySource();
+    const webSources: BytesByHost = {};
     const absorb = (s: TrackSession) => {
       const b = s.bytes();
       mix.peers += b.peers;
       mix.webseed += b.webseed;
       mix.cache += b.cache;
+      addBytesByHost(webSources, s.webBytes?.());
     };
     const timeoutMs = this.deps.completeTimeoutMs ?? 5 * 60_000;
     const badSources = new Set<string>();
@@ -290,6 +303,7 @@ export class TrackFetcher {
             trackId: track.id,
             infohash: track.infohash,
             sourceMix: mix,
+            webSources,
             ttfaMs: ttfaAt() - started,
             verified: true,
             cached,
