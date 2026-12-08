@@ -15,6 +15,7 @@ import { idbGet } from './idb';
 import { createRtcTransport } from './rtc';
 import { probeTrackers, torrentsBlocked } from './tracker-probe';
 import { SeedingController } from './seeding';
+import { loadSourceStats } from './source-stats';
 import { useSettings } from './settings-store';
 import { BrowserTrackCache } from './track-cache';
 import { useCatalog } from '../catalog/store';
@@ -88,7 +89,8 @@ async function create(): Promise<Services> {
     swarm: createBrowserSwarmTransport(),
     rtc: createRtcTransport(),
     preferRtc: torrentsBlocked,
-    http: createHttpTransport(),
+    // Web sources are tried best first by this device's record of each host (lib/p2p/source-stats.ts).
+    http: createHttpTransport(fetch, { stats: await loadSourceStats() }),
     isBlocked: (h) => useCatalog.getState().blocked.has(h),
     sha256: sha256Hex,
     onReport: (r) => {
