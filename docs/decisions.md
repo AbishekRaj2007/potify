@@ -416,3 +416,17 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - **Publishing.** `seed.json` gains `mirrors`; `catalog:sign`, `catalog:build` and `catalog:push-butterdb` carry them. The dashboard's Songs screen shows a "Mirrors (n)" button that checks each link (https, reachable, same size) before saving and re-signing. Old catalogs without mirrors behave exactly as before; old app versions ignore the field (the signature covers the raw entry).
 - **Not done.** Copying a file into `apps/web/public/audio` as a Vercel mirror from the dashboard (do it by hand and add the link); `gateway-sync` still writes only the primary into its `.torrent` url-list (browsers add the mirrors from the catalog anyway).
 - **No new dependency.**
+
+## 0038: Pick web sources by measured host health, with hedged probes
+
+**Question.** With mirrors (0037), sources were tried in the publisher's fixed order, so a slow or flaky primary cost every listener time on every play, and nobody could see which host actually served the music.
+
+**Decision.** Each device keeps a small health record per web host (core `fetch/source-score.ts`): successes, failures, an EWMA of time-to-answer (alpha 0.3), and a cooldown after a failure that doubles with each consecutive failure (30 s up to 10 min). `rankSources()` orders a song's sources by expected cost; `raceSources()` (`fetch/source-race.ts`) probes the best one and starts a backup only if it has not answered within 300 ms, or at once if it fails.
+
+- **Per host, not per URL.** Mirrors of different songs on one host share its uplink and its outages.
+- **Hedging, not a full race.** Probing every mirror on every play wastes their bandwidth and skews the record; strictly sequential probing lets one hung host cost a full timeout. Hedging costs an extra request only when the leader is slow (Dean and Barroso, "The Tail at Scale"). At most two probes run at once; losers are aborted and not recorded.
+- **Never drop a source.** A failing host is ranked last during its cooldown but still tried, so a song whose only source had a blip still plays. Ties keep the publisher order, so a fresh device behaves as before.
+- **Stored on the device only.** The web app keeps the record in the existing `settings` IndexedDB store (host origins only, validated on load, capped at 200 hosts, saved in batches). Nothing is sent anywhere. The seeder keeps no record (publisher order).
+- **Played from.** `FetchReport.webSources` splits web-seed bytes by host. HTTP counts per source; the swarm transports credit each web-seed wire to its URL via WebTorrent's internal peer list (best effort: "unknown" if a WebTorrent upgrade renames that private field). The Stats page shows the shares (`summarizeSources`).
+- **Trade-offs.** EWMA reacts in a few plays but can be fooled by one very fast first sample; the failure penalty (3 s of virtual latency per unit of failure rate) is a hand-picked constant, to tune with simulator runs. Property tests check the ranking is a permutation, deterministic, and never puts a cooling host above a healthy one.
+- **No new dependency.**
