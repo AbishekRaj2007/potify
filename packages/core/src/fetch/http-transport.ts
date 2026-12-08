@@ -1,20 +1,35 @@
 import { webSeedUrls } from '../manifest';
 import { FetchAbortedError, SwarmplayError } from '../result';
 import { emptyBytesBySource, type BytesBySource, type CatalogTrack } from '../types';
+import { raceSources, type ProbeOutcome } from './source-race';
+import {
+  rankSources,
+  recordFailure,
+  recordSuccess,
+  sourceKey,
+  type SourceStatsStore,
+} from './source-score';
 import type { TrackSession, Transport } from './track-fetcher';
 
 export interface HttpTransportOptions {
-  /** How long one source may take to answer the HEAD probe before the next source is tried. */
+  /** How long one source may take to answer the HEAD probe before it counts as failed. */
   probeTimeoutMs?: number;
+  /** Start a backup probe if the best source has not answered after this long (capped at probeTimeoutMs). */
+  hedgeMs?: number;
+  /** This device's record of each host's speed and failures; sources are tried best first and every probe or
+   *  failed download updates it. Without one, sources keep the publisher's order. */
+  stats?: SourceStatsStore;
+  now?: () => number;
 }
 
 /**
  * Plain HTTP from the web seed: the Phase 1 transport and the last-resort fallback.
  *
- * A song may have several sources (primary `webSeedUrl` + `mirrors`, see `webSeedUrls`). They are tried in
- * order: the first one that answers a HEAD becomes the address the <audio> element streams (the browser does
- * Range requests natively, so playback starts after the first bytes). In parallel we download the whole file
- * once so it can be SHA-256 verified and cached; if that download fails, the next source is tried.
+ * A song may have several sources (primary `webSeedUrl` + `mirrors`, see `webSeedUrls`). They are ranked by this
+ * device's health record (`rankSources`) and raced with hedging (`raceSources`): the first one that answers a HEAD
+ * becomes the address the <audio> element streams (the browser does Range requests natively, so playback starts
+ * after the first bytes). In parallel we download the whole file once so it can be SHA-256 verified and cached;
+ * if that download fails, the next source is tried.
  *
  * Why HEAD first and not just GET: the element needs ONE address to stream from, and a cheap probe tells us
  * which source is up without starting a second full download. Mirrors are never trusted: the fetcher checks
@@ -25,9 +40,17 @@ export function createHttpTransport(
   opts: HttpTransportOptions = {},
 ): Transport {
   const probeTimeoutMs = opts.probeTimeoutMs ?? 4000;
+  const hedgeMs = Math.min(opts.hedgeMs ?? 300, probeTimeoutMs);
+  const now = opts.now ?? Date.now;
+  const note = (url: string, ok: boolean, ms: number) => {
+    const key = sourceKey(url);
+    if (!key || !opts.stats) return;
+    opts.stats.update(key, (prev) => (ok ? recordSuccess(prev, ms) : recordFailure(prev, now())));
+  };
   return {
     async open(track: CatalogTrack, { signal, exclude }): Promise<TrackSession> {
-      const urls = webSeedUrls(track).filter((u) => !exclude?.has(u));
+      const allowed = webSeedUrls(track).filter((u) => !exclude?.has(u));
+      const urls = opts.stats ? rankSources(allowed, opts.stats.snapshot(), now()) : allowed;
       const first = urls[0];
       if (!first) throw new SwarmplayError('no-web-seed', 'This track has no HTTP source yet.');
       let received = 0;
@@ -38,38 +61,40 @@ export function createHttpTransport(
       signal.addEventListener('abort', abort, { once: true });
 
       /** HEAD one source, giving up after `probeTimeoutMs` so a hung mirror cannot stall playback. */
-      const probe = async (url: string): Promise<boolean> => {
+      const probe = async (url: string, raceSignal: AbortSignal): Promise<ProbeOutcome> => {
         const ctrl = new AbortController();
         const onAbort = () => ctrl.abort();
-        internal.signal.addEventListener('abort', onAbort, { once: true });
+        raceSignal.addEventListener('abort', onAbort, { once: true });
         const timer = setTimeout(() => ctrl.abort(), probeTimeoutMs);
+        const t0 = now();
         try {
           const r = await fetchImpl(url, { method: 'HEAD', signal: ctrl.signal });
-          return r.ok;
-        } catch {
-          return false;
+          return { ok: r.ok, ms: now() - t0 };
+        } catch (e) {
+          if (raceSignal.aborted) throw e; // lost the race or cancelled: not the source's fault
+          return { ok: false, ms: now() - t0 };
         } finally {
           clearTimeout(timer);
-          internal.signal.removeEventListener('abort', onAbort);
+          raceSignal.removeEventListener('abort', onAbort);
         }
       };
 
       // "Ready" as soon as one source answers: the element can start range-requesting it.
       const ready = (async () => {
-        let lastUrl = '';
-        for (const url of urls) {
-          if (internal.signal.aborted) throw new FetchAbortedError();
-          lastUrl = url;
-          if (await probe(url)) {
-            src = url;
-            return;
-          }
+        const winner = await raceSources(urls, probe, {
+          hedgeMs,
+          signal: internal.signal,
+          onOutcome: (url, o) => note(url, o.ok, o.ms),
+        });
+        if (winner) {
+          src = winner;
+          return;
         }
         throw new SwarmplayError(
           'http',
           urls.length > 1
             ? `Source unavailable (none of ${urls.length} sources answered).`
-            : `Source unavailable (${lastUrl}).`,
+            : `Source unavailable (${first}).`,
         );
       })();
       ready.catch(() => undefined);
@@ -110,6 +135,7 @@ export function createHttpTransport(
             return data;
           } catch (e) {
             lastError = e;
+            if (!internal.signal.aborted) note(url, false, 0);
           }
         }
         throw lastError instanceof Error
