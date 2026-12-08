@@ -253,6 +253,10 @@ describe('swarm integration (real WebTorrent)', () => {
     ).done;
     expect(report.verified).toBe(true);
     expect(report.sourceMix.webseed).toBeGreaterThan(0);
+    // every web-seed byte is credited to the live mirror, none to the dead primary
+    const live = new URL(webseedUrl).origin;
+    expect(report.webSources?.[live]).toBe(report.sourceMix.webseed);
+    expect(report.webSources?.[new URL(dead).origin] ?? 0).toBe(0);
   });
 
   it('mirrors over plain HTTP: skips a dead primary and a mirror serving the wrong bytes', async () => {

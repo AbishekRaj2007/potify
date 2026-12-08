@@ -4,6 +4,8 @@ import WebTorrent from 'webtorrent';
 import {
   emptyBytesBySource,
   mimeForFileName,
+  sourceKey,
+  type BytesByHost,
   type BytesBySource,
   type CatalogTrack,
   type Transport,
@@ -20,6 +22,20 @@ export interface NodeTransportOptions {
   /** Where to fetch the .torrent bytes: defaults to track.torrentUrl. */
   loadTorrent?: (track: CatalogTrack) => Promise<Uint8Array>;
   trackers?: string[];
+}
+
+/**
+ * Which web seed URL a wire belongs to. WebTorrent keeps that only in the torrent's internal peer list (`_peers`,
+ * keyed by the URL for web seeds), not on the wire, so we look it up there. Best effort: if a WebTorrent upgrade
+ * renames that private field, bytes are credited to "unknown" instead of failing.
+ */
+function webSeedHost(torrent: unknown, wire: unknown): string {
+  const peers = (torrent as { _peers?: unknown })._peers;
+  if (peers instanceof Map)
+    for (const p of peers.values() as Iterable<{ type?: string; id?: string; wire?: unknown }>)
+      if (p.type === 'webSeed' && p.wire === wire && typeof p.id === 'string')
+        return sourceKey(p.id) ?? p.id;
+  return 'unknown';
 }
 
 export function createNodeSwarmTransport(opts: NodeTransportOptions): Transport {
@@ -85,6 +101,15 @@ export function createNodeSwarmTransport(opts: NodeTransportOptions): Transport 
             webseed,
             peers: Math.max(0, torrent.downloaded - webseed),
           };
+        },
+        webBytes(): BytesByHost {
+          const out: BytesByHost = {};
+          for (const w of torrent.wires) {
+            if (w.type !== 'webSeed') continue;
+            const host = webSeedHost(torrent, w);
+            out[host] = (out[host] ?? 0) + w.downloaded;
+          }
+          return out;
         },
         destroy() {
           server?.close();

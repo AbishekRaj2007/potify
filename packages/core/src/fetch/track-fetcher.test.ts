@@ -226,6 +226,26 @@ describe('TrackFetcher', () => {
     expect((await f.fetch(t)).transport).toBe('http');
   });
 
+  it('reports web-seed bytes per host, summed across every session that ran', async () => {
+    const t = await mkTrack();
+    const bad = new TextEncoder().encode('hello swarn');
+    const f = new TrackFetcher({
+      cache: noCache(),
+      swarm: transport(() => ({
+        ...session(bad, { webseed: 5 }),
+        webBytes: () => ({ 'https://a.example': 5 }),
+      })),
+      http: transport(() => ({
+        ...session(GOOD, { webseed: 11 }),
+        webBytes: () => ({ 'https://a.example': 1, 'https://b.example': 10 }),
+      })),
+      isBlocked: () => false,
+      sha256: sha256Hex,
+    });
+    const r = await (await f.fetch(t)).done;
+    expect(r.webSources).toEqual({ 'https://a.example': 6, 'https://b.example': 10 });
+  });
+
   it('refuses blocked hashes (catalog status or ban list)', async () => {
     const t = await mkTrack();
     const f = new TrackFetcher({

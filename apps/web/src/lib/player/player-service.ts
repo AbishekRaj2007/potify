@@ -415,6 +415,7 @@ export class PlayerService {
       artist: track.artist,
       album: track.album,
       sourceMix: report?.sourceMix ?? { cache: 0, peers: 0, webseed: 0 },
+      ...(report?.webSources ? { webSources: report.webSources } : {}),
       ttfaMs: this.firstAudioMs,
       rebuffers: this.rebuffers,
     });

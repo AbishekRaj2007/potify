@@ -56,6 +56,17 @@ export type FetchSource = 'cache' | 'peers' | 'webseed';
 export type BytesBySource = Record<FetchSource, number>;
 
 export const emptyBytesBySource = (): BytesBySource => ({ cache: 0, peers: 0, webseed: 0 });
+/** Web-seed bytes split by host origin (primary vs each mirror), for "played from" stats. */
+export type BytesByHost = Record<string, number>;
+
+/** Add `add` into `into` (mutates and returns `into`). */
+export function addBytesByHost(
+  into: BytesByHost,
+  add: Readonly<BytesByHost> | undefined,
+): BytesByHost {
+  for (const [host, n] of Object.entries(add ?? {})) into[host] = (into[host] ?? 0) + n;
+  return into;
+}
 
 export type PresenceState = 'offline' | 'idle' | 'playing' | 'seeding';
 

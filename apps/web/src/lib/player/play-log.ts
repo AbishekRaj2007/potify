@@ -1,5 +1,5 @@
 'use client';
-import type { BytesBySource } from '@swarmplay/core';
+import type { BytesByHost, BytesBySource } from '@swarmplay/core';
 import { idbAdd, idbAll, idbClear, idbKeys, idbDelete } from '../p2p/idb';
 
 /** Counted plays (~30 s of real audio), kept ON THIS DEVICE only: nothing is sent anywhere. */
@@ -11,6 +11,8 @@ export interface PlayLogEntry {
   artist?: string;
   album?: string | null;
   sourceMix: BytesBySource;
+  /** Web-seed bytes by host origin (primary vs mirrors). Missing in entries written before it was recorded. */
+  webSources?: BytesByHost;
   ttfaMs: number | null;
   rebuffers: number;
 }

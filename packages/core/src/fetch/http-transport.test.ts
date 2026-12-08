@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHttpTransport } from './http-transport';
+import { memoryStatsStore, recordFailure, recordSuccess } from './source-score';
 import type { CatalogTrack } from '../types';
 
 const track = { id: 't', webSeedUrl: 'http://x/a.m4a' } as CatalogTrack;
@@ -73,6 +74,7 @@ describe('http transport', () => {
       expect(s.src).toBe('https://a/s.m4a');
       expect(Array.from(await s.completed)).toEqual([9, 8, 7]);
       expect(s.origin?.()).toBe('https://b/s.m4a');
+      expect(s.webBytes?.()).toEqual({ 'https://b': 3 }); // credited to the host that delivered
     });
 
     it('gives up a source that hangs after the probe timeout', async () => {
@@ -113,6 +115,70 @@ describe('http transport', () => {
       );
       await s.ready;
       expect(s.src).toBe('https://m/s.m4a');
+    });
+  });
+
+  describe("choosing by this device's health record", () => {
+    const t = {
+      id: 't',
+      webSeedUrl: 'https://a.example/s.m4a',
+      mirrors: ['https://b.example/s.m4a'],
+    } as CatalogTrack;
+    const ok = (async (_u: string, init?: RequestInit) =>
+      init?.method === 'HEAD'
+        ? new Response(null)
+        : new Response(new Uint8Array([1]))) as typeof fetch;
+
+    it('streams from a mirror known to be faster, even though it is not the primary', async () => {
+      const stats = memoryStatsStore({
+        'https://a.example': recordSuccess(undefined, 900),
+        'https://b.example': recordSuccess(undefined, 40),
+      });
+      const s = await createHttpTransport(ok, { stats }).open(t, {
+        signal: new AbortController().signal,
+      });
+      await s.ready;
+      expect(s.src).toBe('https://b.example/s.m4a');
+      await s.completed;
+    });
+
+    it('skips a host that just failed until its cooldown ends', async () => {
+      const stats = memoryStatsStore({ 'https://a.example': recordFailure(undefined, Date.now()) });
+      const s = await createHttpTransport(ok, { stats }).open(t, {
+        signal: new AbortController().signal,
+      });
+      await s.ready;
+      expect(s.src).toBe('https://b.example/s.m4a');
+      await s.completed;
+    });
+
+    it('records probe successes and failures per host', async () => {
+      const stats = memoryStatsStore();
+      const f = (async (u: string, init?: RequestInit) =>
+        init?.method === 'HEAD'
+          ? new Response(null, { status: u.includes('a.example') ? 503 : 200 })
+          : new Response(new Uint8Array([1]))) as typeof fetch;
+      const s = await createHttpTransport(f, { stats }).open(t, {
+        signal: new AbortController().signal,
+      });
+      await s.ready;
+      await s.completed;
+      expect(stats.snapshot()['https://a.example']).toMatchObject({ failures: 1, successes: 0 });
+      expect(stats.snapshot()['https://b.example']).toMatchObject({ failures: 0, successes: 1 });
+    });
+
+    it('records a download that breaks as a failure of that host', async () => {
+      const stats = memoryStatsStore();
+      const f = (async (u: string, init?: RequestInit) => {
+        if (init?.method === 'HEAD') return new Response(null);
+        if (u.includes('a.example')) throw new TypeError('reset');
+        return new Response(new Uint8Array([1]));
+      }) as typeof fetch;
+      const s = await createHttpTransport(f, { stats }).open(t, {
+        signal: new AbortController().signal,
+      });
+      await s.completed;
+      expect(stats.snapshot()['https://a.example']).toMatchObject({ successes: 1, failures: 1 });
     });
   });
 });
