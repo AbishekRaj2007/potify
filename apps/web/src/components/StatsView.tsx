@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { summarizePlayEvents, type MetricsSummary } from '@swarmplay/core';
+import { summarizePlayEvents, summarizeSources, type MetricsSummary } from '@swarmplay/core';
 import { clearPlayLog, readPlayLog, type PlayLogEntry } from '@/lib/player/play-log';
+import { PlayedFrom } from './PlayedFrom';
 import { StorageBar } from './StorageBar';
 import { TasteCard } from './TasteCard';
 
@@ -17,6 +18,7 @@ export function StatsView() {
   const s: MetricsSummary = summarizePlayEvents(
     log.map((e) => ({ sourceMix: e.sourceMix, ttfaMs: e.ttfaMs, rebuffers: e.rebuffers })),
   );
+  const shares = summarizeSources(log);
   const cards = [
     {
       label: 'Counted plays',
@@ -45,7 +47,13 @@ export function StatsView() {
   function exportJson() {
     const url = URL.createObjectURL(
       new Blob(
-        [JSON.stringify({ exportedAt: new Date().toISOString(), summary: s, plays: log }, null, 2)],
+        [
+          JSON.stringify(
+            { exportedAt: new Date().toISOString(), summary: s, playedFrom: shares, plays: log },
+            null,
+            2,
+          ),
+        ],
         { type: 'application/json' },
       ),
     );
@@ -70,6 +78,7 @@ export function StatsView() {
           </div>
         ))}
       </dl>
+      <PlayedFrom shares={shares} />
       <TasteCard />
       <StorageBar />
       <div className="flex gap-2">
