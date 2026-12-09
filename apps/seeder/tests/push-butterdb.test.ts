@@ -52,11 +52,30 @@ const track = (): SeedTrack => ({
   webSeedUrl: null,
 });
 
+/** An M4A container header (ftyp box) followed by filler, so the format check passes. */
+const m4a = (filler: string) =>
+  Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypM4A '), Buffer.from(filler)]);
+
 describe('pushTrack', () => {
+  it('refuses to upload bytes whose real format differs from the entry', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'push-'));
+    const file = join(dir, 't.flac');
+    writeFileSync(file, Buffer.from('RIFF\x24\0\0\0WAVEfmt ' + 'x'.repeat(100), 'latin1'));
+    const bucket = fakeBucket();
+    const s3 = new S3Client(
+      { endpoint: b.endpoint, region: b.region, accessKeyId: 'k', secretAccessKey: 's' },
+      { fetch: bucket.f },
+    );
+    await expect(pushTrack(s3, b, { ...track(), format: 'flac' }, file, [])).rejects.toThrow(
+      /WAV, not flac/,
+    );
+    expect(bucket.puts).toHaveLength(0);
+  });
+
   it('uploads audio + torrent, points the track at the public store, and skips on re-run', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'push-'));
     const file = join(dir, 't.m4a');
-    writeFileSync(file, Buffer.from('not really audio but bytes are bytes'.repeat(100)));
+    writeFileSync(file, m4a('not really audio but bytes are bytes'.repeat(100)));
     const bucket = fakeBucket();
     const s3 = new S3Client(
       { endpoint: b.endpoint, region: b.region, accessKeyId: 'k', secretAccessKey: 's' },
@@ -79,7 +98,7 @@ describe('pushTrack', () => {
   it('refuses to change an existing infohash', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'push-'));
     const file = join(dir, 't.m4a');
-    writeFileSync(file, Buffer.from('abc'.repeat(1000)));
+    writeFileSync(file, m4a('abc'.repeat(1000)));
     const s3 = new S3Client(
       { endpoint: b.endpoint, region: b.region, accessKeyId: 'k', secretAccessKey: 's' },
       { fetch: fakeBucket().f },
