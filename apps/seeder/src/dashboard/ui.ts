@@ -75,12 +75,18 @@ async function loadSongs() {
       tr.children[3].append(el('span', STATE[r.state] || r.state, 'tag ' + r.state));
       const act = el('td');
       if (r.url && r.state !== 'blocked') { const p = el('button', 'Play', 'small'); p.onclick = () => { const a = $('player'); a.src = r.url; a.classList.remove('hidden'); a.play(); }; act.append(p, ' '); }
-      if (r.sha256 && r.state !== 'blocked' && r.state !== 'orphan') { const m = el('button', 'Mirrors (' + r.mirrors.length + ')', 'small'); m.title = r.mirrors.join('\\n') || 'No mirrors: only the primary link serves this song'; m.onclick = () => editMirrors(r); act.append(m, ' '); }
+      if (r.sha256 && r.state !== 'blocked' && r.state !== 'orphan') { const m = el('button', 'Mirrors (' + r.mirrors.length + ')', 'small'); m.title = r.mirrors.join('\\n') || 'No mirrors: only the primary link serves this song'; m.onclick = () => editMirrors(r); act.append(m, ' '); const s = el('button', 'Mirror on site', 'small'); s.title = 'Copy this song into the web app so the deployed site serves it too'; s.onclick = () => siteMirror(r); act.append(s, ' '); }
       if (r.sha256 && r.state !== 'blocked') { const x = el('button', 'Take down', 'small'); x.onclick = () => takedown(r); act.append(x); }
       tr.append(act); t.append(tr);
     }
     body.append(t);
   } catch (e) { body.textContent = ''; say(e.message, 'err'); }
+}
+async function siteMirror(r) {
+  if (!confirm('Copy "' + r.title + '" into the web app (apps/web/public/mirror) and add the site as a mirror? You then commit and deploy that file.')) return;
+  try { const o = await api('/api/site-mirror', { method:'POST', headers:{ 'x-dashboard':'1', 'content-type':'application/json' }, body: JSON.stringify({ sha256: r.sha256 }) });
+    say('Copied to ' + o.file + ' and added ' + o.url + ' as a mirror. Commit and deploy that file so the site serves it.', 'ok'); loadSongs();
+  } catch (e) { say(e.message, 'err'); }
 }
 async function editMirrors(r) {
   const text = prompt('Extra https links serving the IDENTICAL file, one per line or separated by spaces (max 8). Leave empty to remove all.', r.mirrors.join(' '));
