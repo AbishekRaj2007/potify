@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { CacheManager, type CatalogTrack } from '@swarmplay/core';
 import { AUDIO_DIR, deviceCacheStorage, deviceFiles } from '../cache/device';
 import { audioPath, removeOffline, saveFromPeer, saveOffline } from '../cache/offline';
+import { noteSourceFailed, rankHttps } from '../player/source-health';
 import { kv } from '../storage/kv';
 
 const GB = 1024 ** 3;
@@ -47,6 +48,12 @@ export const useOffline = create<OfflineState>((set, get) => {
     if (!cm) throw new Error('Offline storage is not ready yet.');
     return { cm, files: deviceFiles, dir: AUDIO_DIR };
   };
+  /** Downloads try this phone's best host first and remember the ones that failed. */
+  const downloadDeps = () => ({
+    ...deps(),
+    rank: (u: string[]) => rankHttps(u),
+    onSourceFailed: (url: string) => noteSourceFailed(url),
+  });
 
   return {
     ready: false,
@@ -71,7 +78,7 @@ export const useOffline = create<OfflineState>((set, get) => {
       if (get().busy[t.infohash]) return { ok: false };
       set({ busy: { ...get().busy, [t.infohash]: true } });
       try {
-        const r = await saveOffline(t, deps());
+        const r = await saveOffline(t, downloadDeps());
         return r.ok ? { ok: true } : { ok: false, message: r.message };
       } finally {
         const { [t.infohash]: _, ...rest } = get().busy;

@@ -28,7 +28,16 @@ export type SaveResult = { ok: true; path: string } | { ok: false; message: stri
 
 export async function saveOffline(
   track: CatalogTrack,
-  deps: { cm: CacheManager; files: FileOps; dir: string; signal?: AbortSignal },
+  deps: {
+    cm: CacheManager;
+    files: FileOps;
+    dir: string;
+    signal?: AbortSignal;
+    /** Order the sources best first (this phone's host health); default: publisher order. */
+    rank?: (urls: string[]) => string[];
+    /** Told about each source that failed or served the wrong bytes. */
+    onSourceFailed?: (url: string) => void;
+  },
 ): Promise<SaveResult> {
   const { cm, files, dir } = deps;
   const path = audioPath(dir, track);
@@ -36,7 +45,7 @@ export async function saveOffline(
     await cm.pin(track.infohash);
     return { ok: true, path };
   }
-  const sources = httpsSources(track);
+  const sources = (deps.rank ?? ((u) => u))(httpsSources(track));
   if (sources.length === 0)
     return { ok: false, message: 'This song has no hosted copy to download yet.' };
 
@@ -67,6 +76,7 @@ export async function saveOffline(
       await files.download(url, path, deps.signal);
     } catch (e) {
       if (deps.signal?.aborted) return fail('Download cancelled.');
+      deps.onSourceFailed?.(url);
       lastError = `Download failed${e instanceof Error ? ` (${e.message})` : ''}. Try again on a better connection.`;
       continue;
     }
@@ -78,6 +88,7 @@ export async function saveOffline(
       break;
     }
     await files.remove(path).catch(() => undefined);
+    deps.onSourceFailed?.(url);
     lastError =
       'The downloaded file did not match the catalog, so it was deleted. Try again later.';
   }

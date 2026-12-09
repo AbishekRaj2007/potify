@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import Video, { type VideoRef } from 'react-native-video';
 import { currentTrack, usePlayer } from './player-store';
+import { noteSourceLoaded, noteSourceStart } from './source-health';
 
 /**
  * The one audio element of the app (rendered once, in App.tsx). react-native-video uses Android's ExoPlayer
@@ -35,7 +36,11 @@ export function AudioEngine() {
       ignoreSilentSwitch="ignore"
       showNotificationControls
       progressUpdateInterval={500}
-      onLoad={(e) => p.onLoad(e.duration)}
+      onLoadStart={() => noteSourceStart(track.url)}
+      onLoad={(e) => {
+        noteSourceLoaded(track.url);
+        p.onLoad(e.duration);
+      }}
       onProgress={(e) => p.onProgress(e.currentTime)}
       onBuffer={(e) => p.onBuffer(e.isBuffering)}
       onEnd={p.onEnd}

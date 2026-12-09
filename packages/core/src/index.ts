@@ -23,6 +23,7 @@ export * from './fetch/http-transport';
 export * from './fetch/next-source';
 export * from './fetch/source-score';
 export * from './fetch/source-race';
+export * from './fetch/source-stats-clean';
 export * from './replica-tick';
 export * from './lobby';
 export * from './cover-reason';
