@@ -115,7 +115,28 @@ async function loadHealth() {
     stat('Signed catalog', h.catalog ? h.catalog.tracks + ' songs, ' + h.catalog.blocked + ' blocked' : 'none yet');
     if (h.catalog) stat('Last signed', new Date(h.catalog.updatedAt).toLocaleString());
     body.append(g);
+    const src = el('div'); src.append(el('h3', 'Song links'), el('p', 'Checking every link of every song…', 'dim')); body.append(src);
+    loadSources(src);
   } catch (e) { body.textContent = ''; say(e.message, 'err'); }
+}
+const RISK = { unplayable: 'no working link', 'single-source': 'one working link', ok: 'ok' };
+async function loadSources(box) {
+  try {
+    const rows = await api('/api/sources'); box.lastChild.remove();
+    if (!rows.length) { box.append(el('p', 'No songs yet.', 'dim')); return; }
+    const flagged = rows.filter((r) => r.risk !== 'ok').length;
+    box.append(el('p', flagged ? flagged + ' song(s) have fewer than two working links: add a mirror ("Mirror on site" on the Songs screen).' : 'Every song has at least two working links.', flagged ? 'err' : 'dim'));
+    const t = el('table'); const hr = el('tr');
+    for (const h of ['Song', 'Links', 'Details']) hr.append(el('th', h)); t.append(hr);
+    for (const r of rows) {
+      const tr = el('tr'); const c1 = el('td'); c1.append(el('div', r.title), el('div', r.artist, 'dim'));
+      const c2 = el('td'); c2.append(el('span', r.working + '/' + r.sources.length + ' · ' + RISK[r.risk], 'tag ' + (r.risk === 'ok' ? 'published' : 'blocked')));
+      const c3 = el('td');
+      for (const s of r.sources) c3.append(el('div', (s.ok ? '✓ ' : '✗ ') + s.role + ': ' + new URL(s.url).host + (s.ok ? ' · ' + s.ms + ' ms' : ' · ' + s.problem), s.ok ? '' : 'dim'));
+      tr.append(c1, c2, c3); t.append(tr);
+    }
+    box.append(t);
+  } catch (e) { box.lastChild.remove(); box.append(el('p', 'Could not check links: ' + e.message, 'err')); }
 }
 let licenseNote = "";
 function summarize() {
