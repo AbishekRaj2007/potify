@@ -23,17 +23,46 @@ export const mimeForFileName = (name: string): string => {
   return formatMime(hit ?? 'aac');
 };
 
+/** What a file's first bytes say it is. `wav` is listed so it can be refused: it is never a catalog format. */
+export type DetectedAudio = AudioFormat | 'wav';
+
+/**
+ * The container a file really is, read from its first bytes (null if unrecognised). Never trusts the file name or
+ * the declared format: this is how a WAV uploaded under a .flac name is caught.
+ */
+export function detectAudio(head: Uint8Array): DetectedAudio | null {
+  const at = (i: number): number => head[i] ?? 0;
+  const text = (i: number, s: string): boolean =>
+    [...s].every((c, k) => at(i + k) === c.charCodeAt(0));
+  if (text(0, 'fLaC')) return 'flac';
+  if (text(0, 'OggS')) return 'opus';
+  if (text(4, 'ftyp')) return 'aac';
+  if (text(0, 'RIFF') && text(8, 'WAVE')) return 'wav';
+  if (text(0, 'ID3') || (at(0) === 0xff && (at(1) & 0xe0) === 0xe0)) return 'mp3';
+  return null;
+}
+
 /**
  * The MIME type of audio bytes, read from their first bytes (null if unrecognised). Needed when a stored file comes
  * back without a type: Chrome then guesses the format, but Safari cannot and refuses the file ("source not supported").
  */
 export function sniffAudioMime(head: Uint8Array): string | null {
-  const at = (i: number): number => head[i] ?? 0;
-  const text = (i: number, s: string): boolean =>
-    [...s].every((c, k) => at(i + k) === c.charCodeAt(0));
-  if (text(0, 'fLaC')) return formatMime('flac');
-  if (text(0, 'OggS')) return formatMime('opus');
-  if (text(4, 'ftyp')) return formatMime('aac');
-  if (text(0, 'ID3') || (at(0) === 0xff && (at(1) & 0xe0) === 0xe0)) return formatMime('mp3');
-  return null;
+  const kind = detectAudio(head);
+  return kind && kind !== 'wav' ? formatMime(kind) : null;
+}
+
+/** How many leading bytes `detectAudio` needs. */
+export const AUDIO_HEAD_BYTES = 16;
+
+/**
+ * Why a file must not be published under `declared`, or null if its bytes match. A mismatch means listeners would
+ * get a Content-Type and extension that lie about the bytes (Safari refuses them; FLAC players choke on WAV).
+ */
+export function formatMismatch(head: Uint8Array, declared: AudioFormat): string | null {
+  const real = detectAudio(head);
+  if (real === declared) return null;
+  if (real === null) return `This file is not a recognised audio format (expected ${declared}).`;
+  if (real === 'wav')
+    return `This file is WAV, not ${declared}. Convert it to FLAC (lossless) before publishing.`;
+  return `This file is ${real}, but it is listed as ${declared}. Publish it under its real format.`;
 }
