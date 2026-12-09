@@ -36,7 +36,7 @@ export const UNKNOWN_LATENCY_MS = 800;
 export const BASE_COOLDOWN_MS = 30_000;
 export const MAX_COOLDOWN_MS = 10 * 60_000;
 /** Each unit of failure rate costs this much "virtual latency", so flaky hosts rank below steady ones. */
-const FAILURE_PENALTY_MS = 3000;
+export const FAILURE_PENALTY_MS = 3000;
 /** Added on top of everything while a host is cooling down, so it always ranks below hosts that are not. */
 const COOLDOWN_PENALTY_MS = 1_000_000;
 
@@ -88,26 +88,41 @@ export function inCooldown(s: SourceStats | undefined, now: number): boolean {
   return now - s.lastFailureAt < cooldownMs(s);
 }
 
+/** Tunable weights (the simulator sweeps them; apps use the defaults). */
+export interface ScoreOptions {
+  failurePenaltyMs?: number;
+  unknownLatencyMs?: number;
+}
+
 /** Expected cost of trying this source, in "virtual ms". Lower is better. */
-export function scoreSource(s: SourceStats | undefined, now: number): number {
-  if (!s) return UNKNOWN_LATENCY_MS;
+export function scoreSource(
+  s: SourceStats | undefined,
+  now: number,
+  opts: ScoreOptions = {},
+): number {
+  const unknown = opts.unknownLatencyMs ?? UNKNOWN_LATENCY_MS;
+  if (!s) return unknown;
   const total = s.successes + s.failures;
   const failureRate = total > 0 ? s.failures / total : 0;
-  const latency = s.ewmaMs ?? UNKNOWN_LATENCY_MS;
-  return (
-    latency + failureRate * FAILURE_PENALTY_MS + (inCooldown(s, now) ? COOLDOWN_PENALTY_MS : 0)
-  );
+  const latency = s.ewmaMs ?? unknown;
+  const penalty = opts.failurePenaltyMs ?? FAILURE_PENALTY_MS;
+  return latency + failureRate * penalty + (inCooldown(s, now) ? COOLDOWN_PENALTY_MS : 0);
 }
 
 /**
  * Order a song's sources best first. Stable: equal scores (e.g. no stats at all) keep the publisher's order, so
  * the primary stays first until this device has learned something.
  */
-export function rankSources(urls: readonly string[], stats: SourceStatsMap, now: number): string[] {
+export function rankSources(
+  urls: readonly string[],
+  stats: SourceStatsMap,
+  now: number,
+  opts: ScoreOptions = {},
+): string[] {
   return urls
     .map((url, i) => {
       const key = sourceKey(url);
-      return { url, i, score: scoreSource(key ? stats[key] : undefined, now) };
+      return { url, i, score: scoreSource(key ? stats[key] : undefined, now, opts) };
     })
     .sort((a, b) => a.score - b.score || a.i - b.i)
     .map((x) => x.url);
