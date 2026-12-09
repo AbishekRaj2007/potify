@@ -31,6 +31,7 @@ The interface follows the look and feel of Apple Music, with translucent "liquid
 
 - **Catalog = signed manifest.** Ed25519-signed JSON: tracks (with license + source), a blocklist, a sequence number (anti-rollback). Devices pin the channel's public key; an edited or wrongly-signed manifest is rejected and entries missing a license are ignored.
 - **Availability** comes from the swarm itself: the tracker is asked how many peers hold each song.
+- **Several sources per song.** An entry may list up to 8 signed mirrors of the identical file. Each device ranks hosts by its own measured speed and failures and probes the best one, starting a backup only if it is slow (hedging); a source that serves wrong bytes or fails mid-song is skipped. The publisher dashboard can mirror a song on the site itself and flags songs with fewer than two working links (`docs/decisions.md` 0037-0039).
 - **Takedown** = the publisher adds the file's hash to the blocklist and re-signs; devices purge it on their next update.
 - **Reports** open the channel's `reportUrl` (a GitHub issues page or a `mailto:` link).
 - **Requests** go to a local wishlist and download automatically once a peer has the song.
@@ -108,16 +109,17 @@ pnpm blocks dependency install scripts by default; `pnpm-workspace.yaml` allow-l
 
 Numbers marked **model** come from the deterministic simulator (real cache logic over a modeled network); **measured** numbers come from real browsers on one machine over loopback, so they say little about WAN latency.
 
-| What                                                             | Result                                                                                           | Source                                 |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| Time to first audio, seeder only                                 | **~0.7-1.0 s** (acceptance: < 2 s)                                                               | measured, Playwright                   |
-| Browser B downloads from browser A (no seeder, web seed blocked) | all bytes from the peer, **0 from the web seed**, playing in ~0.85 s                             | measured, Playwright                   |
-| Saved song plays with the network disabled                       | passes                                                                                           | measured, Playwright                   |
-| Tampered / wrongly-keyed catalog                                 | rejected (also when the saved copy is edited in IndexedDB)                                       | measured, Playwright + unit tests      |
-| Tracker scrape (availability)                                    | counts peers per song from a real tracker                                                        | integration test                       |
-| Cache invariant `usage <= cap`                                   | holds over **10,000** random operation sequences per eviction policy                             | property test                          |
-| Corrupted piece                                                  | detected by piece hashes and by the SHA-256 check (retried from the web seed once, never cached) | integration test, real WebTorrent      |
-| Library page Lighthouse (mobile)                                 | performance **98**, accessibility 100, best practices 96, SEO 100                                | measured (taken before the DB removal) |
+| What                                                             | Result                                                                                           | Source                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Time to first audio, seeder only                                 | **~0.7-1.0 s** (acceptance: < 2 s)                                                               | measured, Playwright                                                |
+| Browser B downloads from browser A (no seeder, web seed blocked) | all bytes from the peer, **0 from the web seed**, playing in ~0.85 s                             | measured, Playwright                                                |
+| Saved song plays with the network disabled                       | passes                                                                                           | measured, Playwright                                                |
+| Tampered / wrongly-keyed catalog                                 | rejected (also when the saved copy is edited in IndexedDB)                                       | measured, Playwright + unit tests                                   |
+| Tracker scrape (availability)                                    | counts peers per song from a real tracker                                                        | integration test                                                    |
+| Cache invariant `usage <= cap`                                   | holds over **10,000** random operation sequences per eviction policy                             | property test                                                       |
+| Corrupted piece                                                  | detected by piece hashes and by the SHA-256 check (retried from the web seed once, never cached) | integration test, real WebTorrent                                   |
+| Start time with a slow, sleeping primary and two mirrors         | p95 **4.3 s → 0.25 s** with ranked, hedged source choice vs fixed order                          | model, [`docs/sim-results-sources.md`](docs/sim-results-sources.md) |
+| Library page Lighthouse (mobile)                                 | performance **98**, accessibility 100, best practices 96, SEO 100                                | measured (taken before the DB removal)                              |
 
 Swarm model, 20 nodes with churn, throttled uplinks and ~18% NAT-restricted peers ([`docs/sim-results-20.md`](docs/sim-results-20.md)); with 30 nodes the no-backup "uploader leaves" scenario reaches 100% availability ([`docs/sim-results-30.md`](docs/sim-results-30.md)). At 20 nodes it does not (92-94%): replicas alone need about 30 regular listeners. The simulator still includes the replica controller as a _research model_ (it spreads songs onto volunteers' donated storage); the shipped app has no central component to run it, so it is not part of the app. Peer-offload and latency values are modeled; do not quote them as measurements.
 

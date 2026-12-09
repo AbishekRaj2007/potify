@@ -401,6 +401,7 @@ AC
 - libp2p transport and custom protocol
 - Contribution score and tit-for-tat priority
 - Android app (Capacitor or React Native) with a foreground-service seeder
+- [x] Several web sources per song: signed mirrors, per-device host health with hedged probes (web and Android), publisher link-health check, "Mirror on site", format check before publishing *(`docs/decisions.md` 0037-0039; results in `docs/sim-results-sources.md`)*
 
 ---
 
