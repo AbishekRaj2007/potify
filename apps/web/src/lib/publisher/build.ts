@@ -1,5 +1,12 @@
 'use client';
-import { formatExt, formatMime, sha256Hex, type AudioFormat } from '@swarmplay/core';
+import {
+  catalogLoudness,
+  formatExt,
+  formatMime,
+  integratedLoudness,
+  sha256Hex,
+  type AudioFormat,
+} from '@swarmplay/core';
 import { publicEnv } from '../env';
 import { coverFromBytes } from '../music/cover';
 import { planFor } from './sniff';
@@ -76,6 +83,8 @@ export interface PreparedFile {
   converted: boolean;
   /** What the bytes are: `aac` (m4a), `mp3` or `flac`. Decides the torrent's file name and the MIME type. */
   format: AudioFormat;
+  /** Integrated loudness (LUFS), or null if this browser could not decode it or the song is very long. */
+  loudnessLufs: number | null;
 }
 
 export async function prepareFile(
@@ -105,11 +114,35 @@ export async function prepareFile(
   }
   onStatus('Reading track length…');
   const durationS = await probeDuration(bytes, format);
+  onStatus('Measuring loudness…');
+  const loudnessLufs = await measureLoudness(bytes, durationS);
   onStatus('Fingerprinting and packaging…');
   const sha256 = await sha256Hex(bytes);
   // The infohash depends only on the file name + piece hashes, not on where it is hosted.
   const { infohash } = await buildTorrent(bytes, sha256, format, 'https://placeholder.invalid/x');
-  return { bytes, sha256, durationS, infohash, converted, format };
+  return { bytes, sha256, durationS, infohash, converted, format, loudnessLufs };
+}
+
+/** Decoding holds the whole song as samples (about 23 MB a minute), so very long files are not measured. */
+const MAX_MEASURE_S = 20 * 60;
+
+/**
+ * Loudness for the catalog (core `loudness.ts`), decoded with the browser's own decoder at 48 kHz. Best effort: a
+ * file this browser cannot decode, or a very long one, simply has no loudness, and listeners hear it unchanged.
+ */
+async function measureLoudness(bytes: Uint8Array, durationS: number): Promise<number | null> {
+  if (!(durationS > 0) || durationS > MAX_MEASURE_S || typeof OfflineAudioContext === 'undefined')
+    return null;
+  try {
+    const ctx = new OfflineAudioContext(2, 1, 48_000);
+    const audio = await ctx.decodeAudioData(bytes.slice().buffer);
+    const channels = Array.from({ length: Math.min(2, audio.numberOfChannels) }, (_, i) =>
+      audio.getChannelData(i),
+    );
+    return catalogLoudness(integratedLoudness(channels, audio.sampleRate));
+  } catch {
+    return null;
+  }
 }
 
 function probeDuration(bytes: Uint8Array, format: AudioFormat): Promise<number> {

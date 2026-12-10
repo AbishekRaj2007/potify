@@ -227,6 +227,7 @@ export const toCatalog = (t: ManifestTrack) => ({
   coverUrl: null,
   webSeedUrl: null,
   torrentUrl: null,
+  ...(t.loudnessLufs !== undefined ? { loudnessLufs: t.loudnessLufs } : {}),
   uploaderId: null,
   status: 'active' as const,
   playCount: 0,
