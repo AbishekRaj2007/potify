@@ -30,6 +30,7 @@ export function AudioEngine() {
         metadata: { title: track.title, artist: track.artist, subtitle: track.album },
       }}
       paused={paused}
+      volume={track.volume} // loud songs turned down to a common level (the phone's own volume still applies)
       playInBackground
       playWhenInactive
       // iPhone: keep playing with the ring/silent switch on silent, like any music app (Android ignores this)

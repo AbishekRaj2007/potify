@@ -30,6 +30,12 @@ describe('fetch order on the phone: cache, then web seed', () => {
     });
   });
 
+  it('turns a loud song down by its signed loudness, and leaves quiet or unmeasured songs alone', () => {
+    expect(toPlayerTrack(song(1, { loudnessLufs: -10 }), null)?.volume).toBeCloseTo(0.501, 3);
+    expect(toPlayerTrack(song(1, { loudnessLufs: -25 }), null)?.volume).toBe(1);
+    expect(toPlayerTrack(song(1), '/data/a.flac')?.volume).toBe(1);
+  });
+
   it('cannot play a song with neither, or with a plain-http web seed', () => {
     expect(toPlayerTrack(song(2, { webSeedUrl: null }), null)).toBeNull();
     expect(toPlayerTrack(song(3, { webSeedUrl: 'http://example.org/3.flac' }), null)).toBeNull();
