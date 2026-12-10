@@ -99,8 +99,11 @@ export interface Confidence {
   minWeight: number;
 }
 
-/** Tuned with the simulator (`docs/sim-results-prefetch.md`): about one wasted download per five useful ones. */
-export const DEFAULT_CONFIDENCE: Confidence = { minProbability: 0.4, minWeight: 1.5 };
+/**
+ * Chosen with the simulator (`docs/sim-results-prefetch.md`): looser settings make a few more songs start instantly
+ * but waste noticeably more data on wrong guesses; this is the middle of the curve.
+ */
+export const DEFAULT_CONFIDENCE: Confidence = { minProbability: 0.5, minWeight: 2 };
 
 /** The top prediction if the model is sure enough to spend bandwidth on it, else null ("I don't know"). */
 export function confidentPrediction(
