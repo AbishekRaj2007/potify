@@ -35,6 +35,8 @@ export interface CatalogTrack {
   mirrors?: string[];
   /** URL of the .torrent file so a first peer can start without needing other peers for metadata. */
   torrentUrl?: string | null;
+  /** Integrated loudness in LUFS, from the signed catalog (see `loudness.ts`). Missing = not measured. */
+  loudnessLufs?: number;
   uploaderId?: string | null;
   status: TrackStatus;
   playCount?: number;

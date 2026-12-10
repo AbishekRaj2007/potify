@@ -262,4 +262,45 @@ describe('verifyManifest', () => {
       expect(webSeedUrls({})).toEqual([]);
     });
   });
+
+  describe('loudness (signed, optional)', () => {
+    const verifyOne = async (over: Record<string, unknown>) => {
+      const signed = await signManifest(
+        manifest([track(1, over as Partial<ManifestTrack>)]),
+        keys.privateKey,
+      );
+      return verifyManifest(JSON.parse(JSON.stringify(signed)), keys.publicKey);
+    };
+
+    it('keeps a measured loudness, rounded to 0.1', async () => {
+      const r = await verifyOne({ loudnessLufs: -9.04 });
+      expect(r.ok && r.value.tracks[0]?.loudnessLufs).toBe(-9);
+    });
+
+    it('treats a catalog without loudness exactly as before', async () => {
+      const r = await verifyOne({});
+      expect(r.ok && r.value.tracks[0]).not.toHaveProperty('loudnessLufs');
+    });
+
+    it('rejects a loudness that was changed after signing', async () => {
+      const signed = await signManifest(
+        manifest([track(1, { loudnessLufs: -14 })]),
+        keys.privateKey,
+      );
+      const evil = JSON.parse(JSON.stringify(signed));
+      evil.manifest.tracks[0].loudnessLufs = -70; // would make the player turn it all the way down... or up
+      expect(await verifyManifest(evil, keys.publicKey)).toMatchObject({
+        ok: false,
+        error: { code: 'bad-signature' },
+      });
+    });
+
+    it('drops an entry whose loudness is not a possible measurement', async () => {
+      for (const loudnessLufs of [5, -71, 'loud', null]) {
+        const r = await verifyOne({ loudnessLufs });
+        expect(r.ok && r.value.tracks, String(loudnessLufs)).toHaveLength(0);
+        expect(r.ok && r.value.warnings[0]).toMatch(/loudness/);
+      }
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import { isAudioFormat } from './audio-format';
 import { isInfohashHex, isSha256Hex } from './hash';
+import { MAX_LOUDNESS_LUFS, MIN_LOUDNESS_LUFS } from './loudness';
 import { ALLOWED_LICENSES, cleanText, isHttpUrl, isValidSource } from './licenses';
 import { err, ok, type Result } from './result';
 import type { AudioFormat, CatalogTrack } from './types';
@@ -40,6 +41,11 @@ export interface ManifestTrack {
   /** Mirrors of `webSeedUrl` (same bytes), in the order to try them. */
   mirrors?: string[];
   torrentUrl?: string;
+  /**
+   * Integrated loudness (ITU-R BS.1770, LUFS, -70 to 0, one decimal), measured by the publisher. Players turn loud
+   * songs down with it (`loudnessFactor`). Optional: older catalogs and unmeasured songs simply play as they are.
+   */
+  loudnessLufs?: number;
 }
 
 export interface ChannelInfo {
@@ -174,6 +180,22 @@ function parseMirrors(v: unknown): Result<string[] | undefined, string> {
   return ok(v.length ? (v as string[]) : undefined);
 }
 
+/**
+ * Loudness is optional, but signed: a value outside the range a measurement can give means broken tooling, and the
+ * entry is dropped like a malformed mirror list, rather than letting a bogus number mute or blast a song.
+ */
+function parseLoudness(v: unknown): Result<number | undefined, string> {
+  if (v === undefined) return ok(undefined);
+  if (
+    typeof v !== 'number' ||
+    !Number.isFinite(v) ||
+    v < MIN_LOUDNESS_LUFS ||
+    v > MAX_LOUDNESS_LUFS
+  )
+    return err(`loudnessLufs must be a number from ${MIN_LOUDNESS_LUFS} to ${MAX_LOUDNESS_LUFS}`);
+  return ok(Math.round(v * 10) / 10);
+}
+
 /** Validate one entry. Returns the clean track or the reason it was rejected. */
 function parseTrack(raw: unknown): Result<ManifestTrack, string> {
   if (!isObj(raw)) return err('not an object');
@@ -204,6 +226,8 @@ function parseTrack(raw: unknown): Result<ManifestTrack, string> {
   if (!isAudioFormat(raw.format)) return err('bad format');
   const mirrors = parseMirrors(raw.mirrors);
   if (!mirrors.ok) return mirrors;
+  const loudness = parseLoudness(raw.loudnessLufs);
+  if (!loudness.ok) return loudness;
   return ok({
     title,
     artist,
@@ -221,6 +245,7 @@ function parseTrack(raw: unknown): Result<ManifestTrack, string> {
     webSeedUrl: optUrl(raw.webSeedUrl),
     mirrors: mirrors.value,
     torrentUrl: optUrl(raw.torrentUrl),
+    ...(loudness.value !== undefined ? { loudnessLufs: loudness.value } : {}),
   });
 }
 
@@ -243,6 +268,7 @@ export const toCatalogTrack = (t: ManifestTrack): CatalogTrack => ({
   webSeedUrl: t.webSeedUrl ?? null,
   ...(t.mirrors?.length ? { mirrors: [...t.mirrors] } : {}),
   torrentUrl: t.torrentUrl ?? null,
+  ...(t.loudnessLufs !== undefined ? { loudnessLufs: t.loudnessLufs } : {}),
   uploaderId: null,
   status: 'active',
   playCount: 0,
