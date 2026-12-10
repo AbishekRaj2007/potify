@@ -48,9 +48,13 @@ test('public swarm: a song shared publicly reaches a device on another network, 
         .click({ timeout: 3000 });
     await expect(nowPlaying(bob)).toContainText('Nearby Tone', { timeout: 3000 });
   }).toPass({ timeout: 30_000 });
-  await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
-    timeout: 60_000,
-  });
+  await bob.waitForFunction(
+    () => (document.querySelector<HTMLAudioElement>('audio[data-active]')?.currentTime ?? 0) > 0.5,
+    null,
+    {
+      timeout: 60_000,
+    },
+  );
   await expect(nowPlaying(bob)).toContainText(/from (the swarm|a nearby peer)/);
   const report = await waitForReport(bob);
   expect(report.peers).toBeGreaterThan(0);

@@ -97,6 +97,7 @@ export class PlayerService {
       on('error', () => this.onElementError());
     }
     for (const d of this.decks) d.level.setUser(usePlayer.getState().volume);
+    this.markActive();
     // Turning "even out volume" on or off applies to the song already playing.
     const unsubscribe = useSettings.subscribe((s, prev) => {
       if (s.settings.normalizeVolume !== prev.settings.normalizeVolume)
@@ -121,6 +122,11 @@ export class PlayerService {
   dispose(): void {
     this.fader.stop();
     this.lifetime.abort();
+  }
+
+  /** `data-active` on the element that is the player right now (for tests and devtools: `audio[data-active]`). */
+  private markActive(): void {
+    this.decks.forEach((d, i) => d.el.toggleAttribute('data-active', i === this.active));
   }
 
   private get deck(): Deck & { sources: SourceSwitcher } {
@@ -499,6 +505,7 @@ export class PlayerService {
     this.localUrl = null;
     this.tailHash = currentTrack(s)?.infohash ?? null;
     this.active = (this.active + 1) % this.decks.length;
+    this.markActive();
     this.fader.start(
       {
         el: out.el,

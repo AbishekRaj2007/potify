@@ -35,7 +35,7 @@ test('welcome: pick a music folder, songs appear with their tags, privately; the
   // Plays straight from the file.
   await page.getByRole('button', { name: 'Play Alpha Song' }).click();
   await page.waitForFunction(
-    () => (document.querySelector('audio')?.currentTime ?? 0) > 0.5,
+    () => (document.querySelector<HTMLAudioElement>('audio[data-active]')?.currentTime ?? 0) > 0.5,
     null,
     { timeout: 20_000 },
   );
@@ -101,9 +101,13 @@ test('my folder is private until songs are deliberately shared with a license; t
   });
   await expect(bob.getByText('Beta Song')).toHaveCount(0);
   await bob.getByRole('button', { name: 'Play Alpha Song' }).click();
-  await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
-    timeout: 60_000,
-  });
+  await bob.waitForFunction(
+    () => (document.querySelector<HTMLAudioElement>('audio[data-active]')?.currentTime ?? 0) > 0.5,
+    null,
+    {
+      timeout: 60_000,
+    },
+  );
   const report = await waitForReport(bob);
   expect(report.peers).toBeGreaterThan(0);
   expect(report.webseed).toBe(0);

@@ -10,7 +10,7 @@ test.afterAll(async () => {
 });
 
 const sleepButton = (page: Page) => nowPlaying(page).getByRole('button', { name: /^Sleep timer/ });
-const audioEl = (page: Page) => page.locator('audio');
+const audioEl = (page: Page) => page.locator('audio[data-active]');
 
 test('"End of this song" stops instead of advancing to the next song', async ({ page }) => {
   await page.goto('/');
@@ -21,7 +21,7 @@ test('"End of this song" stops instead of advancing to the next song', async ({ 
 
   // Jump close to the end (the tones are 20 s long) and let it finish by itself.
   await page.evaluate(() => {
-    const a = document.querySelector('audio');
+    const a = document.querySelector<HTMLAudioElement>('audio[data-active]');
     if (a) a.currentTime = a.duration - 1;
   });
   await expect(page.getByText('Sleep timer: stopped at the end of the song.')).toBeVisible();
@@ -37,7 +37,9 @@ test('a timed sleep timer counts down, pauses playback and restores the volume',
   await page.clock.install();
   await page.goto('/');
   await playTrack(page, 'E2E Tone Two');
-  const volumeBefore = await page.locator('audio').evaluate((a: HTMLAudioElement) => a.volume);
+  const volumeBefore = await page
+    .locator('audio[data-active]')
+    .evaluate((a: HTMLAudioElement) => a.volume);
 
   await sleepButton(page).click();
   await page.getByRole('menuitemradio', { name: '15 minutes' }).click();
@@ -51,7 +53,7 @@ test('a timed sleep timer counts down, pauses playback and restores the volume',
   await expect(page.getByText('Sleep timer: playback paused.')).toBeVisible();
   await expect(audioEl(page)).toHaveJSProperty('paused', true);
   await expect(sleepButton(page)).toHaveAccessibleName('Sleep timer');
-  await expect(page.locator('audio')).toHaveJSProperty('volume', volumeBefore);
+  await expect(page.locator('audio[data-active]')).toHaveJSProperty('volume', volumeBefore);
 });
 
 test('turning the timer off cancels it', async ({ page }) => {
