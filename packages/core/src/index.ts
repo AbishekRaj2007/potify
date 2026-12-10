@@ -19,6 +19,7 @@ export * from './play-counter';
 export * from './sleep-timer';
 export * as queue from './queue';
 export * as recommend from './recommend';
+export * as predict from './predict';
 export * from './fetch/http-transport';
 export * from './fetch/next-source';
 export * from './fetch/source-score';
