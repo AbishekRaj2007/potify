@@ -167,6 +167,17 @@ export function SettingsForm() {
       </section>
 
       <section className="glass space-y-3 rounded-[22px] p-5">
+        <h2 className="text-xl font-bold tracking-tight">Playback</h2>
+        <Toggle
+          checked={settings.predictivePrefetch}
+          onChange={(v) => void save({ predictivePrefetch: v })}
+          hint="Learns on this device which song you usually play next and loads its first seconds early, so it starts instantly. Only on Wi-Fi or other unmetered connections, never with data saver on."
+        >
+          Get the song I usually play next ready
+        </Toggle>
+      </section>
+
+      <section className="glass space-y-3 rounded-[22px] p-5">
         <h2 className="text-xl font-bold tracking-tight">Recommendations</h2>
         <Toggle
           checked={taste.enabled}

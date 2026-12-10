@@ -10,6 +10,12 @@ describe('settings', () => {
       evictionPolicy: 'scored',
     });
   });
+  it('keeps a boolean predictive-prefetch choice and defaults it on', () => {
+    expect(parseSettings({}).predictivePrefetch).toBe(true);
+    expect(parseSettings({ predictivePrefetch: false }).predictivePrefetch).toBe(false);
+    expect(parseSettings({ predictivePrefetch: 'no' }).predictivePrefetch).toBe(true);
+  });
+
   it('donated pool never exceeds the total cap', () => {
     const s = parseSettings({ maxCacheBytes: 200 * 1024 * 1024, donateBytes: 10 ** 12 });
     expect(s.donateBytes).toBe(s.maxCacheBytes);

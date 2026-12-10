@@ -15,6 +15,11 @@ export interface Settings {
   /** Max upload rate in bytes/second. */
   maxUploadBytesPerSec: number;
   evictionPolicy: 'lru' | 'scored';
+  /**
+   * Warm up the song this person usually plays next, learned on this device from their own plays
+   * (`predict/next-song.ts`). Only on unmetered, fast connections, and only the first pieces of the song.
+   */
+  predictivePrefetch: boolean;
 }
 
 export const MIN_CACHE_BYTES = 100 * MB;
@@ -26,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   monthlyUploadCapBytes: 5 * GB,
   maxUploadBytesPerSec: 1 * MB,
   evictionPolicy: 'scored',
+  predictivePrefetch: true,
 };
 
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
@@ -58,6 +64,10 @@ export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTING
       r.evictionPolicy === 'lru' || r.evictionPolicy === 'scored'
         ? r.evictionPolicy
         : defaults.evictionPolicy,
+    predictivePrefetch:
+      typeof r.predictivePrefetch === 'boolean'
+        ? r.predictivePrefetch
+        : defaults.predictivePrefetch,
   };
 }
 

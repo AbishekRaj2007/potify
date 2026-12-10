@@ -20,6 +20,7 @@ import {
   updatePositionState,
 } from './media-session';
 import { noteSkip, reportPlay } from './play-report';
+import { prefetchGuess } from './predictive-prefetch';
 import { SleepController } from './sleep-controller';
 import { SourceSwitcher } from './source-switch';
 import { currentTrack, nextTrack, patchPlayer, usePlayer } from './store';
@@ -293,16 +294,25 @@ export class PlayerService {
     await this.audio.play().catch(() => patchPlayer({ status: 'paused' }));
   }
 
+  /** Warm up the queue's next song, then (one at a time) the song this person usually plays next. */
   private async prefetchNext(my: number): Promise<void> {
-    const nxt = nextTrack(usePlayer.getState());
-    if (!nxt || my !== this.token || isLocalId(nxt.id)) return; // local files have no swarm to warm up
-    this.prefetchAbort = new AbortController();
-    try {
-      const svc = await getServices();
-      await svc.fetcher.prefetch(nxt, this.prefetchAbort.signal);
-    } catch {
-      // prefetch is best effort
+    const s = usePlayer.getState();
+    const cur = currentTrack(s);
+    const nxt = nextTrack(s);
+    if (my !== this.token || !cur || isLocalId(cur.id)) return;
+    const abort = new AbortController();
+    this.prefetchAbort = abort;
+    if (nxt && !isLocalId(nxt.id)) {
+      // local files have no swarm to warm up
+      try {
+        const svc = await getServices();
+        await svc.fetcher.prefetch(nxt, abort.signal);
+      } catch {
+        // prefetch is best effort
+      }
     }
+    if (my !== this.token || abort.signal.aborted) return;
+    await prefetchGuess(cur, nxt, abort.signal);
   }
 
   // ---- audio element events ----
