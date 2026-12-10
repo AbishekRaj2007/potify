@@ -1,3 +1,4 @@
+import { MAX_CROSSFADE_S } from './crossfade';
 import type { Pool } from './types';
 
 const MB = 1024 * 1024;
@@ -22,6 +23,8 @@ export interface Settings {
   predictivePrefetch: boolean;
   /** Turn loud songs down to a common level, using the loudness signed into the catalog (`loudness.ts`). */
   normalizeVolume: boolean;
+  /** Seconds the next song overlaps the end of the current one (0 = off, up to MAX_CROSSFADE_S). */
+  crossfadeS: number;
 }
 
 export const MIN_CACHE_BYTES = 100 * MB;
@@ -35,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   evictionPolicy: 'scored',
   predictivePrefetch: true,
   normalizeVolume: true,
+  crossfadeS: 0,
 };
 
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
@@ -71,6 +75,7 @@ export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTING
         : defaults.evictionPolicy,
     predictivePrefetch: bool(r.predictivePrefetch, defaults.predictivePrefetch),
     normalizeVolume: bool(r.normalizeVolume, defaults.normalizeVolume),
+    crossfadeS: num(r.crossfadeS, defaults.crossfadeS, 0, MAX_CROSSFADE_S),
   };
 }
 

@@ -16,6 +16,14 @@ describe('settings', () => {
     expect(parseSettings({ predictivePrefetch: 'no' }).predictivePrefetch).toBe(true);
   });
 
+  it('keeps crossfade off by default and within 0..12 whole seconds', () => {
+    expect(parseSettings({}).crossfadeS).toBe(0);
+    expect(parseSettings({ crossfadeS: 5.7 }).crossfadeS).toBe(5);
+    expect(parseSettings({ crossfadeS: 99 }).crossfadeS).toBe(12);
+    expect(parseSettings({ crossfadeS: -3 }).crossfadeS).toBe(0);
+    expect(parseSettings({ crossfadeS: 'long' }).crossfadeS).toBe(0);
+  });
+
   it('keeps a boolean even-out-volume choice and defaults it on', () => {
     expect(parseSettings({}).normalizeVolume).toBe(true);
     expect(parseSettings({ normalizeVolume: false }).normalizeVolume).toBe(false);
