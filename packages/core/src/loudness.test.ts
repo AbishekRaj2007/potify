@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   catalogLoudness,
+  deinterleave,
+  LoudnessMeter,
   integratedLoudness,
   kWeighting,
   loudnessFactor,
@@ -80,6 +82,27 @@ describe('integratedLoudness', () => {
     expect(integratedLoudness([bass], rate) ?? 0).toBeLessThan(
       (integratedLoudness([mid], rate) ?? 0) - 1,
     );
+  });
+});
+
+describe('LoudnessMeter (streaming)', () => {
+  it('gives the same answer fed in odd-sized chunks as all at once', () => {
+    const rate = 44_100;
+    const s = concat(sine(440, -14, 3, rate), sine(3000, -24, 2, rate));
+    const whole = integratedLoudness([s, s], rate);
+    const m = new LoudnessMeter(rate, 2);
+    for (let i = 0; i < s.length; i += 7919)
+      m.push([s.subarray(i, i + 7919), s.subarray(i, i + 7919)]);
+    expect(m.value()).toBeCloseTo(whole ?? 0, 9);
+  });
+
+  it('reads interleaved float PCM, keeping a partial frame for the next chunk', () => {
+    const f = new Float32Array([0.5, -0.5, 0.25, -0.25]);
+    const bytes = new Uint8Array(f.buffer);
+    const r = deinterleave(bytes.subarray(0, 14), 2); // one full frame + 6 bytes
+    expect(Array.from(r.channels[0] ?? [])).toEqual([0.5]);
+    expect(Array.from(r.channels[1] ?? [])).toEqual([-0.5]);
+    expect(r.rest).toHaveLength(6);
   });
 });
 

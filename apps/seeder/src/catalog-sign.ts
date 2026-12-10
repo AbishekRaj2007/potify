@@ -56,6 +56,7 @@ export async function signCatalog(): Promise<{ tracks: number; blocked: number }
       webSeedUrl: t.webSeedUrl ?? undefined,
       // Signed with the rest of the entry; verifyManifest drops the entry if the list is malformed.
       ...(t.mirrors?.length ? { mirrors: t.mirrors } : {}),
+      ...(typeof t.loudnessLufs === 'number' ? { loudnessLufs: t.loudnessLufs } : {}),
       torrentUrl: t.torrentUrl ?? undefined,
     });
   }

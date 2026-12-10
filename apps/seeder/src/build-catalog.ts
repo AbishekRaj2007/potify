@@ -5,6 +5,7 @@
  *   3. seed.json updated with infohash / sha256 / sizeBytes / torrentUrl / webSeedUrl (`mirrors` are kept and
  *      written into the torrent's url-list after the primary)
  *   4. files copied to apps/web/public/{audio,torrents} so Next serves them in dev
+ *   5. loudness measured with ffmpeg when it is installed (players turn loud songs down); kept as is otherwise
  *      (in production the same files live in R2; see docs/decisions.md)
  *
  * Piece length: small pieces (64 KiB) = a first playable range arrives sooner and a corrupted piece
@@ -16,6 +17,7 @@ import createTorrent from 'create-torrent';
 import parseTorrent from 'parse-torrent';
 import { sha256Hex, webSeedUrls } from '@swarmplay/core';
 import { loadConfig } from './config';
+import { measureFileLoudness } from './loudness-file';
 import { readSeed } from './seed-file';
 import { isMain } from './is-main';
 
@@ -70,10 +72,15 @@ async function main(): Promise<void> {
     t.infohash = parsed.infoHash;
     t.webSeedUrl = webSeedUrl;
     t.torrentUrl = `${torrentBase}/${file}.torrent`;
+    const lufs = await measureFileLoudness(filePath);
+    if (lufs !== null) t.loudnessLufs = lufs;
     writeFileSync(join(cfg.torrentsDir, `${file}.torrent`), torrent);
     writeFileSync(join(webTorrents, `${file}.torrent`), torrent);
     copyFileSync(filePath, join(webAudio, file));
-    console.log(`${t.slug.padEnd(22)} ${parsed.infoHash}  ${(bytes.length / 1024).toFixed(0)} KiB`);
+    const loud = t.loudnessLufs !== undefined ? `  ${t.loudnessLufs} LUFS` : '';
+    console.log(
+      `${t.slug.padEnd(22)} ${parsed.infoHash}  ${(bytes.length / 1024).toFixed(0)} KiB${loud}`,
+    );
   }
   writeFileSync(cfg.seedJson, JSON.stringify(seed, null, 2) + '\n');
   console.log(`\nupdated ${cfg.seedJson}`);
