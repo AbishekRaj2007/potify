@@ -187,7 +187,7 @@ export function runPrefetchSim(
               if (Number(pick) === next) guessHits++;
             }
           }
-          if (i === len - 1) for (const w of warmed) wasted += cfg.warmBytes; // the session ends: nothing played next
+          if (i === len - 1) wasted += warmed.size * cfg.warmBytes; // the session ends: nothing played next
           t += life.int(3, 5) * MIN;
           cur = next;
         }
