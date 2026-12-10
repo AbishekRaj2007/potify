@@ -16,6 +16,12 @@ describe('settings', () => {
     expect(parseSettings({ predictivePrefetch: 'no' }).predictivePrefetch).toBe(true);
   });
 
+  it('keeps a boolean even-out-volume choice and defaults it on', () => {
+    expect(parseSettings({}).normalizeVolume).toBe(true);
+    expect(parseSettings({ normalizeVolume: false }).normalizeVolume).toBe(false);
+    expect(parseSettings({ normalizeVolume: 1 }).normalizeVolume).toBe(true);
+  });
+
   it('donated pool never exceeds the total cap', () => {
     const s = parseSettings({ maxCacheBytes: 200 * 1024 * 1024, donateBytes: 10 ** 12 });
     expect(s.donateBytes).toBe(s.maxCacheBytes);

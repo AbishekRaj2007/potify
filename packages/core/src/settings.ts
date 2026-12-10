@@ -20,6 +20,8 @@ export interface Settings {
    * (`predict/next-song.ts`). Only on unmetered, fast connections, and only the first pieces of the song.
    */
   predictivePrefetch: boolean;
+  /** Turn loud songs down to a common level, using the loudness signed into the catalog (`loudness.ts`). */
+  normalizeVolume: boolean;
 }
 
 export const MIN_CACHE_BYTES = 100 * MB;
@@ -32,12 +34,15 @@ export const DEFAULT_SETTINGS: Settings = {
   maxUploadBytesPerSec: 1 * MB,
   evictionPolicy: 'scored',
   predictivePrefetch: true,
+  normalizeVolume: true,
 };
 
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
   typeof v === 'number' && Number.isFinite(v)
     ? Math.min(max, Math.max(min, Math.floor(v)))
     : fallback;
+
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
 /** Validate untrusted/persisted settings: unknown keys are dropped, bad values fall back to defaults. */
 export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTINGS): Settings {
@@ -64,10 +69,8 @@ export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTING
       r.evictionPolicy === 'lru' || r.evictionPolicy === 'scored'
         ? r.evictionPolicy
         : defaults.evictionPolicy,
-    predictivePrefetch:
-      typeof r.predictivePrefetch === 'boolean'
-        ? r.predictivePrefetch
-        : defaults.predictivePrefetch,
+    predictivePrefetch: bool(r.predictivePrefetch, defaults.predictivePrefetch),
+    normalizeVolume: bool(r.normalizeVolume, defaults.normalizeVolume),
   };
 }
 

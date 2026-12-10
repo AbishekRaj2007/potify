@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PlayerService, getPlayer, setPlayer } from '@/lib/player/player-service';
+import { usePlayer } from '@/lib/player/store';
 import { CatalogBootstrap } from './CatalogBootstrap';
 
 /** Owns the single <audio> element and the PlayerService. Mounted once in the root layout. */
@@ -44,11 +45,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           break;
         case 'ArrowUp':
           e.preventDefault();
-          p.setVolume(audio.volume + 0.05);
+          p.setVolume(usePlayer.getState().volume + 0.05);
           break;
         case 'ArrowDown':
           e.preventDefault();
-          p.setVolume(audio.volume - 0.05);
+          p.setVolume(usePlayer.getState().volume - 0.05);
           break;
         case 'm':
           p.toggleMute();

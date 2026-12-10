@@ -2,6 +2,7 @@
 import {
   FetchAbortedError,
   queue as q,
+  loudnessFactor,
   startTrack,
   tick,
   SwarmplayError,
@@ -12,6 +13,7 @@ import {
 } from '@swarmplay/core';
 import { isLocalId, resolveLocalFile } from '../music/local-library';
 import { getServices } from '../p2p/services';
+import { useSettings } from '../p2p/settings-store';
 import { setPresenceInputs } from '../presence/inputs';
 import {
   bindMediaSession,
@@ -19,6 +21,7 @@ import {
   updateMediaMetadata,
   updatePositionState,
 } from './media-session';
+import { OutputLevel } from './output-level';
 import { noteSkip, reportPlay } from './play-report';
 import { prefetchGuess } from './predictive-prefetch';
 import { SleepController } from './sleep-controller';
@@ -44,11 +47,18 @@ export class PlayerService {
   /** Blob URL of the local file being played, revoked when the next track loads. */
   private localUrl: string | null = null;
   private readonly sleep: SleepController;
+  /** Listener volume x song loudness x fade (see output-level.ts). */
+  private readonly level: OutputLevel;
   /** Mirror fallover when the element fails mid-stream (see onElementError). */
   private readonly sources: SourceSwitcher;
 
   constructor(private readonly audio: HTMLAudioElement) {
-    this.sleep = new SleepController(audio, () => this.pause());
+    this.level = new OutputLevel(audio);
+    this.sleep = new SleepController(
+      () => audio.paused,
+      (f) => this.level.setFade(f),
+      () => this.pause(),
+    );
     this.sources = new SourceSwitcher(audio);
     audio.preload = 'auto';
     const on = <K extends keyof HTMLMediaElementEventMap>(ev: K, fn: () => void) =>
@@ -59,13 +69,15 @@ export class PlayerService {
     on('waiting', () => this.onWaiting());
     on('timeupdate', () => this.onTimeUpdate());
     on('durationchange', () => this.syncDuration());
-    on('volumechange', () =>
-      patchPlayer(
-        !this.sleep.fading ? { volume: audio.volume, muted: audio.muted } : { muted: audio.muted }, // a sleep fade is not the listener changing the volume
-      ),
-    );
+    // The element's volume is a product (OutputLevel); only `muted` is read back from it.
+    on('volumechange', () => patchPlayer({ muted: audio.muted }));
     on('error', () => this.onElementError());
-    audio.volume = usePlayer.getState().volume;
+    this.level.setUser(usePlayer.getState().volume);
+    // Turning "even out volume" on or off applies to the song already playing.
+    useSettings.subscribe((s, prev) => {
+      if (s.settings.normalizeVolume !== prev.settings.normalizeVolume)
+        this.level.setTrack(this.trackLevel(currentTrack(usePlayer.getState())));
+    });
     bindMediaSession({
       play: () => this.resume(),
       pause: () => this.pause(),
@@ -130,7 +142,8 @@ export class PlayerService {
   }
   setVolume(v: number): void {
     const vol = Math.max(0, Math.min(1, v));
-    if (!this.sleep.setVolumeDuringFade(vol)) this.audio.volume = vol;
+    this.level.setUser(vol);
+    patchPlayer({ volume: vol });
     if (this.audio.muted && v > 0) this.audio.muted = false;
   }
   /** Arm, change or cancel the sleep timer (see core `sleep-timer.ts`). */
@@ -214,6 +227,12 @@ export class PlayerService {
     );
   }
 
+  /** How far to turn this song down (core `loudnessFactor`), or 1 when evening out is off or it is unmeasured. */
+  private trackLevel(track: CatalogTrack | null): number {
+    if (!track || !useSettings.getState().settings.normalizeVolume) return 1;
+    return loudnessFactor(track.loudnessLufs);
+  }
+
   private async loadCurrent(): Promise<void> {
     const track = currentTrack(usePlayer.getState());
     if (!track) return;
@@ -235,6 +254,7 @@ export class PlayerService {
     });
     updateMediaMetadata(track);
     this.audio.pause();
+    this.level.setTrack(this.trackLevel(track));
     if (this.localUrl) {
       URL.revokeObjectURL(this.localUrl);
       this.localUrl = null;

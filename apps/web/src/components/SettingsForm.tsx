@@ -175,6 +175,13 @@ export function SettingsForm() {
         >
           Get the song I usually play next ready
         </Toggle>
+        <Toggle
+          checked={settings.normalizeVolume}
+          onChange={(v) => void save({ normalizeVolume: v })}
+          hint="Turns loud songs down to a common level, using the loudness the publisher measured. Quiet songs are never boosted, and songs without a measurement play as they are."
+        >
+          Even out volume between songs
+        </Toggle>
       </section>
 
       <section className="glass space-y-3 rounded-[22px] p-5">
