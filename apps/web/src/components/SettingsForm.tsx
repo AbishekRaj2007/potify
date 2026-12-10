@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { MIN_CACHE_BYTES, type Settings } from '@swarmplay/core';
+import { MAX_CROSSFADE_S, MIN_CACHE_BYTES, type Settings } from '@swarmplay/core';
 import { getServices } from '@/lib/p2p/services';
 import { wipeLibraryData } from '@/lib/p2p/wipe';
 import { resetTaste, useTastePrefs } from '@/lib/taste/prefs';
@@ -182,6 +182,23 @@ export function SettingsForm() {
         >
           Even out volume between songs
         </Toggle>
+        <label className="block text-sm">
+          Crossfade between songs:{' '}
+          <strong>{settings.crossfadeS === 0 ? 'off' : `${settings.crossfadeS} s`}</strong>
+          <input
+            type="range"
+            className="accent-accent mt-2 w-full"
+            min={0}
+            max={MAX_CROSSFADE_S}
+            step={1}
+            value={settings.crossfadeS}
+            onChange={(e) => void save({ crossfadeS: Number(e.target.value) })}
+          />
+          <span className="text-muted mt-1 block text-xs">
+            The next song starts while this one fades out. Not used for repeat-one, at the end of
+            the queue, or when the sleep timer stops at the end of a song.
+          </span>
+        </label>
       </section>
 
       <section className="glass space-y-3 rounded-[22px] p-5">

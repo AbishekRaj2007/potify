@@ -2,6 +2,8 @@
 import {
   FetchAbortedError,
   queue as q,
+  shouldStartCrossfade,
+  stopsAtTrackEnd,
   loudnessFactor,
   startTrack,
   tick,
@@ -21,6 +23,7 @@ import {
   updateMediaMetadata,
   updatePositionState,
 } from './media-session';
+import { CrossfadeController, type Deck } from './crossfade-controller';
 import { OutputLevel } from './output-level';
 import { noteSkip, reportPlay } from './play-report';
 import { prefetchGuess } from './predictive-prefetch';
@@ -29,10 +32,14 @@ import { SourceSwitcher } from './source-switch';
 import { currentTrack, nextTrack, patchPlayer, usePlayer } from './store';
 
 /**
- * PlayerService: the transport-independent playback API (play, pause, next, seek, queue) over one
- * <audio> element. It never touches WebTorrent or OPFS directly: it asks TrackFetcher (cache -> peers
- * -> web seed) for a playable `src` and reacts to the element's events. The element lives in the root
- * layout, so playback survives page navigation (CLAUDE.md).
+ * PlayerService: the transport-independent playback API (play, pause, next, seek, queue) over <audio>
+ * elements. It never touches WebTorrent or OPFS directly: it asks TrackFetcher (cache -> peers -> web seed)
+ * for a playable `src` and reacts to the element's events. The elements live in the root layout, so
+ * playback survives page navigation (CLAUDE.md).
+ *
+ * There are two elements ("decks") so a crossfade can start the next song under the current one. Only the
+ * ACTIVE deck drives the player: events from the other one (a song fading out) are ignored, and every
+ * `this.audio` below means the active element.
  */
 export class PlayerService {
   private token = 0;
@@ -47,51 +54,100 @@ export class PlayerService {
   /** Blob URL of the local file being played, revoked when the next track loads. */
   private localUrl: string | null = null;
   private readonly sleep: SleepController;
-  /** Listener volume x song loudness x fade (see output-level.ts). */
-  private readonly level: OutputLevel;
-  /** Mirror fallover when the element fails mid-stream (see onElementError). */
-  private readonly sources: SourceSwitcher;
+  /** Each deck: its element, its volume mixer (listener volume x song loudness x fade, see output-level.ts) and its
+   * mirror fallover when the element fails mid-stream (see onElementError). */
+  private readonly decks: Array<Deck & { sources: SourceSwitcher }>;
+  private active = 0;
+  private readonly fader = new CrossfadeController();
+  /** The song fading out during a crossfade, kept protected from eviction while it still plays. */
+  private tailHash: string | null = null;
+  /** Removes every listener and subscription this instance added (see dispose). */
+  private readonly lifetime = new AbortController();
 
-  constructor(private readonly audio: HTMLAudioElement) {
-    this.level = new OutputLevel(audio);
+  constructor(...elements: [HTMLAudioElement, ...HTMLAudioElement[]]) {
+    this.decks = elements.slice(0, 2).map((el) => ({
+      el,
+      level: new OutputLevel(el),
+      sources: new SourceSwitcher(el),
+    }));
     this.sleep = new SleepController(
-      () => audio.paused,
+      () => this.audio.paused,
       (f) => this.level.setFade(f),
       () => this.pause(),
     );
-    this.sources = new SourceSwitcher(audio);
-    audio.preload = 'auto';
-    const on = <K extends keyof HTMLMediaElementEventMap>(ev: K, fn: () => void) =>
-      audio.addEventListener(ev, fn);
-    on('playing', () => this.onPlaying());
-    on('pause', () => this.onPause());
-    on('ended', () => this.onEnded());
-    on('waiting', () => this.onWaiting());
-    on('timeupdate', () => this.onTimeUpdate());
-    on('durationchange', () => this.syncDuration());
-    // The element's volume is a product (OutputLevel); only `muted` is read back from it.
-    on('volumechange', () => patchPlayer({ muted: audio.muted }));
-    on('error', () => this.onElementError());
-    this.level.setUser(usePlayer.getState().volume);
+    for (const { el } of this.decks) {
+      el.preload = 'auto';
+      // Only the active deck speaks for the player; a deck fading out is the fader's business.
+      const on = <K extends keyof HTMLMediaElementEventMap>(ev: K, fn: () => void) =>
+        el.addEventListener(
+          ev,
+          () => {
+            if (el === this.audio) fn();
+          },
+          { signal: this.lifetime.signal },
+        );
+      on('playing', () => this.onPlaying());
+      on('pause', () => this.onPause());
+      on('ended', () => this.onEnded());
+      on('waiting', () => this.onWaiting());
+      on('timeupdate', () => this.onTimeUpdate());
+      on('durationchange', () => this.syncDuration());
+      // The element's volume is a product (OutputLevel); only `muted` is read back from it.
+      on('volumechange', () => patchPlayer({ muted: el.muted }));
+      on('error', () => this.onElementError());
+    }
+    for (const d of this.decks) d.level.setUser(usePlayer.getState().volume);
     // Turning "even out volume" on or off applies to the song already playing.
-    useSettings.subscribe((s, prev) => {
+    const unsubscribe = useSettings.subscribe((s, prev) => {
       if (s.settings.normalizeVolume !== prev.settings.normalizeVolume)
         this.level.setTrack(this.trackLevel(currentTrack(usePlayer.getState())));
     });
+    this.lifetime.signal.addEventListener('abort', unsubscribe);
     bindMediaSession({
       play: () => this.resume(),
       pause: () => this.pause(),
       next: () => this.next(),
       prev: () => this.prev(),
       seekTo: (s) => this.seek(s),
-      seekBy: (d) => this.seek(audio.currentTime + d),
+      seekBy: (d) => this.seekBy(d),
     });
+  }
+
+  /**
+   * Detach from the elements. React runs effects twice in development (StrictMode), so without this a second
+   * PlayerService would share the elements with a first one that still reacts to their events: two players
+   * advancing one queue.
+   */
+  dispose(): void {
+    this.fader.stop();
+    this.lifetime.abort();
+  }
+
+  private get deck(): Deck & { sources: SourceSwitcher } {
+    const d = this.decks[this.active] ?? this.decks[0];
+    if (!d) throw new Error('PlayerService needs an <audio> element');
+    return d;
+  }
+  private get audio(): HTMLAudioElement {
+    return this.deck.el;
+  }
+  private get level(): OutputLevel {
+    return this.deck.level;
+  }
+  private get sources(): SourceSwitcher {
+    return this.deck.sources;
+  }
+
+  /** The listener took over (pause, skip, seek, another song): a crossfade in progress ends at once. */
+  private interrupt(): void {
+    if (this.fader.running) this.fader.stop();
   }
 
   // ---- public API (used by UI + keyboard shortcuts + media session) ----
 
   /** Start playing `track`. `context` is the list it came from (becomes the queue). */
   async play(track: CatalogTrack, context?: CatalogTrack[]): Promise<void> {
+    this.interrupt();
     if (currentTrack(usePlayer.getState())?.id !== track.id) this.noteLeaving();
     const list = context?.length ? context : [track];
     const tracks = { ...usePlayer.getState().tracks };
@@ -119,10 +175,14 @@ export class PlayerService {
     else void this.audio.play().catch(() => patchPlayer({ status: 'paused' }));
   }
   pause(): void {
+    this.interrupt();
     this.audio.pause();
   }
   next(auto = false): void {
-    if (!auto) this.noteLeaving();
+    if (!auto) {
+      this.interrupt();
+      this.noteLeaving();
+    }
     const s = usePlayer.getState();
     const queue = q.next(s.queue, auto);
     patchPlayer({ queue });
@@ -130,28 +190,34 @@ export class PlayerService {
     else this.stop();
   }
   prev(): void {
+    this.interrupt();
     if (this.audio.currentTime > 3) return this.seek(0);
     this.noteLeaving();
     patchPlayer({ queue: q.prev(usePlayer.getState().queue) });
     void this.loadCurrent();
   }
+  seekBy(deltaS: number): void {
+    this.seek(this.audio.currentTime + deltaS);
+  }
   seek(seconds: number): void {
+    this.interrupt();
     const d = this.audio.duration;
     const max = Number.isFinite(d) ? d : usePlayer.getState().duration;
     this.audio.currentTime = Math.max(0, Math.min(seconds, max || seconds));
   }
   setVolume(v: number): void {
     const vol = Math.max(0, Math.min(1, v));
-    this.level.setUser(vol);
+    for (const d of this.decks) d.level.setUser(vol);
     patchPlayer({ volume: vol });
-    if (this.audio.muted && v > 0) this.audio.muted = false;
+    if (this.audio.muted && v > 0) for (const d of this.decks) d.el.muted = false;
   }
   /** Arm, change or cancel the sleep timer (see core `sleep-timer.ts`). */
   setSleepTimer(t: SleepTimer): void {
     this.sleep.set(t);
   }
   toggleMute(): void {
-    this.audio.muted = !this.audio.muted;
+    const muted = !this.audio.muted;
+    for (const d of this.decks) d.el.muted = muted;
   }
   toggleShuffle(): void {
     const s = usePlayer.getState();
@@ -177,6 +243,7 @@ export class PlayerService {
   removeFromQueue(orderPos: number): void {
     const s = usePlayer.getState();
     const removingCurrent = orderPos === s.queue.pos;
+    if (removingCurrent) this.interrupt();
     patchPlayer({ queue: q.removeAt(s.queue, orderPos) });
     if (removingCurrent) {
       if (q.currentId(usePlayer.getState().queue)) void this.loadCurrent();
@@ -184,6 +251,7 @@ export class PlayerService {
     } else this.refreshProtection();
   }
   jumpTo(orderPos: number): void {
+    this.interrupt();
     this.noteLeaving();
     patchPlayer({ queue: { ...usePlayer.getState().queue, pos: orderPos } });
     void this.loadCurrent();
@@ -208,6 +276,7 @@ export class PlayerService {
   }
 
   private stop(): void {
+    this.interrupt();
     this.token++;
     this.cancelCurrent();
     this.audio.pause();
@@ -223,7 +292,9 @@ export class PlayerService {
     const cur = currentTrack(s);
     const nxt = nextTrack(s);
     void getServices().then((svc) =>
-      svc.cache.setProtected([cur?.infohash, nxt?.infohash].filter((x): x is string => Boolean(x))),
+      svc.cache.setProtected(
+        [cur?.infohash, nxt?.infohash, this.tailHash].filter((x): x is string => Boolean(x)),
+      ),
     );
   }
 
@@ -397,6 +468,54 @@ export class PlayerService {
     this.counter = r.state;
     if (r.justCounted) this.countPlay();
     this.sleep.check();
+    this.maybeCrossfade();
+  }
+
+  /**
+   * Near the end of a song, with crossfade on: hand the playing song to the fader (it keeps playing on its deck and
+   * fades out) and load the next song on the other deck, which fades in. For the listener the song ended by itself:
+   * no skip is recorded, and repeat-one, the end of the queue and a sleep stop are left to end normally.
+   */
+  private maybeCrossfade(): void {
+    if (this.fader.running || this.decks.length < 2) return;
+    const s = usePlayer.getState();
+    const a = this.audio;
+    const fadeS = useSettings.getState().settings.crossfadeS;
+    const go = shouldStartCrossfade({
+      crossfadeS: fadeS,
+      durationS: a.duration,
+      currentTimeS: a.currentTime,
+      paused: a.paused,
+      currentId: q.currentId(s.queue),
+      nextId: q.peekNext(s.queue),
+      sleepStopsAtEnd: stopsAtTrackEnd(s.sleep),
+    });
+    if (!go) return;
+    // What the outgoing song holds stays alive until it is silent, then the fader releases it.
+    const out = this.deck;
+    const { handle, abort, localUrl } = this;
+    this.handle = null;
+    this.abort = null;
+    this.localUrl = null;
+    this.tailHash = currentTrack(s)?.infohash ?? null;
+    this.active = (this.active + 1) % this.decks.length;
+    this.fader.start(
+      {
+        el: out.el,
+        level: out.level,
+        release: () => {
+          abort?.abort();
+          handle?.cancel();
+          if (localUrl) URL.revokeObjectURL(localUrl);
+          this.tailHash = null;
+          this.refreshProtection();
+        },
+      },
+      this.deck,
+      Math.min(fadeS, a.duration - a.currentTime),
+    );
+    patchPlayer({ queue: q.next(s.queue, true) });
+    void this.loadCurrent();
   }
 
   /** ~30 s of real audio happened: count the play (eviction frequency + the local stats log). */
