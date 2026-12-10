@@ -14,7 +14,13 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import parseTorrent from 'parse-torrent';
-import { S3Client, sha256Hex, webSeedUrls } from '@swarmplay/core';
+import {
+  AUDIO_HEAD_BYTES,
+  S3Client,
+  formatMismatch,
+  sha256Hex,
+  webSeedUrls,
+} from '@swarmplay/core';
 import { makeTorrent } from './build-catalog';
 import { signCatalog } from './catalog-sign';
 import { loadConfig } from './config';
@@ -100,6 +106,9 @@ export async function pushTrack(
   trackers: string[],
 ): Promise<{ uploaded: boolean; audioKey: string }> {
   const bytes = new Uint8Array(readFileSync(filePath));
+  // Never upload bytes whose real format differs from the catalog entry (e.g. WAV listed as FLAC).
+  const wrongFormat = formatMismatch(bytes.subarray(0, AUDIO_HEAD_BYTES), t.format);
+  if (wrongFormat) throw new Error(`${t.slug}: ${wrongFormat}`);
   const sha = await sha256Hex(bytes);
   const ext = extname(filePath).toLowerCase();
   const audioKey = `${sha}${ext}`;

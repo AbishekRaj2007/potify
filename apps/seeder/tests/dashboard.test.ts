@@ -143,6 +143,12 @@ function setup() {
   return { ctx, store, dir, signedCount: () => signed };
 }
 
+/** Bytes that really are an M4A container (ftyp box) followed by filler, so the format check passes. */
+const m4a = (filler: string) =>
+  new Uint8Array(
+    Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypM4A '), Buffer.from(filler)]),
+  );
+
 const meta = {
   fileName: 'song.m4a',
   title: 'Song',
@@ -177,11 +183,7 @@ describe('optional source link', () => {
     // A real link always wins over the checkbox.
     expect(validateNewSong({ ...meta, ownWork: true }).sourceUrl).toBe('https://example.org/song');
     const { ctx } = setup();
-    await addSong(
-      ctx,
-      { ...meta, sourceUrl: '', ownWork: true },
-      new Uint8Array(Buffer.from('mine '.repeat(400))),
-    );
+    await addSong(ctx, { ...meta, sourceUrl: '', ownWork: true }, m4a('mine '.repeat(400)));
     expect(JSON.parse(readFileSync(ctx.seedJson, 'utf8')).tracks[0].sourceUrl).toBe(
       'self:own-work',
     );
@@ -191,7 +193,7 @@ describe('optional source link', () => {
 describe('addSong / blockSong', () => {
   it('stores the song, writes seed.json, signs once, and refuses duplicates', async () => {
     const { ctx, store, signedCount } = setup();
-    const bytes = new Uint8Array(Buffer.from('audio bytes '.repeat(500)));
+    const bytes = m4a('audio bytes '.repeat(500));
     const out = await addSong(ctx, meta, bytes);
     expect(out.sha256).toBe(await sha256Hex(bytes));
     expect([...store.keys()].some((k) => k.endsWith(`${out.sha256}.m4a`))).toBe(true);
@@ -206,9 +208,21 @@ describe('addSong / blockSong', () => {
     await expect(addSong(ctx, meta, bytes)).rejects.toThrow(/already in the catalog/);
   });
 
+  it('refuses a file whose bytes are not the format its name claims, before storing anything', async () => {
+    const { ctx, store } = setup();
+    const wav = new Uint8Array(Buffer.from('RIFF\x24\0\0\0WAVEfmt ' + 'x'.repeat(200), 'latin1'));
+    await expect(addSong(ctx, { ...meta, fileName: 'song.flac' }, wav)).rejects.toThrow(
+      /WAV, not flac/,
+    );
+    await expect(addSong(ctx, meta, new Uint8Array(Buffer.from('not audio')))).rejects.toThrow(
+      /not a recognised audio format/,
+    );
+    expect(store.size).toBe(0);
+  });
+
   it('never stores a file whose hash is blocked, and nothing is uploaded', async () => {
     const { ctx, store } = setup();
-    const bytes = new Uint8Array(Buffer.from('blocked content'.repeat(100)));
+    const bytes = m4a('blocked content'.repeat(100));
     writeFileSync(ctx.blockedFile, JSON.stringify([await sha256Hex(bytes)]));
     await expect(addSong(ctx, meta, bytes)).rejects.toThrow(/blocklist/);
     expect(store.size).toBe(0);
@@ -216,7 +230,7 @@ describe('addSong / blockSong', () => {
 
   it('blocks a hash, re-signs, and optionally deletes the stored files', async () => {
     const { ctx, store, signedCount } = setup();
-    const bytes = new Uint8Array(Buffer.from('to remove '.repeat(500)));
+    const bytes = m4a('to remove '.repeat(500));
     const { sha256 } = await addSong(ctx, meta, bytes);
     const out = await blockSong(ctx, sha256, true);
     expect(out.deleted).toHaveLength(2);
@@ -234,7 +248,7 @@ describe('setMirrors', () => {
 
   it('saves checked https mirrors to seed.json, drops the primary and duplicates, and re-signs', async () => {
     const { ctx, signedCount } = setup();
-    const bytes = new Uint8Array(Buffer.from('mirror me '.repeat(300)));
+    const bytes = m4a('mirror me '.repeat(300));
     const { sha256 } = await addSong(ctx, meta, bytes);
     const primary = JSON.parse(readFileSync(ctx.seedJson, 'utf8')).tracks[0].webSeedUrl;
     const out = await setMirrors(
@@ -254,7 +268,7 @@ describe('setMirrors', () => {
 
   it('refuses http links, a different-size file, an unreachable host and too many mirrors', async () => {
     const { ctx } = setup();
-    const bytes = new Uint8Array(Buffer.from('strict '.repeat(300)));
+    const bytes = m4a('strict '.repeat(300));
     const { sha256 } = await addSong(ctx, meta, bytes);
     const ok = headOk(bytes.length);
     await expect(setMirrors(ctx, sha256, ['http://m.example/a'], ok)).rejects.toThrow(/https/);

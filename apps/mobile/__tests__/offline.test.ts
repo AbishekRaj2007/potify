@@ -140,6 +140,37 @@ describe('saveOffline', () => {
     expect(cm.get(t.infohash)?.complete).toBe(true);
   });
 
+  it('tries the best-ranked source first and reports the ones that failed', async () => {
+    const t = song(32, {
+      mirrors: ['https://dead.example/32.flac', 'https://good.example/32.flac'],
+    });
+    const cm = await manager(500);
+    const tried: string[] = [];
+    const files = fakeFiles({
+      'https://good.example/32.flac': { sha256: t.sha256, size: t.sizeBytes },
+    });
+    const download = files.download;
+    files.download = (url, path, signal) => {
+      tried.push(url);
+      return download(url, path, signal);
+    };
+    const failed: string[] = [];
+    const r = await saveOffline(t, {
+      cm,
+      files,
+      dir: DIR,
+      rank: (u) => [...u].reverse(), // pretend this phone knows the last mirror is best
+      onSourceFailed: (url) => failed.push(url),
+    });
+    expect(r.ok).toBe(true);
+    expect(tried).toEqual(['https://good.example/32.flac']);
+    expect(failed).toEqual([]);
+
+    const t2 = song(33, { mirrors: ['https://dead.example/33.flac'] });
+    await saveOffline(t2, { cm, files, dir: DIR, onSourceFailed: (url) => failed.push(url) });
+    expect(failed).toEqual([t2.webSeedUrl, 'https://dead.example/33.flac']);
+  });
+
   it('keeps nothing when every source fails or is wrong', async () => {
     const t = song(31, { mirrors: ['https://dead.example/31.flac'] });
     const cm = await manager(500);

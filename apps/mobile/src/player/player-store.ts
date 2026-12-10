@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { MIN_COUNTED_PLAY_MS, recommend, type CatalogTrack } from '@swarmplay/core';
 import { useTaste } from '../state/taste-store';
+import { noteSourceFailed, rankHttps } from './source-health';
 import { buildQueue, type PlayerTrack } from './source';
 
 /**
@@ -69,7 +70,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     ...fresh,
 
     playFrom(list, startId, localPathOf) {
-      const { queue, startIndex } = buildQueue(list, startId, localPathOf);
+      const { queue, startIndex } = buildQueue(list, startId, localPathOf, (u) => rankHttps(u));
       if (queue.length === 0) return false;
       leave();
       const byId = new Map(list.map((t) => [t.infohash, t]));
@@ -119,6 +120,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       // A hosted source failed (that host is down): continue the same song from the next mirror, where it was.
       const { queue, index, position } = get();
       const cur = queue[index];
+      if (cur) noteSourceFailed(cur.url); // remembered, so the next song tries a better host first
       const [next, ...rest] = cur?.alternates ?? [];
       if (cur && next) {
         const swapped = { ...cur, url: next, alternates: rest };

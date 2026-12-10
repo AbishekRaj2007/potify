@@ -10,6 +10,8 @@ import {
   ALLOWED_LICENSES,
   LICENSE_URL,
   SELF_SOURCE,
+  AUDIO_HEAD_BYTES,
+  formatMismatch,
   isHttpUrl,
   sha256Hex,
   type AllowedLicense,
@@ -32,7 +34,7 @@ export interface DashCtx {
 
 export class ActionError extends Error {}
 
-const FORMAT_BY_EXT: Record<string, AudioFormat> = {
+export const FORMAT_BY_EXT: Record<string, AudioFormat> = {
   '.m4a': 'aac',
   '.mp3': 'mp3',
   '.flac': 'flac',
@@ -104,6 +106,9 @@ export async function addSong(
 ): Promise<{ slug: string; sha256: string; uploaded: boolean }> {
   const { format, ext, licenseUrl, sourceUrl } = validateNewSong(m);
   if (bytes.length === 0) throw new ActionError('The file is empty.');
+  // The bytes must really be the format the file name claims, or listeners get a lying type (Safari refuses it).
+  const wrongFormat = formatMismatch(bytes.subarray(0, AUDIO_HEAD_BYTES), format);
+  if (wrongFormat) throw new ActionError(wrongFormat);
   const sha = await sha256Hex(bytes);
   if (readBlocked(ctx.blockedFile).includes(sha))
     throw new ActionError('This file is on the blocklist and will not be stored.');

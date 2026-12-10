@@ -1,5 +1,6 @@
 import type { CatalogTrack } from '@swarmplay/core';
 import { currentTrack, usePlayer } from '../src/player/player-store';
+import { loadSourceHealth } from '../src/player/source-health';
 
 const song = (n: number, over: Partial<CatalogTrack> = {}): CatalogTrack => ({
   id: `h${n}`,
@@ -20,9 +21,11 @@ const song = (n: number, over: Partial<CatalogTrack> = {}): CatalogTrack => ({
 const list = [song(1), song(2), song(3)];
 const now = () => currentTrack(usePlayer.getState())?.id;
 
-beforeEach(() =>
-  usePlayer.setState({ queue: [], index: 0, paused: true, position: 0, seekTo: null }),
-);
+beforeEach(async () => {
+  usePlayer.setState({ queue: [], index: 0, paused: true, position: 0, seekTo: null });
+  // Each test starts with no host history (failures recorded by one test would reorder sources in the next).
+  await loadSourceHealth({ getItem: async () => null, setItem: async () => undefined });
+});
 
 describe('player queue', () => {
   it('starts at the tapped song and plays', () => {
@@ -70,6 +73,15 @@ describe('player queue', () => {
     expect(s.error).toBeNull();
     usePlayer.getState().onError('mirror down too');
     expect(now()).toBe('h6');
+  });
+
+  it('starts the next song on a host that has not just failed', () => {
+    const a = song(7, { mirrors: ['https://mirror.example/7.mp3'] });
+    const b = song(8, { mirrors: ['https://mirror.example/8.mp3'] });
+    usePlayer.getState().playFrom([a, b], 'h7', () => null);
+    usePlayer.getState().onError('example.org down'); // switches song 7 to its mirror
+    usePlayer.getState().playFrom([a, b], 'h8', () => null);
+    expect(currentTrack(usePlayer.getState())?.url).toBe('https://mirror.example/8.mp3');
   });
 
   it('refuses to start when nothing in the list can play', () => {

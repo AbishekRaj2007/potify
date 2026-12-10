@@ -7,6 +7,7 @@ import { TabBar } from './src/components/TabBar';
 import { TopBar } from './src/components/TopBar';
 import { autoStartLobby } from './src/nearby/lobby';
 import { AudioEngine } from './src/player/AudioEngine';
+import { loadSourceHealth } from './src/player/source-health';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LikedScreen, MyMusicScreen, OfflineScreen } from './src/screens/LibraryScreens';
 import { NearbyScreen } from './src/screens/NearbyScreen';
@@ -19,6 +20,7 @@ import { useOffline } from './src/state/offline-store';
 import { useTaste } from './src/state/taste-store';
 import { useToast } from './src/state/toast-store';
 import { useUpdate } from './src/state/update-store';
+import { kv } from './src/storage/kv';
 import { colors, glassStrong, radius, space } from './src/theme';
 
 const TABS: Record<Tab, () => React.JSX.Element> = {
@@ -72,6 +74,7 @@ export default function App() {
     void useOffline.getState().init();
     void useTaste.getState().load();
     void useCatalog.getState().load();
+    void loadSourceHealth(kv); // which hosts answered fast or failed before, so plays start on the best one
     void autoStartLobby();
     void useUpdate.getState().check();
     const sub = BackHandler.addEventListener('hardwareBackPress', () => useNav.getState().back());

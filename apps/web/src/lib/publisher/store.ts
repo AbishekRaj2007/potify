@@ -6,9 +6,7 @@ import {
   isHttpUrl,
   isValidSource,
   generateChannelKeys,
-  signManifest,
   verifyManifest,
-  type Manifest,
   type ManifestTrack,
   type SignedManifest,
   isSha256Hex,
@@ -20,46 +18,25 @@ import { idbDelete, idbGet, idbPut } from '../p2p/idb';
 import { getServices } from '../p2p/services';
 import { buildTorrent, prepareFile } from './build';
 import type { OutFile } from './export';
+import {
+  buildHostedExport,
+  checkKeyPair,
+  importedTrack,
+  peerOnlyManifest,
+  toCatalog,
+  trimBase,
+} from './catalog-build';
 import { checkAccess, commitFiles } from './github';
+import type { AddMeta, GithubConfig, PubConfig, PubKeys, PubTrack } from './types';
+
+export type { AddMeta, GithubConfig, PubConfig, PubKeys, PubTrack } from './types';
 
 /**
  * The in-app Publish tool: everything the terminal's `catalog:publish` does, but in the browser.
  * It keeps the channel's signing key, settings and song list in this device's storage, hashes and packages
  * audio files, signs the catalog, and exports plain files you put on any host. There is still no server.
+ * Catalog building and signing live in catalog-build.ts; this store holds state and storage.
  */
-export interface PubTrack {
-  track: ManifestTrack;
-  /** The audio file is stored in this browser (so it can be exported/re-packaged). Imported tracks have none. */
-  hasFile: boolean;
-  /** Already written out by a previous export (its audio is skipped next time unless "include all"). */
-  exported: boolean;
-  /** Shared with people on the same network (the nearby lobby) instead of being exported to a site. */
-  nearby?: boolean;
-  /** Also offered to the public swarm (strangers anywhere). Off by default: it is a separate, deliberate choice per song. */
-  public?: boolean;
-}
-
-export interface PubConfig {
-  name: string;
-  description: string;
-  reportUrl: string;
-  /** Where the audio will be served from, e.g. https://yoursite.example/audio (no trailing slash). */
-  webSeedBase: string;
-}
-
-export interface PubKeys {
-  publicKey: string;
-  privateKey: string;
-}
-
-export interface GithubConfig {
-  repo: string;
-  branch: string;
-  pathPrefix: string;
-  /** Keep the token in this browser's storage. Off by default: then it only lives in memory until you leave the page. */
-  remember: boolean;
-}
-
 interface PublisherState {
   loaded: boolean;
   github: GithubConfig;
@@ -107,18 +84,6 @@ interface PublisherState {
   markExported(): Promise<void>;
 }
 
-export interface AddMeta {
-  title: string;
-  artist: string;
-  album?: string;
-  license: string;
-  licenseUrl: string;
-  sourceUrl: string;
-  attested: boolean;
-  /** Also keep a copy here and start seeding it right away. */
-  seedNow: boolean;
-}
-
 const DEFAULT_GITHUB: GithubConfig = {
   repo: '',
   branch: 'main',
@@ -126,8 +91,6 @@ const DEFAULT_GITHUB: GithubConfig = {
   remember: false,
 };
 const DEFAULT_CONFIG: PubConfig = { name: '', description: '', reportUrl: '', webSeedBase: '' };
-const KEY_RE = /^[A-Za-z0-9_-]{43}$/;
-const trimBase = (s: string) => s.trim().replace(/\/+$/, '');
 
 export const usePublisher = create<PublisherState>((set, get) => {
   const save = async () => {
@@ -209,23 +172,9 @@ export const usePublisher = create<PublisherState>((set, get) => {
       const mine = tracks.filter((t) => t.nearby && t.hasFile);
       if (mine.length === 0 && get().nearbySeq === 0) return null;
       const seq = get().nearbySeq + 1; // a stopped sharing is published too (an empty, newer catalog), so peers drop the songs
-      const manifest: Manifest = {
-        v: 1,
-        channel: { name: nearbyName.trim() || 'Someone nearby', publicKey: keys.publicKey },
-        seq,
-        updatedAt: new Date().toISOString(),
-        // No web-seed or torrent URLs: these songs live only in the browsers that hold them.
-        tracks: mine.map((t) => ({
-          ...t.track,
-          webSeedUrl: undefined,
-          mirrors: undefined,
-          torrentUrl: undefined,
-        })),
-        blocked: [],
-      };
       set({ nearbySeq: seq });
       await save();
-      return signManifest(manifest, keys.privateKey);
+      return peerOnlyManifest(keys, nearbyName.trim() || 'Someone nearby', seq, mine);
     },
 
     async buildPublicManifest() {
@@ -234,23 +183,9 @@ export const usePublisher = create<PublisherState>((set, get) => {
       const mine = tracks.filter((t) => t.nearby && t.public && t.hasFile);
       if (mine.length === 0 && get().publicSeq === 0) return null;
       const seq = get().publicSeq + 1;
-      const manifest: Manifest = {
-        v: 1,
-        channel: { name: nearbyName.trim() || 'A member', publicKey: keys.publicKey },
-        seq,
-        updatedAt: new Date().toISOString(),
-        // Same as nearby: no URLs, these songs live only in the browsers that hold them.
-        tracks: mine.map((t) => ({
-          ...t.track,
-          webSeedUrl: undefined,
-          mirrors: undefined,
-          torrentUrl: undefined,
-        })),
-        blocked: [],
-      };
       set({ publicSeq: seq });
       await save();
-      return signManifest(manifest, keys.privateKey);
+      return peerOnlyManifest(keys, nearbyName.trim() || 'A member', seq, mine);
     },
 
     async setPublicAll(on) {
@@ -276,34 +211,11 @@ export const usePublisher = create<PublisherState>((set, get) => {
     },
 
     async importKeys(json) {
-      try {
-        const k = JSON.parse(json) as Partial<PubKeys>;
-        if (
-          typeof k.publicKey !== 'string' ||
-          typeof k.privateKey !== 'string' ||
-          !KEY_RE.test(k.publicKey)
-        )
-          return {
-            ok: false,
-            message: 'Expected the contents of channel.key.json ({ publicKey, privateKey }).',
-          };
-        // Prove the pair matches by signing and verifying a tiny manifest.
-        const probe: Manifest = {
-          v: 1,
-          channel: { name: 'probe', publicKey: k.publicKey },
-          seq: 0,
-          updatedAt: '',
-          tracks: [],
-          blocked: [],
-        };
-        const v = await verifyManifest(await signManifest(probe, k.privateKey), k.publicKey);
-        if (!v.ok) return { ok: false, message: 'That private key does not match the public key.' };
-        await idbPut('publisher', 'keys', { publicKey: k.publicKey, privateKey: k.privateKey });
-        set({ keys: { publicKey: k.publicKey, privateKey: k.privateKey } });
-        return { ok: true };
-      } catch {
-        return { ok: false, message: 'That is not a valid key file.' };
-      }
+      const r = await checkKeyPair(json);
+      if (!r.ok) return r;
+      await idbPut('publisher', 'keys', r.keys);
+      set({ keys: r.keys });
+      return { ok: true };
     },
 
     async setGithub(patch) {
@@ -458,31 +370,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
         if (!v.ok) return { ok: false, message: v.error.message };
         const have = new Set(get().tracks.map((t) => t.track.infohash));
         const added: PubTrack[] = [];
-        for (const t of v.value.tracks) {
-          if (have.has(t.infohash)) continue;
-          added.push({
-            track: {
-              title: t.title,
-              artist: t.artist,
-              album: t.album ?? undefined,
-              durationS: t.durationS,
-              infohash: t.infohash,
-              sha256: t.sha256,
-              sizeBytes: t.sizeBytes,
-              format: t.format,
-              bitrateKbps: t.bitrateKbps,
-              license: t.license,
-              licenseUrl: t.licenseUrl ?? '',
-              sourceUrl: t.sourceUrl ?? '',
-              webSeedUrl: t.webSeedUrl ?? undefined,
-              // Keep the signed mirrors when an existing catalog is re-published from this page.
-              ...(t.mirrors?.length ? { mirrors: t.mirrors } : {}),
-              torrentUrl: t.torrentUrl ?? undefined,
-            },
-            hasFile: false,
-            exported: true,
-          });
-        }
+        for (const t of v.value.tracks) if (!have.has(t.infohash)) added.push(importedTrack(t));
         set({
           tracks: [...get().tracks, ...added],
           blocked: [...new Set([...get().blocked, ...v.value.blocked])],
@@ -496,83 +384,28 @@ export const usePublisher = create<PublisherState>((set, get) => {
     },
 
     async buildExport(includeAllAudio) {
-      const { keys, config, blocked, lastSeq } = get();
-      const tracks = get().tracks.filter((t) => !t.nearby); // nearby songs are not part of a hosted catalog
-      if (!keys) throw new Error('Create or import your key first.');
-      if (!config.name.trim()) throw new Error('Give your channel a name first.');
-      const base = trimBase(config.webSeedBase);
-      if (!/^https?:\/\//.test(base))
-        throw new Error('Set the address your audio will be served from (https://…/audio).');
-      const siteBase = base.replace(/\/audio$/, '');
-
-      const files: OutFile[] = [];
-      const manifestTracks: ManifestTrack[] = [];
-      for (const pt of tracks) {
-        let t = pt.track;
-        if (pt.hasFile) {
+      const { keys, config, blocked, lastSeq, tracks } = get();
+      const { seq, ...out } = await buildHostedExport({
+        keys,
+        config,
+        blocked,
+        lastSeq,
+        tracks,
+        includeAllAudio,
+        async loadFile(sha256) {
           const stored = await idbGet<Blob | { type: string; bytes: ArrayBuffer }>(
             'publisher_files',
-            t.sha256,
+            sha256,
           );
-          if (!stored)
-            throw new Error(
-              `The audio file for "${t.title}" is missing from this browser. Remove it and add it again.`,
-            );
-          const bytes = new Uint8Array(
-            stored instanceof Blob ? await stored.arrayBuffer() : stored.bytes,
-          );
-          // Re-package with the CURRENT hosting address so the web seed URL inside the torrent is right.
-          const file = `${t.sha256}.${formatExt(t.format)}`;
-          const { torrent } = await buildTorrent(bytes, t.sha256, t.format, `${base}/${file}`);
-          t = {
-            ...t,
-            webSeedUrl: `${base}/${file}`,
-            torrentUrl: `${siteBase}/torrents/${file}.torrent`,
-          };
-          files.push({ path: `torrents/${file}.torrent`, data: torrent });
-          if (!pt.exported || includeAllAudio) files.push({ path: `audio/${file}`, data: bytes });
-        }
-        manifestTracks.push(t);
-      }
-
-      const seq = Math.max(Math.floor(Date.now() / 1000), lastSeq + 1); // always newer than anything published before
-      const manifest: Manifest = {
-        v: 1,
-        channel: {
-          name: config.name.trim(),
-          publicKey: keys.publicKey,
-          description: config.description.trim() || undefined,
-          reportUrl: config.reportUrl.trim() || undefined,
+          if (!stored) return undefined;
+          return new Uint8Array(stored instanceof Blob ? await stored.arrayBuffer() : stored.bytes);
         },
-        seq,
-        updatedAt: new Date().toISOString(),
-        tracks: manifestTracks,
-        blocked,
-      };
-      const signed = await signManifest(manifest, keys.privateKey);
-      // Never export something our own verifier would reject (e.g. an entry missing its license).
-      const check = await verifyManifest(JSON.parse(JSON.stringify(signed)), keys.publicKey);
-      if (!check.ok) throw new Error(`Self-check failed: ${check.error.message}`);
-
-      files.unshift(
-        { path: 'catalog/default.json', data: JSON.stringify(signed) + '\n' },
-        {
-          path: 'catalog/channel.json',
-          data:
-            JSON.stringify({
-              name: manifest.channel.name,
-              publicKey: keys.publicKey,
-              manifestUrl: '/catalog/default.json',
-            }) + '\n',
-        },
-      );
+        pack: async (bytes, sha256, format, url) =>
+          (await buildTorrent(bytes, sha256, format, url)).torrent,
+      });
       set({ lastSeq: seq });
       await save();
-      return {
-        files,
-        summary: `${check.value.tracks.length} songs, ${check.value.blocked.size} blocked hashes, ${files.length} files`,
-        warnings: check.value.warnings,
-      };
+      return out;
     },
 
     async markExported() {
@@ -580,26 +413,4 @@ export const usePublisher = create<PublisherState>((set, get) => {
       await save();
     },
   };
-});
-
-const toCatalog = (t: ManifestTrack) => ({
-  id: t.infohash,
-  title: t.title,
-  artist: t.artist,
-  album: t.album ?? null,
-  durationS: t.durationS,
-  infohash: t.infohash,
-  sha256: t.sha256,
-  sizeBytes: t.sizeBytes,
-  format: t.format,
-  bitrateKbps: t.bitrateKbps,
-  license: t.license,
-  licenseUrl: t.licenseUrl,
-  sourceUrl: t.sourceUrl,
-  coverUrl: null,
-  webSeedUrl: null,
-  torrentUrl: null,
-  uploaderId: null,
-  status: 'active' as const,
-  playCount: 0,
 });

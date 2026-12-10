@@ -81,6 +81,15 @@ describe('rankSources', () => {
     expect(rankSources([A, B], stats, 0)).toEqual([B, A]);
   });
 
+  it('lets the failure penalty be tuned (used by the simulator)', () => {
+    let flaky = recordSuccess(undefined, 100);
+    flaky = recordFailure(flaky, 0);
+    flaky = recordSuccess(flaky, 100); // 1 of 3 failed, not cooling down
+    const stats = { [key(A)]: flaky, [key(B)]: recordSuccess(undefined, 600) };
+    expect(rankSources([A, B], stats, 0)).toEqual([B, A]); // default penalty: flakiness outweighs 500 ms
+    expect(rankSources([A, B], stats, 0, { failurePenaltyMs: 300 })).toEqual([A, B]);
+  });
+
   // ---- properties: hold for any history of successes and failures ----
   const hosts = [
     'https://h0.example',

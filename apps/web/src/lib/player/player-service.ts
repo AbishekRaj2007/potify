@@ -1,9 +1,7 @@
 'use client';
 import {
   FetchAbortedError,
-  nextWebSource,
   queue as q,
-  recommend,
   startTrack,
   tick,
   SwarmplayError,
@@ -21,9 +19,9 @@ import {
   updateMediaMetadata,
   updatePositionState,
 } from './media-session';
-import { logFeedback } from '../taste/feedback';
-import { logPlay } from './play-log';
+import { noteSkip, reportPlay } from './play-report';
 import { SleepController } from './sleep-controller';
+import { SourceSwitcher } from './source-switch';
 import { currentTrack, nextTrack, patchPlayer, usePlayer } from './store';
 
 /**
@@ -44,12 +42,13 @@ export class PlayerService {
   private playing = false;
   /** Blob URL of the local file being played, revoked when the next track loads. */
   private localUrl: string | null = null;
-  /** Web sources the element already failed on for the current track (mirror fallover; see onElementError). */
-  private triedSources = new Set<string>();
   private readonly sleep: SleepController;
+  /** Mirror fallover when the element fails mid-stream (see onElementError). */
+  private readonly sources: SourceSwitcher;
 
   constructor(private readonly audio: HTMLAudioElement) {
     this.sleep = new SleepController(audio, () => this.pause());
+    this.sources = new SourceSwitcher(audio);
     audio.preload = 'auto';
     const on = <K extends keyof HTMLMediaElementEventMap>(ev: K, fn: () => void) =>
       audio.addEventListener(ev, fn);
@@ -182,18 +181,7 @@ export class PlayerService {
    * Songs that ended by themselves never come through here.
    */
   private noteLeaving(): void {
-    const track = currentTrack(usePlayer.getState());
-    const c = this.counter;
-    if (!track || c.trackKey !== track.id || c.counted) return;
-    if (!recommend.isSkip({ listenedMs: c.accumulatedMs, durationS: track.durationS })) return;
-    void logFeedback({
-      kind: 'skip',
-      at: Date.now(),
-      infohash: track.infohash,
-      artist: track.artist,
-      album: track.album,
-    });
-    this.counter = { ...c, trackKey: null }; // noted once, even if several actions follow
+    this.counter = noteSkip(currentTrack(usePlayer.getState()), this.counter);
   }
 
   // ---- loading ----
@@ -234,7 +222,7 @@ export class PlayerService {
     this.abort = abort;
     this.counter = startTrack(track.id);
     this.rebuffers = 0;
-    this.triedSources = new Set();
+    this.sources.reset();
     this.firstAudioMs = null;
     this.loadStartedAt = performance.now();
     patchPlayer({
@@ -358,31 +346,13 @@ export class PlayerService {
   }
   private onElementError(): void {
     if (!this.audio.src || usePlayer.getState().status === 'idle') return;
-    if (this.switchSource()) return;
+    const switched = this.sources.trySwitch(
+      currentTrack(usePlayer.getState()),
+      this.handle?.transport,
+      () => patchPlayer({ status: 'paused' }),
+    );
+    if (switched) return patchPlayer({ status: 'loading', error: null });
     patchPlayer({ status: 'error', error: 'This track could not be decoded on this device.' });
-  }
-
-  /**
-   * The element failed while streaming one web source (e.g. that host went down mid-song): carry on from the
-   * same position on the next source of the song (primary, then mirrors). Returns false if there is none.
-   * Only HTTP sessions stream a web address; cache blobs and the swarm stream are not switched.
-   */
-  private switchSource(): boolean {
-    const track = currentTrack(usePlayer.getState());
-    if (!track || this.handle?.transport !== 'http') return false;
-    const failed = this.audio.currentSrc || this.audio.src;
-    this.triedSources.add(failed);
-    const next = nextWebSource(track, failed, this.triedSources);
-    if (!next) return false;
-    const at = this.audio.currentTime;
-    const resume = () => {
-      if (at > 0) this.audio.currentTime = at;
-      void this.audio.play().catch(() => patchPlayer({ status: 'paused' }));
-    };
-    this.audio.addEventListener('loadedmetadata', resume, { once: true });
-    this.audio.src = next;
-    patchPlayer({ status: 'loading', error: null });
-    return true;
   }
 
   private onTimeUpdate(): void {
@@ -395,32 +365,15 @@ export class PlayerService {
       seeking: a.seeking,
     });
     this.counter = r.state;
-    if (r.justCounted) void this.reportPlay();
+    if (r.justCounted) this.countPlay();
     this.sleep.check();
   }
 
   /** ~30 s of real audio happened: count the play (eviction frequency + the local stats log). */
-  private async reportPlay(): Promise<void> {
+  private countPlay(): void {
     const track = currentTrack(usePlayer.getState());
-    const handle = this.handle;
-    if (!track || !handle) return;
-    const report = await Promise.race([
-      handle.done.catch(() => null),
-      new Promise<null>((r) => setTimeout(() => r(null), 20_000)),
-    ]);
-    await logPlay({
-      at: Date.now(),
-      infohash: track.infohash,
-      title: track.title,
-      artist: track.artist,
-      album: track.album,
-      sourceMix: report?.sourceMix ?? { cache: 0, peers: 0, webseed: 0 },
-      ...(report?.webSources ? { webSources: report.webSources } : {}),
-      ttfaMs: this.firstAudioMs,
-      rebuffers: this.rebuffers,
-    });
-    const svc = await getServices();
-    await svc.cache.recordPlay(track.infohash);
+    if (!track || !this.handle) return;
+    void reportPlay(track, this.handle, { ttfaMs: this.firstAudioMs, rebuffers: this.rebuffers });
   }
 }
 

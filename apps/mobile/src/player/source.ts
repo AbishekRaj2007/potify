@@ -28,7 +28,11 @@ export interface PlayerTrack {
  * saved copy nor a hosted one cannot play here, so it returns null instead of a broken URL.
  * Only https web seeds are accepted (the catalog already rejects non-http(s) URLs; plain http is refused on top).
  */
-export function toPlayerTrack(t: CatalogTrack, localPath: string | null): PlayerTrack | null {
+export function toPlayerTrack(
+  t: CatalogTrack,
+  localPath: string | null,
+  rank: (urls: string[]) => string[] = (u) => u,
+): PlayerTrack | null {
   const base = {
     id: t.infohash,
     sha256: t.sha256,
@@ -39,7 +43,8 @@ export function toPlayerTrack(t: CatalogTrack, localPath: string | null): Player
     contentType: formatMime(t.format),
   };
   if (localPath) return { ...base, url: `file://${localPath}`, from: 'cache' };
-  const [first, ...rest] = httpsSources(t);
+  // Best source first for this phone (src/player/source-health.ts); the rest are the fallbacks, in that order.
+  const [first, ...rest] = rank(httpsSources(t));
   if (first)
     return { ...base, url: first, from: 'http', ...(rest.length ? { alternates: rest } : {}) };
   return null;
@@ -50,11 +55,12 @@ export function buildQueue(
   tracks: readonly CatalogTrack[],
   startId: string,
   localPathOf: (t: CatalogTrack) => string | null,
+  rank?: (urls: string[]) => string[],
 ): { queue: PlayerTrack[]; startIndex: number } {
   const queue: PlayerTrack[] = [];
   let startIndex = 0;
   for (const t of tracks) {
-    const p = toPlayerTrack(t, localPathOf(t));
+    const p = toPlayerTrack(t, localPathOf(t), rank);
     if (!p) continue;
     if (t.id === startId) startIndex = queue.length;
     queue.push(p);
