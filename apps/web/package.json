@@ -19,7 +19,7 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@swarmplay/core": "workspace:*",
     "create-torrent": "^6.1.3",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "parse-torrent": "^11.0.24",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
