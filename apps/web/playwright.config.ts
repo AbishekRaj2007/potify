@@ -14,6 +14,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3100',
+    // Kept only for failing tests (CI uploads them): what the page did, step by step.
+    trace: 'retain-on-failure',
     launchOptions: {
       args: [
         '--autoplay-policy=no-user-gesture-required',
