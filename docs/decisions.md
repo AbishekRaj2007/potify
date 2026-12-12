@@ -509,3 +509,26 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - `css-what` 6 (3 moderate, slow parsing of hostile CSS selectors), through `react-native-svg`: the fix is css-what 8, two majors up inside the Android app. Our SVGs are our own files, never user input.
 
 **Trade-off.** Overrides can drift from what the parent package was tested with. Each pin is a narrow range (only the affected versions are replaced), so dropping it later is one line, and `pnpm audit` in CI shows when a parent catches up.
+
+## 0043: Gapless playback, and the player split into small modules
+
+**Context.** Between songs the player started a fetch and a fresh decoder for the next song: a few hundred milliseconds of silence from the cache, seconds from a slow peer. And `player-service.ts` had grown to 534 lines (0041).
+
+**Decision: preroll.** In the last 15 s of a playing song (plus the crossfade length, if any) the next song is fetched and loaded, paused at 0:00, on the second `<audio>` element (`preroll.ts`, core `shouldPreroll`). When the queue reaches it, by the song ending, by Next or by a click on that song, the player makes that element active and presses play. The E2E test measures 1 ms between the first song's `ended` and the second's `playing` locally (the limit is 200 ms). A crossfade uses the prerolled song too. Setting: Settings > Playback > No gap between songs (on by default).
+
+- **The stats stay honest.** A prerolled song's time to first audio would include the wait for the previous song. `FetchHandle.markRequested()` restarts the clock when the song is actually asked for.
+- **Not sample-accurate.** Two media elements cannot join songs to the sample, and AAC files carry encoder padding. Removing that would need Web Audio decoding of whole songs, which web seeds cannot feed without CORS (0041). What listeners hear as a gap, the fetch and decoder start, is gone.
+- **Cost.** The next song is fully downloaded 15 s before it plays. If the listener stops right then, it was downloaded (and cached) unplayed. Repeat-one, the end of the queue and a sleep stop never preroll.
+
+**Decision: the split.** By job, each under ~350 lines: `player-service.ts` (public commands), `playback-engine.ts` (loading and element events), `transitions.ts` (preroll and crossfade), `deck-set.ts` (the two elements and which is active), `now-playing.ts` (what one song holds, released in one call), `preroll.ts`. The engine is an abstract base class of the service: the commands and the engine need each other, and a base class keeps that one-directional instead of passing callbacks both ways.
+
+## 0044: Locality-aware peers
+
+**Context.** WebTorrent requests more pieces from faster peers but never looks at how a peer is connected. A peer through the TURN relay spends the relay's capped budget, and a far peer holds a connection slot a closer one could use. `plan.md` left this open because WebTorrent has no peer-selection API.
+
+**Decision.** While a song downloads, every 5 s, read each WebRTC peer's selected ICE candidate pair (`getStats`): the candidate TYPES give the path (both `host` = same network, `relay` = through TURN, otherwise direct) and the pair gives the round-trip time. Core `peersToDrop` then picks peers to disconnect (`torrent.removePeer`), and WebTorrent connects to a peer waiting in its queue:
+- relayed peers go once 2 direct or LAN peers have delivered data;
+- above 8 peers per song, the worst-connected go (relay, then unknown path, then highest round-trip time);
+- never a LAN peer, never one of the 2 fastest right now.
+
+**Trade-offs.** It reads WebTorrent's private peer list (like the web-seed attribution in 0038); if an upgrade renames it, nothing is dropped, so the failure mode is "as before". No addresses are kept or logged, only candidate types and timings. Only the WebTorrent swarm path uses it; the Nostr WebRTC transport and the simulator do not model it yet, so there is no measured gain to report.
