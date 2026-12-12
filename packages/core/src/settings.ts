@@ -25,6 +25,8 @@ export interface Settings {
   normalizeVolume: boolean;
   /** Seconds the next song overlaps the end of the current one (0 = off, up to MAX_CROSSFADE_S). */
   crossfadeS: number;
+  /** Load the next song shortly before this one ends so it starts with no gap (`gapless.ts`). */
+  gapless: boolean;
 }
 
 export const MIN_CACHE_BYTES = 100 * MB;
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   predictivePrefetch: true,
   normalizeVolume: true,
   crossfadeS: 0,
+  gapless: true,
 };
 
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
@@ -76,6 +79,7 @@ export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTING
     predictivePrefetch: bool(r.predictivePrefetch, defaults.predictivePrefetch),
     normalizeVolume: bool(r.normalizeVolume, defaults.normalizeVolume),
     crossfadeS: num(r.crossfadeS, defaults.crossfadeS, 0, MAX_CROSSFADE_S),
+    gapless: bool(r.gapless, defaults.gapless),
   };
 }
 
