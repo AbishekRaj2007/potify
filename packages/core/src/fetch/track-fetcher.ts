@@ -118,6 +118,11 @@ export interface FetchHandle {
   readonly transport: 'cache' | 'rtc' | 'swarm' | 'http';
   /** Call when the <audio> element actually starts producing sound (time-to-first-audio). */
   markFirstAudio(): void;
+  /**
+   * Call when a song fetched AHEAD of time (gapless preroll) is actually asked for: time-to-first-audio then counts
+   * from now, not from when the early fetch began, so waiting for the previous song to end is not reported as delay.
+   */
+  markRequested(): void;
   /** Resolves after full download + SHA-256 verification + caching (or rejects with a typed error). */
   readonly done: Promise<FetchReport>;
   /** Stop everything (track skipped, tab closing...). */
@@ -149,7 +154,7 @@ export class TrackFetcher {
    */
   async fetch(track: CatalogTrack, options: FetchOptions = {}): Promise<FetchHandle> {
     const outer = options.signal;
-    const started = this.now();
+    let started = this.now();
     // Moderation: never fetch a banned hash, whatever the (possibly stale) catalog row says.
     if (track.status === 'blocked' || this.deps.isBlocked(track.sha256))
       throw new BlockedTrackError(track.sha256);
@@ -160,6 +165,9 @@ export class TrackFetcher {
     let firstAudioAt: number | null = null;
     const markFirstAudio = () => {
       firstAudioAt ??= this.now();
+    };
+    const markRequested = () => {
+      if (firstAudioAt === null) started = this.now();
     };
 
     // 1. Local cache
@@ -176,7 +184,7 @@ export class TrackFetcher {
         transport: 'cache',
       };
       const done = Promise.resolve(report).then((r) => {
-        const out = { ...r, ttfaMs: (firstAudioAt ?? this.now()) - started };
+        const out = { ...r, ttfaMs: Math.max(0, (firstAudioAt ?? this.now()) - started) };
         this.deps.onReport?.(out);
         return out;
       });
@@ -184,6 +192,7 @@ export class TrackFetcher {
         src: cached.src,
         transport: 'cache',
         markFirstAudio,
+        markRequested,
         done,
         cancel: () => {
           ctrl.abort();
@@ -242,7 +251,7 @@ export class TrackFetcher {
       transport,
       ctrl.signal,
       () => firstAudioAt ?? readyAt,
-      started,
+      () => started,
       options.pool,
     );
     // Avoid an unhandled rejection if the caller never awaits `done`; they still see it when they do.
@@ -251,6 +260,7 @@ export class TrackFetcher {
       src: active.src,
       transport,
       markFirstAudio,
+      markRequested,
       done,
       cancel: () => ctrl.abort(),
     };
@@ -273,7 +283,7 @@ export class TrackFetcher {
     firstTransport: 'rtc' | 'swarm' | 'http',
     signal: AbortSignal,
     ttfaAt: () => number,
-    started: number,
+    started: () => number,
     pool?: Pool,
   ): Promise<FetchReport> {
     let session = first;
@@ -304,7 +314,7 @@ export class TrackFetcher {
             infohash: track.infohash,
             sourceMix: mix,
             webSources,
-            ttfaMs: ttfaAt() - started,
+            ttfaMs: Math.max(0, ttfaAt() - started()),
             verified: true,
             cached,
             integrityRetries: retries,

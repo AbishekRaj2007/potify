@@ -98,6 +98,31 @@ describe('TrackFetcher', () => {
     expect(reports).toHaveLength(1);
   });
 
+  it('counts time to first audio from markRequested for a song fetched ahead of time (gapless preroll)', async () => {
+    const t = await mkTrack();
+    let clock = 0;
+    let finishDownload: (d: Uint8Array) => void = () => undefined;
+    const s: TrackSession = {
+      ...session(GOOD, { peers: GOOD.length }),
+      completed: new Promise<Uint8Array>((resolve) => (finishDownload = resolve)),
+    };
+    const f = new TrackFetcher({
+      cache: noCache(),
+      swarm: transport(() => s),
+      isBlocked: () => false,
+      sha256: sha256Hex,
+      now: () => clock,
+    });
+    const h = await f.fetch(t);
+    clock = 15_000; // the previous song is still playing
+    h.markRequested();
+    clock = 15_200;
+    h.markFirstAudio();
+    h.markRequested(); // too late to move the clock: first audio is already recorded
+    finishDownload(GOOD);
+    expect((await h.done).ttfaMs).toBe(200);
+  });
+
   it('falls back to HTTP web seed when the swarm cannot start', async () => {
     const t = await mkTrack();
     const f = new TrackFetcher({
