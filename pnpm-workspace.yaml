@@ -11,3 +11,11 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Security pins for transitive dependencies (pnpm audit). Each stays within the major version its parent asks for,
+# except minimatch (eslint tooling only), whose only fixed line is 11. See docs/decisions.md 0042.
+overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  terser@>=5.0.0 <5.51.3: ^5.51.3
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8

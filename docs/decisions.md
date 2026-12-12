@@ -489,3 +489,23 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 **Not done.** True gapless playback (sample-accurate joins) needs Web Audio decoding of whole songs and the CORS limits above. Crossfade on Android needs a second ExoPlayer instance. `PlayerService` is now over 500 lines; the deck handling is the next thing to split out.
 
 **No new dependency** (ffmpeg is an optional tool on the publisher's machine, not a package).
+
+## 0042: Security pins for transitive dependencies
+
+**Context.** After the Next.js upgrade, `pnpm audit` still listed 12 advisories, all in packages we do not depend on directly.
+
+**Decision.** Pin patched versions with `overrides` in `pnpm-workspace.yaml` (pnpm 10 reads them there, which keeps them next to the other install policy, `onlyBuiltDependencies`):
+
+| Package | Reached through | Pin | Why it is safe |
+| --- | --- | --- | --- |
+| cross-spawn (1 critical, 2 high) | eslint | 7.0.6 → ^7.1.1 | same major |
+| ws (high) | seeder (WebTorrent) | 8.22 → ^8.23.0 | same major; seeder integration tests pass |
+| terser (moderate) | React Native metro | 5.51.2 → ^5.51.3 | patch release |
+| minimatch (2 moderate) | typescript-eslint | 10.2.6 → ^11.0.8 | lint tooling only; the only fixed line is 11, and lint passes |
+
+**Accepted, not pinned:**
+- `ip` (high): no fixed release exists; unchanged from 0014.
+- `glob` 7 (moderate), through Jest's coverage plugin: the fix is glob 14, a rewrite with a different API. Only used for coverage reports, which this project does not run.
+- `css-what` 6 (3 moderate, slow parsing of hostile CSS selectors), through `react-native-svg`: the fix is css-what 8, two majors up inside the Android app. Our SVGs are our own files, never user input.
+
+**Trade-off.** Overrides can drift from what the parent package was tested with. Each pin is a narrow range (only the affected versions are replaced), so dropping it later is one line, and `pnpm audit` in CI shows when a parent catches up.
