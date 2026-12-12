@@ -20,6 +20,7 @@ export * from './sleep-timer';
 export * from './loudness';
 export * from './crossfade';
 export * from './gapless';
+export * from './peer-locality';
 export * as queue from './queue';
 export * as recommend from './recommend';
 export * as predict from './predict';
