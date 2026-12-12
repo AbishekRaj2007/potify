@@ -1,0 +1,98 @@
+'use client';
+import { pathFromCandidates, peersToDrop, type PeerLink, type PeerPath } from '@swarmplay/core';
+import type { WtTorrent, WtWire } from './wt-types';
+
+/** How often a downloading song's peers are looked at. */
+const CHECK_MS = 5000;
+
+interface RtcPeer {
+  id: string;
+  pc: RTCPeerConnection;
+  wire: WtWire;
+}
+
+/**
+ * The torrent's connected WebRTC peers. WebTorrent keeps the connection only in its internal peer list (`_peers`,
+ * each with its simple-peer `conn` holding the RTCPeerConnection `_pc`), so this is best effort like `webSeedHost`:
+ * if an upgrade renames those fields, no peer is found and nothing is ever dropped.
+ */
+function rtcPeers(t: WtTorrent): RtcPeer[] {
+  const peers = (t as unknown as { _peers?: unknown })._peers;
+  const out: RtcPeer[] = [];
+  if (!(peers instanceof Map)) return out;
+  for (const p of peers.values() as Iterable<{
+    id?: unknown;
+    type?: unknown;
+    wire?: WtWire | null;
+    conn?: { _pc?: unknown } | null;
+  }>) {
+    const pc = p.conn?._pc;
+    if (
+      p.type === 'webrtc' &&
+      typeof p.id === 'string' &&
+      p.wire &&
+      pc instanceof RTCPeerConnection
+    )
+      out.push({ id: p.id, pc, wire: p.wire });
+  }
+  return out;
+}
+
+/** Path and round-trip time of the connection's selected candidate pair. Only candidate TYPES are read: no address. */
+export async function readLink(
+  pc: RTCPeerConnection,
+): Promise<{ path: PeerPath; rttMs: number | null }> {
+  const stats = await pc.getStats();
+  let pair: RTCIceCandidatePairStats | undefined;
+  stats.forEach((r: { type?: string; selectedCandidatePairId?: string }) => {
+    if (r.type === 'transport' && r.selectedCandidatePairId)
+      pair = stats.get(r.selectedCandidatePairId) as RTCIceCandidatePairStats | undefined;
+  });
+  // Firefox has no transport stats: fall back to the nominated, working pair.
+  if (!pair)
+    stats.forEach((r: RTCIceCandidatePairStats) => {
+      if (!pair && r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated) pair = r;
+    });
+  if (!pair) return { path: 'unknown', rttMs: null };
+  const type = (id: string) =>
+    (stats.get(id) as { candidateType?: string } | undefined)?.candidateType;
+  const rtt = pair.currentRoundTripTime;
+  return {
+    path: pathFromCandidates(type(pair.localCandidateId), type(pair.remoteCandidateId)),
+    rttMs: typeof rtt === 'number' && Number.isFinite(rtt) ? Math.round(rtt * 1000) : null,
+  };
+}
+
+/**
+ * While this song downloads, every few seconds: read each WebRTC peer's link and disconnect the ones core
+ * `peersToDrop` picks (relayed or far peers, once enough close ones deliver). WebTorrent then connects to a peer
+ * waiting in its queue. Stops when the song is complete, the torrent is gone, or `signal` aborts.
+ */
+export function watchPeerLocality(t: WtTorrent, signal: AbortSignal): void {
+  let busy = false;
+  const timer = setInterval(() => {
+    if (signal.aborted || t.destroyed || t.done) return clearInterval(timer);
+    if (busy) return;
+    busy = true;
+    void check(t).finally(() => (busy = false));
+  }, CHECK_MS);
+  signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+}
+
+async function check(t: WtTorrent): Promise<void> {
+  const peers = rtcPeers(t);
+  if (peers.length === 0) return;
+  const links: PeerLink[] = await Promise.all(
+    peers.map(async (p) => {
+      const l = await readLink(p.pc).catch(() => ({ path: 'unknown' as const, rttMs: null }));
+      return {
+        id: p.id,
+        ...l,
+        downloadBps: p.wire.downloadSpeed(),
+        downloadedBytes: p.wire.downloaded,
+      };
+    }),
+  );
+  if (t.destroyed || t.done) return;
+  for (const id of peersToDrop(links)) t.removePeer?.(id);
+}

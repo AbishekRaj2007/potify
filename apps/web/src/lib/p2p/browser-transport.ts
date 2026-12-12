@@ -12,6 +12,7 @@ import {
 import { publicEnv } from '../env';
 import { idbGet, idbPut } from './idb';
 import { MemoryChunkStore } from './memory-store';
+import { watchPeerLocality } from './peer-locality';
 import { getWebTorrentClient } from './swarm-client';
 import type { WtTorrent, WtWire } from './wt-types';
 
@@ -144,6 +145,8 @@ export function createBrowserSwarmTransport(): Transport {
     async open(track, { signal }): Promise<TrackSession> {
       const t = await acquire(track, signal);
       const sources = trackSources(t);
+      // Prefer close, direct peers while this song downloads (core peer-locality.ts).
+      watchPeerLocality(t, signal);
       const ready = waitFor(t, 'ready', signal).then(() => {
         // Make sure the whole file is wanted (a prefetched torrent only wanted its head), and that
         // playback gets the head of the file first: the first pieces are requested ahead of everything else.
