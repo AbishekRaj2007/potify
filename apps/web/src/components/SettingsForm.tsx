@@ -182,6 +182,13 @@ export function SettingsForm() {
         >
           Even out volume between songs
         </Toggle>
+        <Toggle
+          checked={settings.gapless}
+          onChange={(v) => void save({ gapless: v })}
+          hint="Loads the next song in the last 15 seconds of this one, so it starts the moment this one ends. If you stop listening right then, that song was downloaded (and kept in your cache) without being played."
+        >
+          No gap between songs
+        </Toggle>
         <label className="block text-sm">
           Crossfade between songs:{' '}
           <strong>{settings.crossfadeS === 0 ? 'off' : `${settings.crossfadeS} s`}</strong>
