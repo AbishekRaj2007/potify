@@ -496,14 +496,15 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 
 **Decision.** Pin patched versions with `overrides` in `pnpm-workspace.yaml` (pnpm 10 reads them there, which keeps them next to the other install policy, `onlyBuiltDependencies`):
 
-| Package | Reached through | Pin | Why it is safe |
-| --- | --- | --- | --- |
-| cross-spawn (1 critical, 2 high) | eslint | 7.0.6 → ^7.1.1 | same major |
-| ws (high) | seeder (WebTorrent) | 8.22 → ^8.23.0 | same major; seeder integration tests pass |
-| terser (moderate) | React Native metro | 5.51.2 → ^5.51.3 | patch release |
-| minimatch (2 moderate) | typescript-eslint | 10.2.6 → ^11.0.8 | lint tooling only; the only fixed line is 11, and lint passes |
+| Package                          | Reached through     | Pin              | Why it is safe                                                |
+| -------------------------------- | ------------------- | ---------------- | ------------------------------------------------------------- |
+| cross-spawn (1 critical, 2 high) | eslint              | 7.0.6 → ^7.1.1   | same major                                                    |
+| ws (high)                        | seeder (WebTorrent) | 8.22 → ^8.23.0   | same major; seeder integration tests pass                     |
+| terser (moderate)                | React Native metro  | 5.51.2 → ^5.51.3 | patch release                                                 |
+| minimatch (2 moderate)           | typescript-eslint   | 10.2.6 → ^11.0.8 | lint tooling only; the only fixed line is 11, and lint passes |
 
 **Accepted, not pinned:**
+
 - `ip` (high): no fixed release exists; unchanged from 0014.
 - `glob` 7 (moderate), through Jest's coverage plugin: the fix is glob 14, a rewrite with a different API. Only used for coverage reports, which this project does not run.
 - `css-what` 6 (3 moderate, slow parsing of hostile CSS selectors), through `react-native-svg`: the fix is css-what 8, two majors up inside the Android app. Our SVGs are our own files, never user input.
@@ -527,6 +528,7 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 **Context.** WebTorrent requests more pieces from faster peers but never looks at how a peer is connected. A peer through the TURN relay spends the relay's capped budget, and a far peer holds a connection slot a closer one could use. `plan.md` left this open because WebTorrent has no peer-selection API.
 
 **Decision.** While a song downloads, every 5 s, read each WebRTC peer's selected ICE candidate pair (`getStats`): the candidate TYPES give the path (both `host` = same network, `relay` = through TURN, otherwise direct) and the pair gives the round-trip time. Core `peersToDrop` then picks peers to disconnect (`torrent.removePeer`), and WebTorrent connects to a peer waiting in its queue:
+
 - relayed peers go once 2 direct or LAN peers have delivered data;
 - above 8 peers per song, the worst-connected go (relay, then unknown path, then highest round-trip time);
 - never a LAN peer, never one of the 2 fastest right now.
