@@ -45,7 +45,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm rebuild node-datachannel esbuild
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # Reuse the downloaded Chromium between runs; the key changes with the Playwright version.
+      - id: pw
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        working-directory: apps/web
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - run: pnpm exec playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: apps/web
+      # The browser is cached, but its system libraries are not.
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: apps/web
       # The E2E run synthesizes its own throwaway test tones and signs a test channel (apps/web/e2e/fixtures.mjs).
       - run: pnpm test:e2e
