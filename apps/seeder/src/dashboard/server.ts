@@ -9,6 +9,7 @@ import { readAudioTags } from '@swarmplay/core';
 import { loadConfig } from '../config';
 import { butterClient, loadButterConfig } from '../push-butterdb';
 import { readSeed } from '../seed-file';
+import { measureFileLoudness } from '../loudness-file';
 import { ActionError, addSong, blockSong, type DashCtx } from './actions';
 import { setMirrors } from './mirrors';
 import { mirrorOnSite, siteMirrorOptionsFromEnv } from './site-mirror';
@@ -65,6 +66,7 @@ export function startDashboard(port: number = PORT): Promise<RunningDashboard> {
     blockedFile,
     trackers: cfg.trackers,
     sign: signCatalog,
+    measureLoudness: (file) => measureFileLoudness(file),
   };
   const catalogFile = join(cfg.repoRoot, 'apps', 'web', 'public', 'catalog', 'default.json');
   const token = newToken();

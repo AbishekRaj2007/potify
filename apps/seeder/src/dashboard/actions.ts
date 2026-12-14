@@ -30,6 +30,8 @@ export interface DashCtx {
   blockedFile: string;
   trackers: string[];
   sign: () => Promise<{ tracks: number; blocked: number }>;
+  /** Loudness of a saved file (LUFS) or null; omitted = not measured. The server uses ffmpeg (loudness-file.ts). */
+  measureLoudness?: (file: string) => Promise<number | null>;
 }
 
 export class ActionError extends Error {}
@@ -144,6 +146,8 @@ export async function addSong(
     torrentUrl: null,
     webSeedUrl: null,
   };
+  const lufs = (await ctx.measureLoudness?.(file)) ?? null;
+  if (lufs !== null) track.loudnessLufs = lufs;
   const { uploaded } = await pushTrack(ctx.s3, ctx.b, track, file, ctx.trackers);
   seed.tracks.push(track);
   writeFileSync(ctx.seedJson, JSON.stringify(seed, null, 2) + '\n');

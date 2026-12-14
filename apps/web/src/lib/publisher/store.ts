@@ -289,6 +289,7 @@ export const usePublisher = create<PublisherState>((set, get) => {
           license: meta.license,
           licenseUrl: meta.licenseUrl.trim(),
           sourceUrl: meta.sourceUrl.trim(),
+          ...(p.loudnessLufs !== null ? { loudnessLufs: p.loudnessLufs } : {}),
         };
         // Songs shared nearby/publicly live in the cache (CacheManager), so a second copy would only double the
         // storage. Only songs meant for a hosted catalog need the packaged file kept for export. Stored as bytes, not a

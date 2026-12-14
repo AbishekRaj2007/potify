@@ -446,3 +446,46 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - **Smaller files.** `PlayerService` (432 lines) lost mirror fallover (`SourceSwitcher`) and play/skip reporting (`play-report.ts`). The publisher store (605 lines) lost catalog building and signing (`catalog-build.ts`, plain functions with storage and torrent packaging injected, now unit-tested). No behaviour change.
 - **Not done.** Spreading load between nearly-equal hosts; the phone has no Stats "played from" view yet; the Mac host still isn't checked automatically on a schedule (the Health tab runs on demand).
 - **No new dependency.**
+
+## 0040: Predictive prefetch from an on-device next-song model
+
+**Question.** The player warms up the queue's next song (the torrent's metadata and first pieces) so it starts instantly. When the listener leaves the queue, or the queue ends, the next song starts cold (about 1.2 s in the swarm simulator). Can the device guess the next song well enough to be worth the bandwidth?
+
+**Decision.** A first-order Markov chain over the counted plays the device already keeps (`packages/core/src/predict/next-song.ts`): "after song A, this person played B", with the recommender's 30-day half-life and no link across breaks longer than 20 minutes. After the queue's own warm-up, the web player warms up the model's top guess, if all of these hold (`prefetch-policy.ts`):
+
+- **Confident.** The guess is at least 50% likely and was seen about twice recently (`DEFAULT_CONFIDENCE`). The model must be able to say "I don't know".
+- **Better than the queue.** If the queue names a next song, a guess is fetched only if, after this song, the listener plays the guess more often than the queue's song.
+- **Cheap and allowed.** Not with data saver, not on metered (`cellular`) or slow (`3g` or worse) connections. Missing Network Information (Safari, Firefox) counts as allowed: those are mostly desktop browsers on fixed lines. Only songs from subscribed, signed channels are guessed, never blocked, nearby or public-swarm songs. One song at a time, cancelled by any skip.
+- **No storage cost.** A warm-up is in memory. A song reaches the cache (CacheManager) only if it is actually played.
+- **Can be turned off** in Settings > Playback.
+
+**Why a Markov chain and not the recommender.** The recommender answers "what might they like?" (a long list); prefetching needs "what will they play next?", and every wrong guess costs data. A transition count is small, explainable, testable with property tests, and learns from data the device already has. Nothing new is recorded and nothing leaves the device.
+
+**Tuning (simulator, `docs/sim-results-prefetch.md`).** Warming up the queue already moves instant starts from about 52% to 68%. Guessing adds 1 to 4 more instant starts per 100 plays; the cost is data, because guesses are right only 40-50% of the time (often the session simply ends). p 0.5 / weight 2 keeps about half of the loose setting's gain for well under half its extra waste.
+
+**Not done.** Android: the phone streams through ExoPlayer with no shared cache, so there is nothing to warm up without native work (a media cache). Locality or time-of-day context in the model (a second-order chain) waits until there are real listening logs to justify it.
+
+**No new dependency.**
+
+## 0041: Even out volume (signed loudness) and crossfade
+
+**Question.** Songs from different publishers are mastered at very different levels, so a quiet folk song followed by a loud electronic one makes people grab the volume. And the gap between songs is silence while the next one loads.
+
+**Decision: loudness.**
+
+- **Measured once, by the publisher, signed.** Core `loudness.ts` implements ITU-R BS.1770-4 integrated loudness (K-weighting, 400 ms blocks with 75% overlap, -70 LUFS absolute and -10 LU relative gates) as a streaming meter. It is checked against the EBU reference tone (-23 LUFS) and the standard's 48 kHz filter coefficients. The web Publish page measures with the browser's own decoder; `catalog:build` and the dashboard decode with ffmpeg if it is installed (no npm dependency; skipped with a warning otherwise). The value goes into the entry as `loudnessLufs`, covered by the channel signature like every other field. A value outside -70..0 drops the entry, as a malformed mirror list does. Old catalogs and unmeasured songs play as before.
+- **Why the publisher and not each device.** Measuring needs the whole decoded song. Every device doing it again would cost CPU and battery for the same number, and a device that has only streamed the first seconds cannot measure at all.
+- **Players only turn loud songs down,** to -16 LUFS (`loudnessFactor`). Turning quiet songs up needs Web Audio (an `<audio>` element's volume stops at 1), and Web Audio cannot read a cross-origin web seed that does not send CORS headers. Trade-off: quiet songs stay quiet; nothing ever clips or goes silent because of it.
+- **One mixer.** The web element's volume is now listener volume × song factor × fade (`OutputLevel`). The slider never moves on its own, and the sleep timer's fade no longer saves and restores the element volume. Android applies the same factor as the player's volume. Settings > Playback can turn it off on the web.
+
+**Decision: crossfade.**
+
+- **Two audio elements.** The player owns two "decks"; only the active one drives the player, the other plays the outgoing song while it fades. Near the end of a song (`shouldStartCrossfade`: crossfade on, a different next song, not repeat-one, not the end of the queue, not a sleep stop at the end of the song, song at least twice the fade), the playing song is handed to the fader with its fetch still open, the queue advances as if the song ended by itself (no skip is recorded), and the next song loads on the other deck.
+- **Equal-power curves, each by its own position.** The outgoing song fades by how much of it is left, the incoming one by how much of it has played (`crossfadeGains`). A next song that takes a moment to load fades in from silence instead of jumping in.
+- **The listener always wins.** Pause, skip, seek or another song ends a crossfade at once.
+- **Off by default** (0-12 s in Settings > Playback): many people dislike songs blending, and albums meant to be heard gapless are better without it.
+- **One player per set of elements.** React runs effects twice in development, which left a second `PlayerService` listening to the same element (harmless with one element, but with crossfade both instances advanced the queue). `PlayerService.dispose()` now removes its listeners and subscriptions, and the provider calls it on cleanup.
+
+**Not done.** True gapless playback (sample-accurate joins) needs Web Audio decoding of whole songs and the CORS limits above. Crossfade on Android needs a second ExoPlayer instance. `PlayerService` is now over 500 lines; the deck handling is the next thing to split out.
+
+**No new dependency** (ffmpeg is an optional tool on the publisher's machine, not a package).

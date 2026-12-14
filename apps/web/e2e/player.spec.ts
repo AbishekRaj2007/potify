@@ -27,7 +27,7 @@ test('plays from the swarm with the seeder only, in under 3 s (AC: < 2 s on broa
   console.log(`time to first audio: ${ms} ms`);
   expect(ms).toBeLessThan(3000);
   await expect(nowPlaying(page)).toContainText('from the swarm');
-  await expect(page.locator('audio')).toHaveJSProperty('paused', false);
+  await expect(page.locator('audio[data-active]')).toHaveJSProperty('paused', false);
 });
 
 test('queue: next/prev, shuffle and keyboard shortcuts work', async ({ page }) => {
@@ -39,24 +39,24 @@ test('queue: next/prev, shuffle and keyboard shortcuts work', async ({ page }) =
   // Previous goes back only within the first 3 s of a song (later it restarts the song). A slow CI runner can be
   // past 3 s by the time the click lands, so pin the position: wait until Tone Two plays, pause it, rewind to 0.
   await page.waitForFunction(() => {
-    const a = document.querySelector('audio');
+    const a = document.querySelector<HTMLAudioElement>('audio[data-active]');
     return !!a && !a.paused && a.currentTime > 0.3;
   });
   await page.keyboard.press(' ');
-  await expect(page.locator('audio')).toHaveJSProperty('paused', true);
-  await page.locator('audio').evaluate((a: HTMLAudioElement) => {
+  await expect(page.locator('audio[data-active]')).toHaveJSProperty('paused', true);
+  await page.locator('audio[data-active]').evaluate((a: HTMLAudioElement) => {
     a.currentTime = 0;
   });
   await page.getByRole('button', { name: /^Previous/ }).click(); // < 3 s in: goes to the previous track
   await expect(nowPlaying(page)).toContainText('E2E Tone One');
   await page.waitForFunction(() => {
-    const a = document.querySelector('audio');
+    const a = document.querySelector<HTMLAudioElement>('audio[data-active]');
     return !!a && !a.paused && a.currentTime > 0.3;
   });
   await page.keyboard.press(' ');
-  await expect(page.locator('audio')).toHaveJSProperty('paused', true);
+  await expect(page.locator('audio[data-active]')).toHaveJSProperty('paused', true);
   await page.keyboard.press(' ');
-  await expect(page.locator('audio')).toHaveJSProperty('paused', false);
+  await expect(page.locator('audio[data-active]')).toHaveJSProperty('paused', false);
   await page.getByRole('button', { name: /^Shuffle/ }).click();
   await expect(page.getByRole('button', { name: /^Shuffle/ })).toHaveAttribute(
     'aria-pressed',
@@ -72,7 +72,7 @@ test('playback survives navigation between pages (audio element lives in the roo
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings/);
   await page.waitForTimeout(1500);
-  await expect(page.locator('audio')).toHaveJSProperty('paused', false);
+  await expect(page.locator('audio[data-active]')).toHaveJSProperty('paused', false);
   await expect(nowPlaying(page)).toContainText('E2E Tone Three');
 });
 
@@ -98,7 +98,7 @@ test('a played song is cached, and a SAVED song plays with the network disabled 
   await expect(page.getByText('E2E Tone Three')).toBeVisible();
   await page.getByRole('button', { name: 'Play E2E Tone Three' }).first().click();
   await page.waitForFunction(
-    () => (document.querySelector('audio')?.currentTime ?? 0) > 0.5,
+    () => (document.querySelector<HTMLAudioElement>('audio[data-active]')?.currentTime ?? 0) > 0.5,
     null,
     { timeout: 20_000 },
   );

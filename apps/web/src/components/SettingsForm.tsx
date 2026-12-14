@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { MIN_CACHE_BYTES, type Settings } from '@swarmplay/core';
+import { MAX_CROSSFADE_S, MIN_CACHE_BYTES, type Settings } from '@swarmplay/core';
 import { getServices } from '@/lib/p2p/services';
 import { wipeLibraryData } from '@/lib/p2p/wipe';
 import { resetTaste, useTastePrefs } from '@/lib/taste/prefs';
@@ -164,6 +164,41 @@ export function SettingsForm() {
           address. Only songs from this catalog are ever shared. Turn sharing off above if you do
           not want that.
         </p>
+      </section>
+
+      <section className="glass space-y-3 rounded-[22px] p-5">
+        <h2 className="text-xl font-bold tracking-tight">Playback</h2>
+        <Toggle
+          checked={settings.predictivePrefetch}
+          onChange={(v) => void save({ predictivePrefetch: v })}
+          hint="Learns on this device which song you usually play next and loads its first seconds early, so it starts instantly. Only on Wi-Fi or other unmetered connections, never with data saver on."
+        >
+          Get the song I usually play next ready
+        </Toggle>
+        <Toggle
+          checked={settings.normalizeVolume}
+          onChange={(v) => void save({ normalizeVolume: v })}
+          hint="Turns loud songs down to a common level, using the loudness the publisher measured. Quiet songs are never boosted, and songs without a measurement play as they are."
+        >
+          Even out volume between songs
+        </Toggle>
+        <label className="block text-sm">
+          Crossfade between songs:{' '}
+          <strong>{settings.crossfadeS === 0 ? 'off' : `${settings.crossfadeS} s`}</strong>
+          <input
+            type="range"
+            className="accent-accent mt-2 w-full"
+            min={0}
+            max={MAX_CROSSFADE_S}
+            step={1}
+            value={settings.crossfadeS}
+            onChange={(e) => void save({ crossfadeS: Number(e.target.value) })}
+          />
+          <span className="text-muted mt-1 block text-xs">
+            The next song starts while this one fades out. Not used for repeat-one, at the end of
+            the queue, or when the sleep timer stops at the end of a song.
+          </span>
+        </label>
       </section>
 
       <section className="glass space-y-3 rounded-[22px] p-5">

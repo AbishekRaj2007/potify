@@ -60,7 +60,7 @@ export async function playTrack(page: Page, title: string): Promise<number> {
     .first()
     .click();
   await page.waitForFunction(
-    () => (document.querySelector('audio')?.currentTime ?? 0) > 0.5,
+    () => (document.querySelector<HTMLAudioElement>('audio[data-active]')?.currentTime ?? 0) > 0.5,
     null,
     { timeout: 30_000 },
   );

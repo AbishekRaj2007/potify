@@ -23,6 +23,8 @@ export interface SeedTrack {
   webSeedUrl: string | null;
   /** Mirrors of `webSeedUrl` serving the same bytes (docs/multi-source.md), at most 8, https for phones. */
   mirrors?: string[];
+  /** Integrated loudness in LUFS (BS.1770), measured with ffmpeg by catalog:build / the dashboard; signed. */
+  loudnessLufs?: number;
 }
 
 export interface SeedFile {

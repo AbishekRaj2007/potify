@@ -1,16 +1,22 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PlayerService, getPlayer, setPlayer } from '@/lib/player/player-service';
+import { usePlayer } from '@/lib/player/store';
 import { CatalogBootstrap } from './CatalogBootstrap';
 
-/** Owns the single <audio> element and the PlayerService. Mounted once in the root layout. */
+/**
+ * Owns the <audio> elements and the PlayerService. Mounted once in the root layout. There are two elements so a
+ * crossfade can play the next song under the current one; only one plays at any other time.
+ */
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLAudioElement>(null);
+  const ref2 = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     const audio = ref.current;
-    if (!audio) return;
-    const svc = new PlayerService(audio);
+    const audio2 = ref2.current;
+    if (!audio || !audio2) return;
+    const svc = new PlayerService(audio, audio2);
     setPlayer(svc);
 
     const onKey = (e: KeyboardEvent) => {
@@ -35,20 +41,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         case 'ArrowRight':
           e.preventDefault();
           if (e.shiftKey) p.next();
-          else p.seek(audio.currentTime + 5);
+          else p.seekBy(5);
           break;
         case 'ArrowLeft':
           e.preventDefault();
           if (e.shiftKey) p.prev();
-          else p.seek(audio.currentTime - 5);
+          else p.seekBy(-5);
           break;
         case 'ArrowUp':
           e.preventDefault();
-          p.setVolume(audio.volume + 0.05);
+          p.setVolume(usePlayer.getState().volume + 0.05);
           break;
         case 'ArrowDown':
           e.preventDefault();
-          p.setVolume(audio.volume - 0.05);
+          p.setVolume(usePlayer.getState().volume - 0.05);
           break;
         case 'm':
           p.toggleMute();
@@ -68,6 +74,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      svc.dispose();
       setPlayer(null);
     };
   }, []);
@@ -76,6 +83,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     <>
       {/* Music only: there is no spoken content to caption. */}
       <audio ref={ref} hidden />
+      <audio ref={ref2} hidden />
       <CatalogBootstrap />
       {children}
     </>

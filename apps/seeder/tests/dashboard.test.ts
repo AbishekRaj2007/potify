@@ -208,6 +208,19 @@ describe('addSong / blockSong', () => {
     await expect(addSong(ctx, meta, bytes)).rejects.toThrow(/already in the catalog/);
   });
 
+  it('records the measured loudness in seed.json when a measurer is available', async () => {
+    const { ctx } = setup();
+    const measured: string[] = [];
+    ctx.measureLoudness = async (file) => {
+      measured.push(file);
+      return -11.4;
+    };
+    await addSong(ctx, meta, m4a('loud song '.repeat(500)));
+    const seed = JSON.parse(readFileSync(ctx.seedJson, 'utf8'));
+    expect(measured).toHaveLength(1);
+    expect(seed.tracks[0].loudnessLufs).toBe(-11.4);
+  });
+
   it('refuses a file whose bytes are not the format its name claims, before storing anything', async () => {
     const { ctx, store } = setup();
     const wav = new Uint8Array(Buffer.from('RIFF\x24\0\0\0WAVEfmt ' + 'x'.repeat(200), 'latin1'));

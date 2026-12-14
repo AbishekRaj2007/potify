@@ -1,4 +1,4 @@
-import { formatMime, webSeedUrls, type CatalogTrack } from '@swarmplay/core';
+import { formatMime, loudnessFactor, webSeedUrls, type CatalogTrack } from '@swarmplay/core';
 
 /**
  * The song's hosted addresses the phone may use, primary first then mirrors (docs/multi-source.md). Only https:
@@ -21,6 +21,8 @@ export interface PlayerTrack {
   from: 'cache' | 'http' | 'peer';
   /** Other https sources to switch to if `url` fails while streaming (mirrors). */
   alternates?: string[];
+  /** Playback volume 0..1 that turns a loud song down to a common level (core `loudnessFactor`); 1 = as is. */
+  volume: number;
 }
 
 /**
@@ -41,6 +43,8 @@ export function toPlayerTrack(
     ...(t.album ? { album: t.album } : {}),
     ...(t.durationS > 0 ? { duration: t.durationS } : {}),
     contentType: formatMime(t.format),
+    // From the signed catalog's loudness; quiet or unmeasured songs play as they are, never boosted.
+    volume: loudnessFactor(t.loudnessLufs),
   };
   if (localPath) return { ...base, url: `file://${localPath}`, from: 'cache' };
   // Best source first for this phone (src/player/source-health.ts); the rest are the fallbacks, in that order.

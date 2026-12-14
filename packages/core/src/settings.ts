@@ -1,3 +1,4 @@
+import { MAX_CROSSFADE_S } from './crossfade';
 import type { Pool } from './types';
 
 const MB = 1024 * 1024;
@@ -15,6 +16,15 @@ export interface Settings {
   /** Max upload rate in bytes/second. */
   maxUploadBytesPerSec: number;
   evictionPolicy: 'lru' | 'scored';
+  /**
+   * Warm up the song this person usually plays next, learned on this device from their own plays
+   * (`predict/next-song.ts`). Only on unmetered, fast connections, and only the first pieces of the song.
+   */
+  predictivePrefetch: boolean;
+  /** Turn loud songs down to a common level, using the loudness signed into the catalog (`loudness.ts`). */
+  normalizeVolume: boolean;
+  /** Seconds the next song overlaps the end of the current one (0 = off, up to MAX_CROSSFADE_S). */
+  crossfadeS: number;
 }
 
 export const MIN_CACHE_BYTES = 100 * MB;
@@ -26,12 +36,17 @@ export const DEFAULT_SETTINGS: Settings = {
   monthlyUploadCapBytes: 5 * GB,
   maxUploadBytesPerSec: 1 * MB,
   evictionPolicy: 'scored',
+  predictivePrefetch: true,
+  normalizeVolume: true,
+  crossfadeS: 0,
 };
 
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
   typeof v === 'number' && Number.isFinite(v)
     ? Math.min(max, Math.max(min, Math.floor(v)))
     : fallback;
+
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
 /** Validate untrusted/persisted settings: unknown keys are dropped, bad values fall back to defaults. */
 export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTINGS): Settings {
@@ -58,6 +73,9 @@ export function parseSettings(raw: unknown, defaults: Settings = DEFAULT_SETTING
       r.evictionPolicy === 'lru' || r.evictionPolicy === 'scored'
         ? r.evictionPolicy
         : defaults.evictionPolicy,
+    predictivePrefetch: bool(r.predictivePrefetch, defaults.predictivePrefetch),
+    normalizeVolume: bool(r.normalizeVolume, defaults.normalizeVolume),
+    crossfadeS: num(r.crossfadeS, defaults.crossfadeS, 0, MAX_CROSSFADE_S),
   };
 }
 

@@ -48,9 +48,13 @@ test('two devices on one network share a song through the lobby; another network
 
   // Playing it fetches the audio from Alice's browser (there is no web seed at all).
   await bob.getByRole('button', { name: 'Play Nearby Tone' }).click();
-  await bob.waitForFunction(() => (document.querySelector('audio')?.currentTime ?? 0) > 0.5, null, {
-    timeout: 60_000,
-  });
+  await bob.waitForFunction(
+    () => (document.querySelector<HTMLAudioElement>('audio[data-active]')?.currentTime ?? 0) > 0.5,
+    null,
+    {
+      timeout: 60_000,
+    },
+  );
   await expect(nowPlaying(bob)).toContainText(/from (the swarm|a nearby peer)/);
   const report = await waitForReport(bob);
   expect(report.peers).toBeGreaterThan(0);

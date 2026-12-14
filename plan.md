@@ -396,7 +396,8 @@ AC
 
 ### Phase 9: Stretch (pick what is interesting)
 - Head/body split so the first ~10 s of popular tracks is cached widely
-- Predictive prefetch (Markov chain over next-track transitions), Wi-Fi only
+- [x] Predictive prefetch (Markov chain over next-track transitions), Wi-Fi only *(web; `docs/decisions.md` 0040, results in `docs/sim-results-prefetch.md`; Android needs a media cache first)*
+- [x] Even out volume (publisher-measured, signed BS.1770 loudness) and optional crossfade *(`docs/decisions.md` 0041)*
 - Erasure-coded shards (Reed-Solomon WASM; systematic code so playback does not need decoding)
 - libp2p transport and custom protocol
 - Contribution score and tit-for-tat priority
