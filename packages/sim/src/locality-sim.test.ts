@@ -11,7 +11,9 @@ const [before, , after] = LOCALITY_STRATEGIES.map((s) => runLocalitySim(cfg, s))
 
 describe('peer-locality simulation', () => {
   it('is reproducible from its seed', () => {
-    expect(runLocalitySim(cfg, LOCALITY_STRATEGIES[2] ?? LOCALITY_STRATEGIES[0]!)).toEqual(after);
+    const current = LOCALITY_STRATEGIES[2];
+    if (!current) throw new Error('three strategies expected');
+    expect(runLocalitySim(cfg, current)).toEqual(after);
   });
 
   it('without the policy nothing is let go', () => {
@@ -45,6 +47,7 @@ describe('peer-locality simulation', () => {
   });
 
   it('renders a markdown table', () => {
-    expect(localityTable([before!, after!]).split('\n')).toHaveLength(4);
+    if (!before || !after) throw new Error('two strategies expected');
+    expect(localityTable([before, after]).split('\n')).toHaveLength(4);
   });
 });
