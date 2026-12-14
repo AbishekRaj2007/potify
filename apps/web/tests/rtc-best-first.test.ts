@@ -37,4 +37,25 @@ describe('bestFirst (Nostr transport)', () => {
     expect(ranked.map((p) => p.id)).toEqual(['lan', 'near', 'far', 'gone', 'relayed']);
     expect(ranked[0]?.path).toBe('lan');
   });
+
+  it('a peer whose stats fail is asked after the measured direct peers, but before relayed ones', async () => {
+    const broken = {
+      getStats: async () => {
+        throw new Error('connection closed');
+      },
+    } as unknown as RTCPeerConnection;
+    const room = {
+      getPeers: () => ({
+        relayed: pc('relay', 'relay', 0.01),
+        broken,
+        near: pc('srflx', 'srflx', 0.05),
+      }),
+    };
+    const ranked = await bestFirst(room, ['relayed', 'broken', 'near']);
+    expect(ranked).toEqual([
+      { id: 'near', path: 'direct' },
+      { id: 'broken', path: 'unknown' },
+      { id: 'relayed', path: 'relay' },
+    ]);
+  });
 });
