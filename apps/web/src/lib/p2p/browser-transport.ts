@@ -171,7 +171,7 @@ export function createBrowserSwarmTransport(): Transport {
       const t = await acquire(track, signal);
       const sources = trackSources(t);
       // Prefer close, direct peers while this song downloads (core peer-locality.ts).
-      watchPeerLocality(
+      const locality = watchPeerLocality(
         t,
         signal,
         playbackSafeBps(track.sizeBytes, track.durationS),
@@ -185,6 +185,8 @@ export function createBrowserSwarmTransport(): Transport {
       });
       ready.catch(() => undefined);
       const completed = waitFor(t, 'done', signal).then(async () => {
+        // Record every peer's path before the bytes are counted (Stats "Peer connections").
+        await locality.measureNow();
         const file = t.files[0];
         if (!file) throw new Error('Empty torrent');
         return new Uint8Array(await file.arrayBuffer());

@@ -81,7 +81,7 @@ export function watchPeerLocality(
   neededBps: number,
   /** Told each measured connection's path, so its bytes can be counted by path (Stats). */
   onPath?: (wire: WtWire, path: PeerPath) => void,
-): void {
+): { measureNow: () => Promise<void> } {
   let busy = false;
   const timer = setInterval(() => {
     if (signal.aborted || t.destroyed || t.done) return clearInterval(timer);
@@ -90,16 +90,27 @@ export function watchPeerLocality(
     void check(t, neededBps, onPath).finally(() => (busy = false));
   }, CHECK_MS);
   signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+  return {
+    /**
+     * Measure every connection's path once more, without dropping anyone. Called when the download completes: a
+     * song that downloads in under 5 s would otherwise never have its peers measured. At most 1 s.
+     */
+    measureNow: () =>
+      Promise.race([
+        measure(t, onPath).then(() => undefined),
+        new Promise<void>((r) => setTimeout(r, 1000)),
+      ]).catch(() => undefined),
+  };
 }
 
-async function check(
+/** Each connected WebRTC peer's link and transfer numbers; each measured path goes to `onPath`. */
+async function measure(
   t: WtTorrent,
-  neededBps: number,
   onPath?: (wire: WtWire, path: PeerPath) => void,
-): Promise<void> {
+): Promise<PeerLink[]> {
   const peers = rtcPeers(t);
-  if (peers.length === 0) return;
-  const links: PeerLink[] = await Promise.all(
+  if (peers.length === 0) return [];
+  return Promise.all(
     peers.map(async (p) => {
       const l = await readLink(p.pc).catch(() => ({ path: 'unknown' as const, rttMs: null }));
       if (l.path !== 'unknown') onPath?.(p.wire, l.path);
@@ -111,6 +122,14 @@ async function check(
       };
     }),
   );
-  if (t.destroyed || t.done) return;
+}
+
+async function check(
+  t: WtTorrent,
+  neededBps: number,
+  onPath?: (wire: WtWire, path: PeerPath) => void,
+): Promise<void> {
+  const links = await measure(t, onPath);
+  if (links.length === 0 || t.destroyed || t.done) return;
   for (const id of peersToDrop(links, { ...LOCALITY_DEFAULTS, neededBps })) t.removePeer?.(id);
 }
