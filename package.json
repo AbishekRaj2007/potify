@@ -26,6 +26,8 @@
     "dashboard": "pnpm --filter @swarmplay/seeder dashboard",
     "studio": "pnpm --filter @swarmplay/seeder studio",
     "studio:login": "pnpm --filter @swarmplay/seeder studio-login",
+    "catalog:sync-gateway": "pnpm --filter @swarmplay/seeder sync-gateway",
+    "catalog:watch": "pnpm --filter @swarmplay/seeder watch-gateway",
     "catalog:publish": "pnpm catalog:build && pnpm catalog:sign",
     "relay": "pnpm --filter @swarmplay/seeder relay",
     "mobile:release": "pnpm --filter @swarmplay/mobile release"
