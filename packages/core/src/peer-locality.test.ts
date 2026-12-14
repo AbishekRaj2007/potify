@@ -137,6 +137,36 @@ describe('peersToDrop', () => {
       }),
     );
   });
+
+  it('property: under the cap, a peer is let go only if it is relayed and the close peers can feed playback', () => {
+    const paths: PeerPath[] = ['lan', 'direct', 'relay', 'unknown'];
+    const arb = fc.record({
+      links: fc.uniqueArray(
+        fc.record({
+          id: fc.string({ minLength: 1, maxLength: 6 }),
+          path: fc.constantFrom(...paths),
+          rttMs: fc.option(fc.integer({ min: 1, max: 1000 }), { nil: null }),
+          downloadBps: fc.integer({ min: 0, max: 100_000 }),
+          downloadedBytes: fc.integer({ min: 0, max: 10_000 }),
+        }),
+        { selector: (l) => l.id, maxLength: LOCALITY_DEFAULTS.maxPeers },
+      ),
+      neededBps: fc.integer({ min: 0, max: 300_000 }),
+    });
+    fc.assert(
+      fc.property(arb, ({ links, neededBps }) => {
+        const dropped = peersToDrop(links, { ...LOCALITY_DEFAULTS, neededBps });
+        const close = links.filter((l) => l.path === 'lan' || l.path === 'direct');
+        const closeBps = close.reduce((sum, l) => sum + l.downloadBps, 0);
+        const useful = close.filter((l) => l.downloadedBytes > 0).length;
+        for (const id of dropped) {
+          expect(links.find((l) => l.id === id)?.path).toBe('relay');
+          expect(closeBps).toBeGreaterThanOrEqual(neededBps);
+          expect(useful).toBeGreaterThanOrEqual(LOCALITY_DEFAULTS.minUseful);
+        }
+      }),
+    );
+  });
 });
 
 describe('summarizePeerPaths', () => {
