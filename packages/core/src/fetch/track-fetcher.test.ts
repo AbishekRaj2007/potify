@@ -123,6 +123,21 @@ describe('TrackFetcher', () => {
     expect((await h.done).ttfaMs).toBe(200);
   });
 
+  it('reports peer bytes by connection path when the transport measures it', async () => {
+    const t = await mkTrack();
+    const f = new TrackFetcher({
+      cache: noCache(),
+      swarm: transport(() => ({
+        ...session(GOOD, { peers: GOOD.length }),
+        peerPathBytes: () => ({ lan: 4, direct: GOOD.length - 4 }),
+      })),
+      isBlocked: () => false,
+      sha256: sha256Hex,
+    });
+    const r = await (await f.fetch(t)).done;
+    expect(r.peerPaths).toEqual({ lan: 4, direct: GOOD.length - 4 });
+  });
+
   it('falls back to HTTP web seed when the swarm cannot start', async () => {
     const t = await mkTrack();
     const f = new TrackFetcher({

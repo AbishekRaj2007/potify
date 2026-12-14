@@ -106,3 +106,50 @@ export function peersToDrop(
   }
   return links.filter((l) => drop.has(l.id)).map((l) => l.id);
 }
+
+/** Bytes received from other listeners, by connection path (Stats "Peer connections"). */
+export type BytesByPath = Partial<Record<PeerPath, number>>;
+
+/** Add `add` into `into` (mutates and returns `into`). */
+export function addBytesByPath(
+  into: BytesByPath,
+  add: Readonly<BytesByPath> | undefined,
+): BytesByPath {
+  for (const [path, n] of Object.entries(add ?? {}) as Array<[PeerPath, number]>)
+    if (n > 0) into[path] = (into[path] ?? 0) + n;
+  return into;
+}
+
+export interface PathShare {
+  path: PeerPath;
+  bytes: number;
+  /** Share of all peer bytes, 0-100. */
+  pct: number;
+}
+
+/**
+ * How the bytes from other listeners reached this device: same network, direct, or through the relay. Peer bytes
+ * without a recorded path (older log entries, the Nostr transport, connections that closed before they were
+ * measured) are kept as "unknown", so the shares always add up to the play log's peer bytes.
+ */
+export function summarizePeerPaths(
+  rows: readonly { sourceMix: { peers: number } | null; peerPaths?: BytesByPath | null }[],
+): PathShare[] {
+  const sum: Record<PeerPath, number> = { lan: 0, direct: 0, relay: 0, unknown: 0 };
+  for (const r of rows) {
+    if (!r.sourceMix) continue;
+    let credited = 0;
+    for (const path of ['lan', 'direct', 'relay'] as const) {
+      const n = Math.max(0, r.peerPaths?.[path] ?? 0);
+      sum[path] += n;
+      credited += n;
+    }
+    sum.unknown += Math.max(0, r.sourceMix.peers - credited);
+  }
+  const total = sum.lan + sum.direct + sum.relay + sum.unknown;
+  if (total === 0) return [];
+  return (Object.entries(sum) as Array<[PeerPath, number]>)
+    .filter(([, bytes]) => bytes > 0)
+    .map(([path, bytes]) => ({ path, bytes, pct: (bytes / total) * 100 }))
+    .sort((a, b) => b.bytes - a.bytes);
+}

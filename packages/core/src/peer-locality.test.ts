@@ -6,6 +6,8 @@ import {
   pathFromCandidates,
   peersToDrop,
   playbackSafeBps,
+  summarizePeerPaths,
+  addBytesByPath,
   type PeerLink,
   type PeerPath,
 } from './peer-locality';
@@ -134,5 +136,37 @@ describe('peersToDrop', () => {
           expect(drop.size).toBe(0);
       }),
     );
+  });
+});
+
+describe('summarizePeerPaths', () => {
+  it('splits peer bytes by path and keeps the unmeasured rest as unknown', () => {
+    const shares = summarizePeerPaths([
+      { sourceMix: { peers: 1000 }, peerPaths: { lan: 600, relay: 100 } },
+      { sourceMix: { peers: 500 } }, // an older entry, or the Nostr transport
+      { sourceMix: null },
+    ]);
+    expect(shares).toEqual(
+      [
+        { path: 'lan', bytes: 600, pct: 40 },
+        { path: 'unknown', bytes: 800, pct: (800 / 1500) * 100 },
+        { path: 'relay', bytes: 100, pct: (100 / 1500) * 100 },
+      ].sort((a, b) => b.bytes - a.bytes),
+    );
+    expect(shares.reduce((n, s) => n + s.pct, 0)).toBeCloseTo(100);
+  });
+
+  it('is empty with no peer bytes, and ignores negative or junk counts', () => {
+    expect(summarizePeerPaths([{ sourceMix: { peers: 0 } }])).toEqual([]);
+    expect(summarizePeerPaths([{ sourceMix: { peers: 10 }, peerPaths: { direct: -5 } }])).toEqual([
+      { path: 'unknown', bytes: 10, pct: 100 },
+    ]);
+  });
+
+  it('addBytesByPath adds positive counts only', () => {
+    expect(addBytesByPath({ lan: 1 }, { lan: 2, relay: 0, direct: 3 })).toEqual({
+      lan: 3,
+      direct: 3,
+    });
   });
 });

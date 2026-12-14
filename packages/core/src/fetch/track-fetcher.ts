@@ -6,6 +6,7 @@ import {
   SwarmplayError,
 } from '../result';
 import { webSeedUrls } from '../manifest';
+import { addBytesByPath, type BytesByPath } from '../peer-locality';
 import {
   addBytesByHost,
   emptyBytesBySource,
@@ -36,6 +37,8 @@ export interface TrackSession {
   bytes(): BytesBySource;
   /** Web-seed bytes split by host origin, when the transport can tell which host sent them. */
   webBytes?(): BytesByHost;
+  /** Peer bytes split by connection path (LAN / direct / relay), when the transport measures it. */
+  peerPathBytes?(): BytesByPath;
   /** Resolves with the whole file once downloaded (and rejects if the session fails). */
   readonly completed: Promise<Uint8Array>;
   /** Which web source served the `completed` bytes, when one URL did (HTTP only); lets a bad mirror be skipped. */
@@ -77,6 +80,8 @@ export interface FetchReport {
   sourceMix: BytesBySource;
   /** The `webseed` part of sourceMix split by host origin (primary vs mirrors); may sum to less if unknown. */
   webSources?: BytesByHost;
+  /** The `peers` part of sourceMix by connection path; may sum to less when a path was not measured. */
+  peerPaths?: BytesByPath;
   /** ms from fetch start to first audible output (call handle.markFirstAudio()), else to ready. */
   ttfaMs: number | null;
   verified: boolean;
@@ -291,12 +296,14 @@ export class TrackFetcher {
     let retries = 0;
     const mix = emptyBytesBySource();
     const webSources: BytesByHost = {};
+    const peerPaths: BytesByPath = {};
     const absorb = (s: TrackSession) => {
       const b = s.bytes();
       mix.peers += b.peers;
       mix.webseed += b.webseed;
       mix.cache += b.cache;
       addBytesByHost(webSources, s.webBytes?.());
+      addBytesByPath(peerPaths, s.peerPathBytes?.());
     };
     const timeoutMs = this.deps.completeTimeoutMs ?? 5 * 60_000;
     const badSources = new Set<string>();
@@ -314,6 +321,7 @@ export class TrackFetcher {
             infohash: track.infohash,
             sourceMix: mix,
             webSources,
+            ...(Object.keys(peerPaths).length ? { peerPaths } : {}),
             ttfaMs: Math.max(0, ttfaAt() - started()),
             verified: true,
             cached,
