@@ -553,3 +553,15 @@ Result: no extra stalls in any row, and **62-64% less relay traffic** for a 30 M
 **Stats.** "Peer connections" shows how bytes from other listeners arrived: same network, direct, through the relay, or not measured (older entries, connections that closed before the first 5 s check). Only connection types are recorded.
 
 **Limits.** The model is not a measurement: real uplinks, tracker behaviour and churn differ, and the tracker's announce interval is assumed: the model offers a dropped peer again after 60 s (`reofferS`). Most 30 MB songs finish in about 16 s, so this barely matters; a 5 s re-offer would add about 20% relay traffic. The rate guard uses instantaneous speeds sampled every 5 s.
+
+## 0046: Player polish: data-saving preload, failed preloads, last peer measurement
+
+**Preload lead when saving data.** Gapless and crossfade load the next song 15 s before the end. With data saver on, or a metered or cellular connection (Network Information API, core `isDataSaving`), the lead is 5 s, so stopping near the end downloads less for nothing. Slow connections keep the 15 s: they need more time, not less. The alternative, a per-connection estimate of how long the next song takes to start, needs a bandwidth estimate the browser does not reliably give; a fixed short lead is simple and errs toward a gap rather than wasted data.
+
+**A failed preload is not handed over.** The idle element can fail to decode the next song while nobody listens to its events. `Preroller.take` now refuses an element with `error` set, and the song loads the usual way (mirror fallover, a clear error message).
+
+**One last peer measurement.** Connection paths were read every 5 s, so a song that downloaded faster counted as "Not measured" in Stats. On completion the swarm transport measures once more (at most 1 s, nobody dropped). The two-browser E2E test now checks the bytes get a path (`lan` there).
+
+**Android "Even out volume".** The phone always applied the catalog loudness; it now has the web app's switch (Settings, Sound), stored on the phone, on by default.
+
+**Tested.** Unit tests for the player's transitions (preroll window, data saver, sleep timer, crossfade handover) and an E2E test that a 4 s crossfade overlaps both songs at partial levels.
