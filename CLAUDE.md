@@ -81,7 +81,7 @@ pnpm catalog:keygen         # once: the channel's Ed25519 signing key (private, 
 pnpm catalog:publish        # hash files, build .torrent files, sign the catalog
 pnpm catalog:sign           # re-sign only (e.g. after editing blocked.json)
 pnpm catalog:build          # hash files + build .torrent files only
-pnpm catalog:validate       # check every track has license + source (also runs in CI)
+pnpm catalog:validate       # check every track has license + source + valid loudness (also runs in CI); node tools/validate-seed.mjs <file> checks a draft
 pnpm catalog:push-butterdb  # upload songs + .torrent files to the shared ButterDB bucket, repoint the catalog, re-sign (docs/guide/cloud-storage.md)
 pnpm catalog:ls-butterdb    # list what is stored in the ButterDB bucket (read-only)
 pnpm dashboard              # local publisher dashboard on 127.0.0.1:3200 (songs, add, health, takedown)
