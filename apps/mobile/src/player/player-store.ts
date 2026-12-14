@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { MIN_COUNTED_PLAY_MS, recommend, type CatalogTrack } from '@swarmplay/core';
+import { useSound } from '../state/sound-store';
 import { useTaste } from '../state/taste-store';
 import { noteSourceFailed, rankHttps } from './source-health';
 import { buildQueue, type PlayerTrack } from './source';
@@ -70,7 +71,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
     ...fresh,
 
     playFrom(list, startId, localPathOf) {
-      const { queue, startIndex } = buildQueue(list, startId, localPathOf, (u) => rankHttps(u));
+      const { queue, startIndex } = buildQueue(
+        list,
+        startId,
+        localPathOf,
+        (u) => rankHttps(u),
+        useSound.getState().evenVolume,
+      );
       if (queue.length === 0) return false;
       leave();
       const byId = new Map(list.map((t) => [t.infohash, t]));
