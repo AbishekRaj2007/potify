@@ -5,6 +5,7 @@ import {
   compareLinks,
   pathFromCandidates,
   peersToDrop,
+  playbackSafeBps,
   type PeerLink,
   type PeerPath,
 } from './peer-locality';
@@ -52,13 +53,26 @@ describe('compareLinks', () => {
 });
 
 describe('peersToDrop', () => {
-  it('lets relayed peers go once two direct peers are delivering', () => {
+  it('lets relayed peers go once four direct peers are delivering', () => {
+    const direct = ['a', 'b', 'c', 'd'].map((id) =>
+      link(id, { downloadedBytes: 1000, downloadBps: 500 }),
+    );
+    const r = link('r', { path: 'relay', downloadedBytes: 1000, downloadBps: 100 });
+    expect(peersToDrop([...direct, r])).toEqual(['r']);
+    expect(peersToDrop([...direct.slice(0, 3), r])).toEqual([]); // a small swarm keeps its relay
+  });
+
+  it('keeps relayed peers until the close peers alone can feed playback', () => {
     const links = [
-      link('a', { downloadedBytes: 1000, downloadBps: 500 }),
-      link('b', { downloadedBytes: 1000, downloadBps: 400 }),
-      link('r', { path: 'relay', downloadedBytes: 1000, downloadBps: 100 }),
+      link('a', { downloadedBytes: 1000, downloadBps: 30_000 }),
+      link('b', { downloadedBytes: 1000, downloadBps: 30_000 }),
+      link('r', { path: 'relay', downloadedBytes: 1000, downloadBps: 20_000 }),
     ];
-    expect(peersToDrop(links)).toEqual(['r']);
+    const opts = { ...LOCALITY_DEFAULTS, keepFastest: 0, minUseful: 2 };
+    expect(peersToDrop(links, { ...opts, neededBps: 80_000 })).toEqual([]);
+    expect(peersToDrop(links, { ...opts, neededBps: 60_000 })).toEqual(['r']);
+    expect(playbackSafeBps(4_000_000, 200)).toBe(40_000);
+    expect(playbackSafeBps(4_000_000, 0)).toBe(0);
   });
 
   it('keeps relayed peers while they are needed', () => {
@@ -76,7 +90,7 @@ describe('peersToDrop', () => {
       link('b', { downloadedBytes: 1, downloadBps: 10 }),
       link('r', { path: 'relay', downloadedBytes: 1, downloadBps: 9000 }),
     ];
-    expect(peersToDrop(links)).toEqual([]);
+    expect(peersToDrop(links, { ...LOCALITY_DEFAULTS, minUseful: 2 })).toEqual([]);
     const many = Array.from({ length: 12 }, (_, i) => link(`l${i}`, { path: 'lan', rttMs: 300 }));
     expect(peersToDrop(many)).toEqual([]);
   });

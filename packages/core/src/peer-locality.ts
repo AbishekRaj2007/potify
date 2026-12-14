@@ -22,15 +22,34 @@ export interface PeerLink {
 }
 
 export interface LocalityOptions {
-  /** Drop relayed peers only while at least this many direct or LAN peers have sent us data. */
+  /**
+   * Drop relayed peers only while at least this many direct or LAN peers have sent us data. 4, not 2: in the
+   * simulator, a swarm of four or fewer that let a relay go stalled playback more often when a direct peer then left.
+   */
   minUseful: number;
   /** Peers kept per song; beyond this the worst-connected ones are let go, so queued peers get a slot. */
   maxPeers: number;
   /** The fastest peers right now are never dropped, whatever their path: playback needs the bytes. */
   keepFastest: number;
+  /**
+   * Bytes per second the direct and LAN peers must deliver TOGETHER before a relayed peer may go (the player passes
+   * twice the song's playback rate). 0 = no rate condition. Without it, a small swarm lost the relayed peer it still
+   * needed and playback stalled more often (docs/sim-results-locality.md).
+   */
+  neededBps: number;
 }
 
-export const LOCALITY_DEFAULTS: LocalityOptions = { minUseful: 2, maxPeers: 8, keepFastest: 2 };
+export const LOCALITY_DEFAULTS: LocalityOptions = {
+  minUseful: 4,
+  maxPeers: 8,
+  keepFastest: 2,
+  neededBps: 0,
+};
+
+/** The rate close peers must reach before relays go: twice what playback consumes. */
+export function playbackSafeBps(sizeBytes: number, durationS: number): number {
+  return sizeBytes > 0 && durationS > 0 ? (2 * sizeBytes) / durationS : 0;
+}
 
 /** The path of a connection from its ICE candidate types (`host`, `srflx`, `prflx`, `relay`). */
 export function pathFromCandidates(local?: string, remote?: string): PeerPath {
@@ -56,7 +75,8 @@ export function compareLinks(a: PeerLink, b: PeerLink): number {
 
 /**
  * The peers to disconnect now. Never a LAN peer, never one of the `keepFastest` fastest. Relayed peers go once
- * `minUseful` direct or LAN peers are delivering; then, above `maxPeers`, the worst-connected peers go.
+ * `minUseful` direct or LAN peers are delivering at `neededBps` together; then, above `maxPeers`, the
+ * worst-connected peers go.
  */
 export function peersToDrop(
   links: readonly PeerLink[],
@@ -70,12 +90,12 @@ export function peersToDrop(
       .map((l) => l.id),
   );
   const isProtected = (l: PeerLink) => l.path === 'lan' || fastest.has(l.id);
-  const useful = links.filter(
-    (l) => (l.path === 'lan' || l.path === 'direct') && l.downloadedBytes > 0,
-  ).length;
+  const close = links.filter((l) => l.path === 'lan' || l.path === 'direct');
+  const useful = close.filter((l) => l.downloadedBytes > 0).length;
+  const closeBps = close.reduce((sum, l) => sum + l.downloadBps, 0);
 
   const drop = new Set<string>();
-  if (useful >= opts.minUseful)
+  if (useful >= opts.minUseful && closeBps >= opts.neededBps)
     for (const l of links) if (l.path === 'relay' && !isProtected(l)) drop.add(l.id);
 
   const kept = links.filter((l) => !drop.has(l.id));
