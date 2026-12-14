@@ -5,6 +5,11 @@ on:
     branches: [master]
   pull_request:
 
+# A new push to the same branch or pull request makes the older run pointless: cancel it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-latest
