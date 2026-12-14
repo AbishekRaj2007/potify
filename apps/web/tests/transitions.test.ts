@@ -107,6 +107,21 @@ describe('Transitions: preroll', () => {
     expect(t.preroll.trackId).toBe('b');
   });
 
+  it('with data saver on, waits for the last 5 s', async () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } });
+    try {
+      const { t, active, idle } = setup();
+      active.currentTime = 190; // 10 s left: too early when saving data
+      t.tick();
+      expect(t.preroll.trackId).toBeNull();
+      active.currentTime = 196;
+      t.tick();
+      await vi.waitFor(() => expect(idle.src).toBe('blob:b'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does nothing when gapless and crossfade are off, or the song is paused', () => {
     settings = { ...settings, gapless: false };
     const a = setup();

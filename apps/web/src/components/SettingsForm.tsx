@@ -185,7 +185,7 @@ export function SettingsForm() {
         <Toggle
           checked={settings.gapless}
           onChange={(v) => void save({ gapless: v })}
-          hint="Loads the next song in the last 15 seconds of this one, so it starts the moment this one ends. If you stop listening right then, that song was downloaded (and kept in your cache) without being played."
+          hint="Loads the next song in the last 15 seconds of this one (5 seconds with data saver or on mobile data), so it starts the moment this one ends. If you stop listening right then, that song was downloaded (and kept in your cache) without being played."
         >
           No gap between songs
         </Toggle>

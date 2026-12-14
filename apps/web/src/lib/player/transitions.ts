@@ -1,9 +1,16 @@
 'use client';
-import { queue as q, shouldPreroll, shouldStartCrossfade, stopsAtTrackEnd } from '@swarmplay/core';
+import {
+  isDataSaving,
+  queue as q,
+  shouldPreroll,
+  shouldStartCrossfade,
+  stopsAtTrackEnd,
+} from '@swarmplay/core';
 import { useSettings } from '../p2p/settings-store';
 import { CrossfadeController } from './crossfade-controller';
 import type { DeckSet } from './deck-set';
 import type { NowPlaying } from './now-playing';
+import { readNetwork } from './predictive-prefetch';
 import { Preroller } from './preroll';
 import { usePlayer } from './store';
 
@@ -70,6 +77,7 @@ export class Transitions {
       currentId: q.currentId(s.queue),
       nextId: q.peekNext(s.queue),
       sleepStopsAtEnd: stopsAtTrackEnd(s.sleep),
+      dataSaving: isDataSaving(readNetwork()),
     };
   }
 
