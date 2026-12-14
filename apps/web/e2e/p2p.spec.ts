@@ -32,4 +32,6 @@ test('browser B downloads a song from browser A (no seeder, web seed blocked for
   expect(report.peers).toBeGreaterThan(0);
   expect(report.webseed).toBe(0);
   expect(report.cached).toBe('cached');
+  // The connection to A was measured, so the Stats page can say how those bytes arrived.
+  expect(report.paths).toMatch(/^(lan|direct|relay):\d+/);
 });

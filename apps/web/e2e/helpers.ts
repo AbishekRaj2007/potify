@@ -128,6 +128,8 @@ export interface PlayReport {
   peers: number;
   webseed: number;
   cached: string;
+  /** Peer bytes by connection path, e.g. `lan:65536`; `-` when none was measured. */
+  paths: string;
 }
 
 /** Wait for the debug panel's per-play telemetry to show a finished download, and parse it. */
@@ -155,5 +157,6 @@ export async function waitForReport(page: Page, timeout = 60_000): Promise<PlayR
     peers: num('peers'),
     webseed: num('webseed'),
     cached: /cached=(\w+)/.exec(t)?.[1] ?? '',
+    paths: /paths=(\S+)/.exec(t)?.[1] ?? '-',
   };
 }
