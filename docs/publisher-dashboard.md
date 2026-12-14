@@ -18,12 +18,12 @@ keys (see `docs/cloud-storage-butterdb.md`).
 
 ## 2. Screens
 
-| Screen   | Shows / does                                                                                                                                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Songs    | Every song in the bucket joined with `catalog/seed.json`: title, artist, size, license, hash, and a state (`published`, `uploaded, not in catalog`, `in catalog, not uploaded`). Play button streams from the public address. |
-| Add song | Choose a file, fill title, artist, license, license link, source link (all required). Uploads to ButterDB, updates `seed.json`, re-signs the catalog. Same checks as `catalog:push-butterdb`.                                 |
-| Health   | ButterDB reachable (local and public), tunnel up, CORS check, storage used, count of songs, last catalog `seq` and signing time.                                                                                              |
-| Takedown | Block a song (adds its `sha256` to `catalog/blocked.json`, re-signs), with an optional "also delete from bucket" step that asks for confirmation.                                                                             |
+| Screen   | Shows / does                                                                                                                                                                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Songs    | Every song in the bucket joined with `catalog/seed.json`: title, artist, size, license, hash, measured loudness (or "not measured": players cannot even out that song's volume), and a state (`published`, `uploaded, not in catalog`, `in catalog, not uploaded`). Play button streams from the public address. |
+| Add song | Choose a file, fill title, artist, license, license link, source link (all required). Uploads to ButterDB, updates `seed.json`, re-signs the catalog. Same checks as `catalog:push-butterdb`.                                                                                                                    |
+| Health   | ButterDB reachable (local and public), tunnel up, CORS check, storage used, count of songs, last catalog `seq` and signing time.                                                                                                                                                                                 |
+| Takedown | Block a song (adds its `sha256` to `catalog/blocked.json`, re-signs), with an optional "also delete from bucket" step that asks for confirmation.                                                                                                                                                                |
 
 ## 3. How it works
 
