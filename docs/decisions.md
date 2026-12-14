@@ -534,3 +534,22 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 - never a LAN peer, never one of the 2 fastest right now.
 
 **Trade-offs.** It reads WebTorrent's private peer list (like the web-seed attribution in 0038); if an upgrade renames it, nothing is dropped, so the failure mode is "as before". No addresses are kept or logged, only candidate types and timings. Only the WebTorrent swarm path uses it; the Nostr WebRTC transport and the simulator do not model it yet, so there is no measured gain to report.
+
+## 0045: Locality-aware peers, measured and tuned
+
+**Context.** 0044 shipped the policy without a measurement. This adds one, a fix it showed was needed, and a way for listeners to see the effect.
+
+**Simulator** (`pnpm sim -- --scenario peer-locality`, `docs/sim-results-locality.md`). One song downloaded from a modelled swarm: peers discovered over 20 s, each sending one downloader 20-250 KB/s (direct) or 1-4 MB/s (same network), relayed peers held to coturn's 64 KB/s, peers leaving at random, 10 connection slots. The policy is the real core `peersToDrop`. A download "stalls" if playback (started at 5% downloaded) catches up with it.
+
+**What it showed.** The first version (drop relays once 2 direct peers deliver) cut relay traffic, but in a tiny swarm it dropped a relay that was still needed: for a 30 MB song with 4 peers, stalls went from 1.3% to 4%. Two changes:
+
+- relays go only once **4** direct or LAN peers have delivered (`minUseful` 2 → 4);
+- and only if those peers together send **twice the playback rate** (`neededBps`, from the song's size and length).
+
+Result: no extra stalls in any row, and **64% less relay traffic** for a 30 MB song with 8 or 20 peers (smaller cuts for 5 MB songs, none with 4 peers, where every peer is kept).
+
+**Nostr transport.** It downloads a whole song from one peer and took peers in arrival order. It now waits 400 ms after the first peer appears and asks the best-connected one first (the same `compareLinks` order: same network, direct, lowest round-trip time, relayed last). Uses trystero's public `room.getPeers()`.
+
+**Stats.** "Peer connections" shows how bytes from other listeners arrived: same network, direct, through the relay, or not measured (older entries, connections that closed before the first 5 s check). Only connection types are recorded.
+
+**Limits.** The model is not a measurement: real uplinks, tracker behaviour and churn differ, and a dropped peer can be offered again by the tracker (the model never re-adds it). The rate guard uses instantaneous speeds sampled every 5 s.

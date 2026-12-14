@@ -375,7 +375,7 @@ Tasks
 - [x] Policy: target replicas per track (popularity-weighted, e.g. 3 to 10); for under-replicated tracks, send "please fetch X" to online users with free **donated** space
 - [x] Prefer donors whose online hours differ from the owner's
 - [x] Mailbox eviction rule uses real `seeding` replica counts
-- [x] Locality-aware peer preference (same LAN / low RTT) where WebRTC stats allow *(web swarm downloads: relayed and far peers are let go once close ones deliver, `docs/decisions.md` 0044; WebTorrent still picks pieces by speed. Not yet in the Nostr transport or the simulator)*
+- [x] Locality-aware peer preference (same LAN / low RTT) where WebRTC stats allow *(web: swarm downloads let relayed and far peers go once close ones feed playback; the Nostr transport asks the best-connected peer first; Stats shows bytes by path; `docs/decisions.md` 0044-0045, results in `docs/sim-results-locality.md`)*
 
 AC
 - In the simulator, killing the original uploader keeps availability >= 99% for tracks with target replicas met.
