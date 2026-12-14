@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { PREROLL_LEAD_S, prerollLeadS, shouldPreroll, type PrerollInput } from './gapless';
+import {
+  PREROLL_LEAD_S,
+  PREROLL_LEAD_SAVING_S,
+  isDataSaving,
+  prerollLeadS,
+  shouldPreroll,
+  type PrerollInput,
+} from './gapless';
 import { MAX_CROSSFADE_S, shouldStartCrossfade } from './crossfade';
 
 const base: PrerollInput = {
@@ -41,6 +48,23 @@ describe('shouldPreroll', () => {
     expect(shouldPreroll({ ...base, durationS: Number.NaN })).toBe(false);
     expect(shouldPreroll({ ...base, durationS: Infinity })).toBe(false);
     expect(shouldPreroll({ ...base, currentTimeS: 200 })).toBe(false);
+  });
+
+  it('waits for the last 5 s when the connection saves data', () => {
+    const at = 200 - PREROLL_LEAD_SAVING_S - 1;
+    expect(shouldPreroll({ ...base, currentTimeS: at })).toBe(true);
+    expect(shouldPreroll({ ...base, currentTimeS: at, dataSaving: true })).toBe(false);
+    expect(shouldPreroll({ ...base, currentTimeS: 197, dataSaving: true })).toBe(true);
+    expect(prerollLeadS(6, true)).toBe(PREROLL_LEAD_SAVING_S + 6);
+  });
+
+  it('data saver, metered and cellular save data; slow or unknown connections do not', () => {
+    expect(isDataSaving({ saveData: true })).toBe(true);
+    expect(isDataSaving({ metered: true })).toBe(true);
+    expect(isDataSaving({ type: 'cellular' })).toBe(true);
+    expect(isDataSaving({ type: 'wifi' })).toBe(false);
+    expect(isDataSaving(undefined)).toBe(false);
+    expect(isDataSaving(null)).toBe(false);
   });
 
   it('the lead is clamped to the longest crossfade', () => {
