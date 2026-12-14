@@ -15,7 +15,7 @@ import { Rng } from './rng';
  *
  * The policy is the REAL core function; the swarm is modelled. Peers are discovered in random order and the
  * downloader holds a limited number of connections; the rest wait in a queue (as in WebTorrent). A peer let go
- * does not come back during that download (in the browser the tracker may offer it again; it is dropped again). Each second a
+ * is offered again by the tracker `reofferS` later (its next announce) and may be dropped again. Each second a
  * connected peer sends min(its upload, what its round-trip time allows with a fixed request window); a relayed peer
  * is also held to the coturn per-allocation cap (deploy/coturn/turnserver.conf). Peers leave at random.
  */
@@ -46,6 +46,11 @@ export interface LocalitySimConfig {
   maxSeconds: number;
   /** Peers are discovered at random times over this many seconds. */
   discoveryS: number;
+  /**
+   * Seconds until a peer that was let go is offered again (the tracker's next announce; an assumption, trackers set
+   * their own interval). 0 = never offered again.
+   */
+  reofferS: number;
 }
 
 export interface LocalityStrategy {
@@ -102,6 +107,7 @@ export function peerLocalityConfig(opts: {
     checkEveryS: 5,
     maxSeconds: 900,
     discoveryS: 20,
+    reofferS: 60,
     ...opts.overrides,
   };
 }
@@ -151,6 +157,8 @@ export function runLocalitySim(cfg: LocalitySimConfig, s: LocalityStrategy): Loc
     const queue: SimPeer[] = [];
     const leaveRolls = Array.from({ length: cfg.maxSeconds * cfg.peers }, () => rng.next());
     const connected: SimPeer[] = [];
+    /** Peers let go, and the second the tracker offers them again. */
+    const comeBack: Array<{ p: SimPeer; at: number }> = [];
     const got = new Map<string, number>();
     let have = 0;
     let t = 0;
@@ -163,6 +171,13 @@ export function runLocalitySim(cfg: LocalitySimConfig, s: LocalityStrategy): Loc
         stalled = true;
       // Newly discovered peers join the queue in the order the tracker reports them.
       for (const p of swarm) if (p.knownAt <= t && p.knownAt > t - 1) queue.push(p);
+      for (let i = comeBack.length - 1; i >= 0; i--) {
+        const c = comeBack[i];
+        if (c && c.at <= t) {
+          comeBack.splice(i, 1);
+          if (!c.p.gone) queue.push(c.p);
+        }
+      }
       while (connected.length < cfg.slots && queue.length) connected.push(queue.shift() as SimPeer);
       const rates = new Map<string, number>();
       for (const p of connected) {
@@ -192,7 +207,10 @@ export function runLocalitySim(cfg: LocalitySimConfig, s: LocalityStrategy): Loc
         drops += drop.size;
         for (let i = connected.length - 1; i >= 0; i--) {
           const p = connected[i];
-          if (p && drop.has(p.id)) connected.splice(i, 1);
+          if (p && drop.has(p.id)) {
+            connected.splice(i, 1);
+            if (cfg.reofferS > 0) comeBack.push({ p, at: t + cfg.reofferS });
+          }
         }
       }
     }

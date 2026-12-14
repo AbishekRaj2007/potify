@@ -50,4 +50,21 @@ describe('peer-locality simulation', () => {
     if (!before || !after) throw new Error('two strategies expected');
     expect(localityTable([before, after]).split('\n')).toHaveLength(4);
   });
+
+  it('peers the tracker offers again soon are let go again; the relay saving holds', () => {
+    const [none, , policy] = LOCALITY_STRATEGIES;
+    if (!none || !policy) throw new Error('strategies expected');
+    // A long song, so dropped peers have time to come back before it is done.
+    const big = peerLocalityConfig({
+      seed: 7,
+      downloads: 60,
+      overrides: { songBytes: 30 * 1024 * 1024 },
+    });
+    const never = runLocalitySim({ ...big, reofferS: 0 }, policy);
+    const fast = runLocalitySim({ ...big, reofferS: 5 }, policy);
+    const usual = runLocalitySim(big, policy); // 60 s: most songs are done by then
+    expect(fast.dropsPerDownload).toBeGreaterThan(never.dropsPerDownload);
+    expect(fast.relayKbPerDownload).toBeLessThan(runLocalitySim(big, none).relayKbPerDownload);
+    expect(Math.abs(usual.relayKbPerDownload - never.relayKbPerDownload)).toBeLessThan(20);
+  });
 });
