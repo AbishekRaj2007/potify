@@ -1,10 +1,11 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SlidersIcon } from '../components/icons';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { Button, PageHeader, Section } from '../components/ui';
 import { BUILTIN_CHANNEL, SITE_URL } from '../config';
 import { useCatalog } from '../state/catalog-store';
 import { CAP_CHOICES, useOffline } from '../state/offline-store';
+import { useSound } from '../state/sound-store';
 import { useTaste } from '../state/taste-store';
 import { useToast } from '../state/toast-store';
 import { APP_VERSION } from '../state/update-store';
@@ -17,6 +18,7 @@ export function SettingsScreen() {
   const { channelName, from, tracks } = useCatalog();
   const plays = useTaste((t) => t.plays.length);
   const toast = useToast((st) => st.show);
+  const { evenVolume, setEvenVolume } = useSound();
 
   return (
     <ScrollView contentContainerStyle={s.content}>
@@ -51,6 +53,22 @@ export function SettingsScreen() {
             );
           })}
         </View>
+      </Section>
+
+      <Section title="Sound">
+        <View style={s.row}>
+          <Text style={[type.body, s.rowLabel]}>Even out volume</Text>
+          <Switch
+            value={evenVolume}
+            onValueChange={(on) => void setEvenVolume(on)}
+            trackColor={{ true: colors.accent, false: colors.surface3 }}
+            accessibilityLabel="Even out volume"
+          />
+        </View>
+        <Text style={type.small}>
+          Turns loud songs down to the level of the others, using the loudness the publisher
+          measured. Quiet songs are never boosted. Applies from the next song you start.
+        </Text>
       </Section>
 
       <Section title="Recommendations">
@@ -131,4 +149,6 @@ const s = StyleSheet.create({
   chipTextOn: { color: '#fff' },
   mono: { color: colors.muted, fontSize: 12, fontFamily: 'monospace' },
   para: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowLabel: { flex: 1 },
 });
