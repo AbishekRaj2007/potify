@@ -40,3 +40,4 @@ export * from './shards';
 export * from './public-limits';
 export * from './public-swarm';
 export * from './s3';
+export * from './gateway';
