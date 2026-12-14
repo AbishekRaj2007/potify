@@ -4,18 +4,23 @@ import {
   RTC_MAX_FILE_BYTES,
   RtcWire,
   SwarmplayError,
+  compareLinks,
   emptyBytesBySource,
   formatMime,
   songRoomId,
+  type BytesByPath,
   type BytesBySource,
   type CatalogTrack,
   type JoinedRoom,
   type LobbyNode,
+  type PeerLink,
+  type PeerPath,
   type TrackSession,
   type Transport,
 } from '@swarmplay/core';
 import type { Room } from 'trystero/nostr';
 import { publicEnv } from '../env';
+import { readLink } from './peer-locality';
 
 /**
  * Peers without BitTorrent: devices meet through Nostr relays (wss:// on 443, which firewalls that block
@@ -58,16 +63,51 @@ const toBytes = async (v: unknown): Promise<Uint8Array> => {
   throw new SwarmplayError('rtc', 'A peer sent something that is not a file.');
 };
 
-/** Hands out peers as they join the room, so we can try the next one if the first can't help. */
+/** After the first peer turns up, wait this long for others, so a closer one can be asked first. */
+const GATHER_MS = 400;
+
+interface RankedPeer {
+  id: string;
+  path: PeerPath;
+}
+
+/**
+ * `ids` best-connected first (core `compareLinks`: same network, direct, then lowest round-trip time; relayed last),
+ * read from each peer's RTCPeerConnection stats. Peers that cannot be measured keep their place after the rest.
+ */
+export async function bestFirst(
+  room: Pick<Room, 'getPeers'>,
+  ids: string[],
+): Promise<RankedPeer[]> {
+  const pcs = room.getPeers();
+  const links: PeerLink[] = await Promise.all(
+    ids.map(async (id) => {
+      const pc = pcs[id];
+      const l = pc
+        ? await readLink(pc).catch(() => ({ path: 'unknown' as const, rttMs: null }))
+        : { path: 'unknown' as const, rttMs: null };
+      return { id, ...l, downloadBps: 0, downloadedBytes: 0 };
+    }),
+  );
+  return links.sort(compareLinks).map(({ id, path }) => ({ id, path }));
+}
+
+/** Hands out peers as they join the room, best-connected first, so we can try the next one if one can't help. */
 function peerQueue(room: Room) {
   const waiting: Array<(id: string) => void> = [];
   const ready: string[] = [];
+  let gathered = false;
   room.onPeerJoin = (id) => {
     const w = waiting.shift();
     if (w) w(id);
     else ready.push(id);
   };
-  return (timeoutMs: number, signal: AbortSignal) =>
+  const sleep = (ms: number, signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, ms);
+      signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
+    });
+  const arrival = (timeoutMs: number, signal: AbortSignal) =>
     new Promise<string | null>((resolve) => {
       const first = ready.shift();
       if (first) return resolve(first);
@@ -85,6 +125,19 @@ function peerQueue(room: Room) {
       signal.addEventListener('abort', onAbort, { once: true });
       waiting.push(done as (id: string) => void);
     });
+  return async (timeoutMs: number, signal: AbortSignal): Promise<RankedPeer | null> => {
+    const first = await arrival(timeoutMs, signal);
+    if (!first) return null;
+    ready.unshift(first);
+    if (!gathered) {
+      gathered = true;
+      await sleep(GATHER_MS, signal);
+    }
+    const ranked = await bestFirst(room, ready.splice(0));
+    const best = ranked.shift() ?? null;
+    ready.push(...ranked.map((p) => p.id));
+    return best;
+  };
 }
 
 /** Core `Transport`: find a peer holding the song and download the whole file from it. */
@@ -105,17 +158,21 @@ export function createRtcTransport(): Transport {
         const action = room.makeAction<string, ArrayBuffer>(FILE, { kind: 'request' });
         const nextPeer = peerQueue(room);
         let data: Uint8Array | null = null;
+        let from: PeerPath = 'unknown';
         for (let wait = DISCOVERY_MS; !data; wait = 1500) {
           const peer = await nextPeer(wait, signal);
           if (!peer) break; // nobody (else) turned up in time
           try {
             const raw = await action.request(track.infohash, {
-              target: peer,
+              target: peer.id,
               timeoutMs: REQUEST_TIMEOUT_MS,
               signal,
             });
             const bytes = await toBytes(raw);
-            if (bytes.length > 0 && bytes.length <= RTC_MAX_FILE_BYTES) data = bytes;
+            if (bytes.length > 0 && bytes.length <= RTC_MAX_FILE_BYTES) {
+              data = bytes;
+              from = peer.path;
+            }
           } catch {
             // that peer can't serve it (it may only be downloading too): try the next one
           }
@@ -129,11 +186,13 @@ export function createRtcTransport(): Transport {
           }),
         );
         const mix: BytesBySource = { ...emptyBytesBySource(), peers: bytes.length };
+        const paths: BytesByPath = from === 'unknown' ? {} : { [from]: bytes.length };
         return {
           src: url,
           ready: Promise.resolve(),
           completed: Promise.resolve(bytes),
           bytes: () => mix,
+          peerPathBytes: () => paths,
           destroy,
         };
       } catch (e) {
