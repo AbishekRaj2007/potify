@@ -541,15 +541,15 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 
 **Simulator** (`pnpm sim -- --scenario peer-locality`, `docs/sim-results-locality.md`). One song downloaded from a modelled swarm: peers discovered over 20 s, each sending one downloader 20-250 KB/s (direct) or 1-4 MB/s (same network), relayed peers held to coturn's 64 KB/s, peers leaving at random, 10 connection slots. The policy is the real core `peersToDrop`. A download "stalls" if playback (started at 5% downloaded) catches up with it.
 
-**What it showed.** The first version (drop relays once 2 direct peers deliver) cut relay traffic, but in a tiny swarm it dropped a relay that was still needed: for a 30 MB song with 4 peers, stalls went from 1.3% to 4%. Two changes:
+**What it showed.** The first version (drop relays once 2 direct peers deliver) cut relay traffic, but in a tiny swarm it dropped a relay that was still needed: for a 30 MB song with 4 peers, stalls went from 1.3% to 4% (1.8% once dropped peers can come back, below). Two changes:
 
 - relays go only once **4** direct or LAN peers have delivered (`minUseful` 2 → 4);
 - and only if those peers together send **twice the playback rate** (`neededBps`, from the song's size and length).
 
-Result: no extra stalls in any row, and **64% less relay traffic** for a 30 MB song with 8 or 20 peers (smaller cuts for 5 MB songs, none with 4 peers, where every peer is kept).
+Result: no extra stalls in any row, and **62-64% less relay traffic** for a 30 MB song with 8 or 20 peers (smaller cuts for 5 MB songs, none with 4 peers, where every peer is kept).
 
 **Nostr transport.** It downloads a whole song from one peer and took peers in arrival order. It now waits 400 ms after the first peer appears and asks the best-connected one first (the same `compareLinks` order: same network, direct, lowest round-trip time, relayed last). Uses trystero's public `room.getPeers()`.
 
 **Stats.** "Peer connections" shows how bytes from other listeners arrived: same network, direct, through the relay, or not measured (older entries, connections that closed before the first 5 s check). Only connection types are recorded.
 
-**Limits.** The model is not a measurement: real uplinks, tracker behaviour and churn differ, and a dropped peer can be offered again by the tracker (the model never re-adds it). The rate guard uses instantaneous speeds sampled every 5 s.
+**Limits.** The model is not a measurement: real uplinks, tracker behaviour and churn differ, and the tracker's announce interval is assumed: the model offers a dropped peer again after 60 s (`reofferS`). Most 30 MB songs finish in about 16 s, so this barely matters; a 5 s re-offer would add about 20% relay traffic. The rate guard uses instantaneous speeds sampled every 5 s.
