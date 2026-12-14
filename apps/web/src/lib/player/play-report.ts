@@ -36,6 +36,7 @@ export async function reportPlay(
     album: track.album,
     sourceMix: report?.sourceMix ?? { cache: 0, peers: 0, webseed: 0 },
     ...(report?.webSources ? { webSources: report.webSources } : {}),
+    ...(report?.peerPaths ? { peerPaths: report.peerPaths } : {}),
     ttfaMs: quality.ttfaMs,
     rebuffers: quality.rebuffers,
   });

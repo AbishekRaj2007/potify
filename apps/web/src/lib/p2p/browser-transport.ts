@@ -1,7 +1,10 @@
 'use client';
 import {
+  addBytesByPath,
   emptyBytesBySource,
   playbackSafeBps,
+  type BytesByPath,
+  type PeerPath,
   sourceKey,
   type BytesByHost,
   type BytesBySource,
@@ -55,8 +58,20 @@ function webSeedHost(t: WtTorrent, wire: WtWire): string {
  * Splits a torrent's received bytes into peers vs web seed (and web seed by host: primary vs each mirror),
  * surviving wires that close mid-download.
  */
-function trackSources(t: WtTorrent): { bytes: () => BytesBySource; webBytes: () => BytesByHost } {
+function trackSources(t: WtTorrent): {
+  bytes: () => BytesBySource;
+  webBytes: () => BytesByHost;
+  peerPathBytes: () => BytesByPath;
+  notePath: (w: WtWire, path: PeerPath) => void;
+} {
   const closed = { peers: 0, webseed: 0 };
+  // Peer connections by path, as the locality check measures them (peer-locality.ts); unmeasured ones are left out.
+  const paths = new WeakMap<WtWire, PeerPath>();
+  const closedPaths: BytesByPath = {};
+  const pathBytes = (w: WtWire): BytesByPath => {
+    const p = paths.get(w);
+    return p ? { [p]: w.downloaded } : {};
+  };
   const closedHosts: BytesByHost = {};
   // Resolve each web seed's host when it attaches: by the time it closes, WebTorrent may have dropped the peer.
   const hosts = new WeakMap<WtWire, string>();
@@ -67,7 +82,10 @@ function trackSources(t: WtTorrent): { bytes: () => BytesBySource; webBytes: () 
       if (w.type === 'webSeed') {
         closed.webseed += w.downloaded;
         closedHosts[hostOf(w)] = (closedHosts[hostOf(w)] ?? 0) + w.downloaded;
-      } else closed.peers += w.downloaded;
+      } else {
+        closed.peers += w.downloaded;
+        addBytesByPath(closedPaths, pathBytes(w));
+      }
     });
   };
   t.wires.forEach(attach);
@@ -82,6 +100,12 @@ function trackSources(t: WtTorrent): { bytes: () => BytesBySource; webBytes: () 
       }
       return { ...emptyBytesBySource(), peers, webseed };
     },
+    peerPathBytes: () => {
+      const out: BytesByPath = { ...closedPaths };
+      for (const w of t.wires) if (w.type !== 'webSeed') addBytesByPath(out, pathBytes(w));
+      return out;
+    },
+    notePath: (w, path) => paths.set(w, path),
     webBytes: () => {
       const out: BytesByHost = { ...closedHosts };
       for (const w of t.wires)
@@ -147,7 +171,12 @@ export function createBrowserSwarmTransport(): Transport {
       const t = await acquire(track, signal);
       const sources = trackSources(t);
       // Prefer close, direct peers while this song downloads (core peer-locality.ts).
-      watchPeerLocality(t, signal, playbackSafeBps(track.sizeBytes, track.durationS));
+      watchPeerLocality(
+        t,
+        signal,
+        playbackSafeBps(track.sizeBytes, track.durationS),
+        sources.notePath,
+      );
       const ready = waitFor(t, 'ready', signal).then(() => {
         // Make sure the whole file is wanted (a prefetched torrent only wanted its head), and that
         // playback gets the head of the file first: the first pieces are requested ahead of everything else.
@@ -169,6 +198,7 @@ export function createBrowserSwarmTransport(): Transport {
         completed,
         bytes: sources.bytes,
         webBytes: sources.webBytes,
+        peerPathBytes: sources.peerPathBytes,
         destroy() {
           inflight.delete(track.infohash);
           void getWebTorrentClient().then((c) => c.remove(track.infohash).catch(() => undefined));

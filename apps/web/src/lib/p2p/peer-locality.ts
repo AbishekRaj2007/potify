@@ -75,23 +75,34 @@ export async function readLink(
  * WebTorrent then connects to a peer
  * waiting in its queue. Stops when the song is complete, the torrent is gone, or `signal` aborts.
  */
-export function watchPeerLocality(t: WtTorrent, signal: AbortSignal, neededBps: number): void {
+export function watchPeerLocality(
+  t: WtTorrent,
+  signal: AbortSignal,
+  neededBps: number,
+  /** Told each measured connection's path, so its bytes can be counted by path (Stats). */
+  onPath?: (wire: WtWire, path: PeerPath) => void,
+): void {
   let busy = false;
   const timer = setInterval(() => {
     if (signal.aborted || t.destroyed || t.done) return clearInterval(timer);
     if (busy) return;
     busy = true;
-    void check(t, neededBps).finally(() => (busy = false));
+    void check(t, neededBps, onPath).finally(() => (busy = false));
   }, CHECK_MS);
   signal.addEventListener('abort', () => clearInterval(timer), { once: true });
 }
 
-async function check(t: WtTorrent, neededBps: number): Promise<void> {
+async function check(
+  t: WtTorrent,
+  neededBps: number,
+  onPath?: (wire: WtWire, path: PeerPath) => void,
+): Promise<void> {
   const peers = rtcPeers(t);
   if (peers.length === 0) return;
   const links: PeerLink[] = await Promise.all(
     peers.map(async (p) => {
       const l = await readLink(p.pc).catch(() => ({ path: 'unknown' as const, rttMs: null }));
+      if (l.path !== 'unknown') onPath?.(p.wire, l.path);
       return {
         id: p.id,
         ...l,
