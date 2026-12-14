@@ -45,10 +45,18 @@ export class Preroller {
     slot.ready = true;
   }
 
-  /** Hand over the prepared song if it is `trackId` and its source is set; otherwise null (load it as usual). */
+  /**
+   * Hand over the prepared song if it is `trackId` and its source is set; otherwise null (load it as usual).
+   * An element that already failed (it could not decode the file) is not handed over: its error event fired while it
+   * was idle, so nobody saw it, and loading the usual way gets mirror fallover and a clear error message.
+   */
   take(trackId: string): Prepared | null {
     const s = this.slot;
     if (!s || !s.ready || s.now.track.id !== trackId) return null;
+    if (s.deck.el.error) {
+      this.cancel();
+      return null;
+    }
     this.slot = null;
     s.now.markRequested();
     return { deck: s.deck, now: s.now };

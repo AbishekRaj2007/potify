@@ -15,6 +15,7 @@ const { Preroller } = await import('../src/lib/player/preroll');
 const { DeckSet } = await import('../src/lib/player/deck-set');
 
 class FakeEl extends EventTarget {
+  error: { code: number } | null = null;
   volume = 1;
   preload = '';
   src = '';
@@ -107,5 +108,18 @@ describe('Preroller', () => {
     expect(p.trackId).toBeNull();
     expect(p.take('c')).toBeNull();
     expect(deck.el.src).toBe('');
+  });
+
+  it('does not hand over an element that failed to decode the song', async () => {
+    const h = handle('blob:broken');
+    fetchMock.mockResolvedValue(h);
+    const deck = idleDeck();
+    const p = new Preroller();
+    await p.start(track('b'), deck);
+    (deck.el as unknown as FakeEl).error = { code: 4 }; // MEDIA_ERR_SRC_NOT_SUPPORTED, while idle
+    expect(p.take('b')).toBeNull();
+    expect(h.cancel).toHaveBeenCalled();
+    expect(deck.el.src).toBe('');
+    expect(p.trackId).toBeNull();
   });
 });
