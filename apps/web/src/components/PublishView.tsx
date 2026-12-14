@@ -235,6 +235,9 @@ export function PublishView() {
                 <span className="text-muted text-xs">
                   {t.hasFile ? 'audio stored in this browser' : 'already published'}
                   {t.exported ? '' : ' · not exported yet'}
+                  {t.track.loudnessLufs === undefined
+                    ? ' · loudness not measured'
+                    : ` · ${t.track.loudnessLufs.toFixed(1)} LUFS`}
                 </span>
               </span>
               <button
