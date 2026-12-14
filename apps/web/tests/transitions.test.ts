@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   queue as q,
+  sleepAtEndOfTrack,
+  sleepOff,
   type CatalogTrack,
   type FetchHandle,
   type Settings,
@@ -105,6 +107,23 @@ describe('Transitions: preroll', () => {
     await vi.waitFor(() => expect(idle.src).toBe('blob:b'));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(t.preroll.trackId).toBe('b');
+  });
+
+  it('loads nothing when the sleep timer stops at the end of this song', async () => {
+    const { t, active } = setup();
+    usePlayer.setState({ sleep: sleepAtEndOfTrack() });
+    try {
+      active.currentTime = 190;
+      t.tick();
+      settings = { ...settings, crossfadeS: 6 };
+      active.currentTime = 196;
+      t.tick();
+      await Promise.resolve();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(t.preroll.trackId).toBeNull();
+    } finally {
+      usePlayer.setState({ sleep: sleepOff() });
+    }
   });
 
   it('with data saver on, waits for the last 5 s', async () => {
