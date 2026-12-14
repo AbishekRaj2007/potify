@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import {
+  LOCALITY_STRATEGIES,
+  localityTable,
+  peerLocalityConfig,
+  runLocalitySim,
+} from './locality-sim';
+
+const cfg = peerLocalityConfig({ seed: 7, downloads: 120 });
+const [before, , after] = LOCALITY_STRATEGIES.map((s) => runLocalitySim(cfg, s));
+
+describe('peer-locality simulation', () => {
+  it('is reproducible from its seed', () => {
+    expect(runLocalitySim(cfg, LOCALITY_STRATEGIES[2] ?? LOCALITY_STRATEGIES[0]!)).toEqual(after);
+  });
+
+  it('without the policy nothing is let go', () => {
+    expect(before?.dropsPerDownload).toBe(0);
+  });
+
+  it('the policy moves bytes off the relay without slowing songs down', () => {
+    if (!before || !after) throw new Error('two strategies expected');
+    expect(after.relayKbPerDownload).toBeLessThan(before.relayKbPerDownload);
+    expect(after.finishedPct).toBeGreaterThanOrEqual(before.finishedPct);
+    expect(after.doneP50 ?? Infinity).toBeLessThanOrEqual((before.doneP50 ?? Infinity) + 1);
+  });
+
+  it('shares add up to 100%', () => {
+    for (const r of [before, after])
+      expect((r?.lanPct ?? 0) + (r?.directPct ?? 0) + (r?.relayPct ?? 0)).toBeCloseTo(100, 0);
+  });
+
+  it('with the playback guard, a small swarm stalls no more than without the policy', () => {
+    const small = peerLocalityConfig({
+      seed: 3,
+      downloads: 200,
+      peers: 4,
+      overrides: { songBytes: 30 * 1048576 },
+    });
+    const [none, , guarded] = LOCALITY_STRATEGIES.map((s) => runLocalitySim(small, s));
+    expect(guarded?.stalledPct ?? 100).toBeLessThanOrEqual((none?.stalledPct ?? 0) + 0.5);
+    expect(guarded?.relayKbPerDownload ?? Infinity).toBeLessThanOrEqual(
+      none?.relayKbPerDownload ?? 0,
+    );
+  });
+
+  it('renders a markdown table', () => {
+    expect(localityTable([before!, after!]).split('\n')).toHaveLength(4);
+  });
+});
