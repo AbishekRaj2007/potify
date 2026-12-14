@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   queue as q,
@@ -131,5 +131,56 @@ describe('Transitions: preroll', () => {
     t.newSong();
     t.tick();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('Transitions: crossfade', () => {
+  beforeEach(() => {
+    settings = { ...settings, crossfadeS: 6 };
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('hands the playing song to the fader and moves the player to the other element', () => {
+    const { t, host, now, active, idle, decks } = setup();
+    active.currentTime = 195; // 5 s left of a 6 s fade
+    t.tick();
+    expect(host.detachNow).toHaveBeenCalledTimes(1);
+    expect(host.advance).toHaveBeenCalledTimes(1);
+    expect(decks.active.el).toBe(idle);
+    expect(t.tailHash).toBe('hash-a'); // the fading song stays protected from eviction
+    expect(now.prefetchAbort.signal.aborted).toBe(true);
+    expect(now.release).not.toHaveBeenCalled(); // still audible
+  });
+
+  it('releases the old song once it has faded out', () => {
+    const { t, host, now, active } = setup();
+    active.currentTime = 195;
+    t.tick();
+    active.currentTime = 200;
+    active.ended = true;
+    vi.advanceTimersByTime(100);
+    expect(now.release).toHaveBeenCalledTimes(1);
+    expect(t.tailHash).toBeNull();
+    expect(host.refreshProtection).toHaveBeenCalled();
+  });
+
+  it('the listener taking over ends the fade at once', () => {
+    const { t, now, active, idle } = setup();
+    active.currentTime = 195;
+    t.tick();
+    t.interrupt();
+    expect(now.release).toHaveBeenCalledTimes(1);
+    expect(active.paused).toBe(true);
+    expect(idle.volume).toBeGreaterThan(0); // the new song plays at full level
+  });
+
+  it('starts only one fade while one is running', () => {
+    const { t, host, active } = setup();
+    active.currentTime = 195;
+    t.tick();
+    t.tick();
+    expect(host.detachNow).toHaveBeenCalledTimes(1);
+    expect(host.advance).toHaveBeenCalledTimes(1);
   });
 });
