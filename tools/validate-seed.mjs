@@ -54,6 +54,15 @@ for (const t of seed.tracks) {
         if (typeof m !== 'string' || !m.startsWith('https://') || m.length > 2048 || !isHttp(m))
           errors.push(`${where}: mirror "${String(m).slice(0, 60)}" must be an https URL`);
   }
+  // Loudness (decision 0041): optional; the same range devices accept (core MIN/MAX_LOUDNESS_LUFS), or they drop the song.
+  if (
+    t.loudnessLufs !== undefined &&
+    (typeof t.loudnessLufs !== 'number' ||
+      !Number.isFinite(t.loudnessLufs) ||
+      t.loudnessLufs < -70 ||
+      t.loudnessLufs > 0)
+  )
+    errors.push(`${where}: loudnessLufs must be a number from -70 to 0`);
 }
 if (errors.length) {
   console.error(errors.join('\n'));
