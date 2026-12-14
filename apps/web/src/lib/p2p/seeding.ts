@@ -12,6 +12,7 @@ import { blobChunkStoreFor } from './blob-chunk-store';
 import { idbAll, idbGet, idbPut } from './idb';
 import { loadTorrentBytes } from './browser-transport';
 import { publicEnv } from '../env';
+import { linkOf } from './peer-locality';
 import { RtcSeeder } from './rtc';
 import { getWebTorrentClient, peekWebTorrentClient } from './swarm-client';
 
@@ -191,6 +192,7 @@ export class SeedingController {
           up: w.uploaded,
           downSpeed: w.downloadSpeed(),
           upSpeed: w.uploadSpeed(),
+          link: linkOf(w),
         })),
         pieces: t.pieces.map((_, i) => t.bitfield.get(i)),
       })),

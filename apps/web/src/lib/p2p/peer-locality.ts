@@ -11,6 +11,10 @@ import type { WtTorrent, WtWire } from './wt-types';
 /** How often a downloading song's peers are looked at. */
 const CHECK_MS = 5000;
 
+/** The last measured link of each connection, for the debug panel (a WeakMap: closed wires are forgotten). */
+const lastLinks = new WeakMap<WtWire, { path: PeerPath; rttMs: number | null }>();
+export const linkOf = (wire: WtWire) => lastLinks.get(wire) ?? null;
+
 interface RtcPeer {
   id: string;
   pc: RTCPeerConnection;
@@ -113,6 +117,7 @@ async function measure(
   return Promise.all(
     peers.map(async (p) => {
       const l = await readLink(p.pc).catch(() => ({ path: 'unknown' as const, rttMs: null }));
+      lastLinks.set(p.wire, l);
       if (l.path !== 'unknown') onPath?.(p.wire, l.path);
       return {
         id: p.id,
