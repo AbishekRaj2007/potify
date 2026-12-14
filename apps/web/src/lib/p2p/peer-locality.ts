@@ -1,5 +1,11 @@
 'use client';
-import { pathFromCandidates, peersToDrop, type PeerLink, type PeerPath } from '@swarmplay/core';
+import {
+  LOCALITY_DEFAULTS,
+  pathFromCandidates,
+  peersToDrop,
+  type PeerLink,
+  type PeerPath,
+} from '@swarmplay/core';
 import type { WtTorrent, WtWire } from './wt-types';
 
 /** How often a downloading song's peers are looked at. */
@@ -65,21 +71,22 @@ export async function readLink(
 
 /**
  * While this song downloads, every few seconds: read each WebRTC peer's link and disconnect the ones core
- * `peersToDrop` picks (relayed or far peers, once enough close ones deliver). WebTorrent then connects to a peer
+ * `peersToDrop` picks (relayed or far peers, once enough close ones deliver twice the playback rate, `neededBps`).
+ * WebTorrent then connects to a peer
  * waiting in its queue. Stops when the song is complete, the torrent is gone, or `signal` aborts.
  */
-export function watchPeerLocality(t: WtTorrent, signal: AbortSignal): void {
+export function watchPeerLocality(t: WtTorrent, signal: AbortSignal, neededBps: number): void {
   let busy = false;
   const timer = setInterval(() => {
     if (signal.aborted || t.destroyed || t.done) return clearInterval(timer);
     if (busy) return;
     busy = true;
-    void check(t).finally(() => (busy = false));
+    void check(t, neededBps).finally(() => (busy = false));
   }, CHECK_MS);
   signal.addEventListener('abort', () => clearInterval(timer), { once: true });
 }
 
-async function check(t: WtTorrent): Promise<void> {
+async function check(t: WtTorrent, neededBps: number): Promise<void> {
   const peers = rtcPeers(t);
   if (peers.length === 0) return;
   const links: PeerLink[] = await Promise.all(
@@ -94,5 +101,5 @@ async function check(t: WtTorrent): Promise<void> {
     }),
   );
   if (t.destroyed || t.done) return;
-  for (const id of peersToDrop(links)) t.removePeer?.(id);
+  for (const id of peersToDrop(links, { ...LOCALITY_DEFAULTS, neededBps })) t.removePeer?.(id);
 }

@@ -1,6 +1,7 @@
 'use client';
 import {
   emptyBytesBySource,
+  playbackSafeBps,
   sourceKey,
   type BytesByHost,
   type BytesBySource,
@@ -146,7 +147,7 @@ export function createBrowserSwarmTransport(): Transport {
       const t = await acquire(track, signal);
       const sources = trackSources(t);
       // Prefer close, direct peers while this song downloads (core peer-locality.ts).
-      watchPeerLocality(t, signal);
+      watchPeerLocality(t, signal, playbackSafeBps(track.sizeBytes, track.durationS));
       const ready = waitFor(t, 'ready', signal).then(() => {
         // Make sure the whole file is wanted (a prefetched torrent only wanted its head), and that
         // playback gets the head of the file first: the first pieces are requested ahead of everything else.
