@@ -1576,12 +1576,14 @@ name = "swarmplay-seeder"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "futures-util",
  "serde",
  "serde_json",
  "sha1",
  "swarmplay-core",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
