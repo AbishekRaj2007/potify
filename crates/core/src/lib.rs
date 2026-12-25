@@ -13,6 +13,7 @@ pub mod hash;
 pub mod http;
 pub mod js;
 pub mod licenses;
+pub mod lobby;
 pub mod loudness;
 pub mod manifest;
 pub mod metrics;
