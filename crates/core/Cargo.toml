@@ -13,6 +13,8 @@ workspace = true
 serde = { version = "1", features = ["derive"] }                           # catalog and settings types
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] } # exact numbers, stable key order
 thiserror = "2"                                                            # typed errors without boilerplate
+ryu-js = "1"                                                                # prints numbers exactly like JavaScript (signatures cover the text)
+unicode-normalization = "0.1"                                              # accent-insensitive names, like String.normalize
 
 [dev-dependencies]
 proptest = "1" # property tests (fast-check in the TypeScript version)
