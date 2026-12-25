@@ -22,15 +22,25 @@ use crate::{
 
 const BUCKET: &str = "http://127.0.0.1:9000/songs";
 
+type Answer = Box<dyn Fn(&HttpRequest) -> Result<HttpResponse, String> + Send + Sync>;
+
 /// The bucket of [`store`]. Requests to other addresses go to `answer`.
 #[derive(Default)]
 pub struct FakeWeb {
     objects: Mutex<BTreeMap<String, Bytes>>,
+    answer: Mutex<Option<Answer>>,
 }
 
 impl FakeWeb {
     pub fn stored(&self) -> Vec<String> {
         self.objects.lock().unwrap().keys().cloned().collect()
+    }
+
+    pub fn answer(
+        &self,
+        f: impl Fn(&HttpRequest) -> Result<HttpResponse, String> + Send + Sync + 'static,
+    ) {
+        *self.answer.lock().unwrap() = Some(Box::new(f));
     }
 
     fn bucket(&self, req: HttpRequest, key: &str) -> HttpResponse {
@@ -57,7 +67,7 @@ impl HttpClient for FakeWeb {
             let key = path.trim_start_matches('/').split('?').next().unwrap_or_default().to_owned();
             return Ok(self.bucket(req, &key));
         }
-        Err("no such host".into())
+        self.answer.lock().unwrap().as_ref().map_or(Err("no such host".into()), |f| f(&req))
     }
 }
 

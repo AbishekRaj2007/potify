@@ -3,11 +3,17 @@
 
 use std::{fmt, sync::Arc};
 
-use swarmplay_core::{http::HttpClient, s3::S3Client};
+use anyhow::{Result, bail, ensure};
+use swarmplay_core::{hash::is_sha256_hex, http::HttpClient, s3::S3Client};
 
-use crate::{butterdb::ButterConfig, config::Config};
+use crate::{
+    butterdb::ButterConfig,
+    config::Config,
+    seed_file::{SeedFile, SeedTrack},
+};
 
 pub mod actions;
+pub mod mirrors;
 #[cfg(test)]
 pub(crate) mod testing;
 
@@ -42,5 +48,14 @@ pub struct Studio {
 impl Studio {
     pub fn new(cfg: Config, store: ButterConfig, http: Arc<dyn HttpClient>) -> Self {
         Self { s3: store.client(http.clone()), cfg, store, http }
+    }
+}
+
+/// The entry of a song in `seed.json`, by its hash.
+fn find_song<'a>(seed: &'a mut SeedFile, sha256: &str) -> Result<&'a mut SeedTrack> {
+    ensure!(is_sha256_hex(sha256), Refused("Not a SHA-256 hash.".into()));
+    match seed.tracks.iter_mut().find(|t| t.sha256.as_deref() == Some(sha256)) {
+        Some(t) => Ok(t),
+        None => bail!(Refused("That song is not in seed.json.".into())),
     }
 }
