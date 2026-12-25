@@ -27,6 +27,7 @@ encoding_rs = "0.8"                                                        # Lat
 futures-util = "0.3"                                                       # response streams, races between futures
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] } # HTTP client
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }     # timers and background downloads
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] } # WebSocket trackers
 tokio-util = "0.7"                                                         # CancellationToken, the AbortSignal of tokio
 
 [dev-dependencies]
