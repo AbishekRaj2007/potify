@@ -6,6 +6,7 @@ pub mod catalog_sign;
 pub mod config;
 pub mod files;
 pub mod loudness_file;
+pub mod relay;
 pub mod seed_file;
 pub mod torrent;
 pub mod tracker;
