@@ -20,4 +20,5 @@ pub mod queue;
 pub mod recommend;
 pub mod settings;
 pub mod sleep_timer;
+pub mod tags;
 pub mod types;
