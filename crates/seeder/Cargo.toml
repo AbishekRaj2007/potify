@@ -1,0 +1,19 @@
+[package]
+name = "swarmplay-seeder"
+description = "Publisher tools, dev tracker and relay, dashboard and always-on seeder."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1"                                                             # errors with context for the command line
+serde = { version = "1", features = ["derive"] }                         # seed.json and config files
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] } # writes files the way JSON.stringify does
+swarmplay-core = { path = "../core" }
+
+[dev-dependencies]
+tempfile = "3" # throwaway project folders

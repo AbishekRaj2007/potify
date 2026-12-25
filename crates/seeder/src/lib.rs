@@ -1,0 +1,6 @@
+//! Publisher tools, ported from `apps/seeder`: build and sign the catalog, store songs in the cloud, run the
+//! local dashboard, and keep the library available.
+
+pub mod config;
+pub mod files;
+pub mod seed_file;
