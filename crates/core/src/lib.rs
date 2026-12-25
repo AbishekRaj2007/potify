@@ -9,4 +9,5 @@ pub mod js;
 pub mod licenses;
 pub mod loudness;
 pub mod manifest;
+pub mod settings;
 pub mod types;
