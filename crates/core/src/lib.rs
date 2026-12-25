@@ -21,6 +21,7 @@ pub mod predict;
 pub mod presence;
 pub mod queue;
 pub mod recommend;
+pub mod replica;
 pub mod search;
 pub mod settings;
 pub mod sleep_timer;
