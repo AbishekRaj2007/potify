@@ -17,6 +17,7 @@ use swarmplay_seeder::{
         sync::{AddRequest, SyncOptions, run_sync},
         watch::watch,
     },
+    live::seeder::run_seeder,
     relay::start_relay,
     studio::{StudioPaths, login::Login, run::run_studio},
     tracker::start_tracker,
@@ -36,6 +37,8 @@ enum Command {
     /// Build, check and sign the catalog
     #[command(subcommand)]
     Catalog(Catalog),
+    /// Seed the library to listeners' browsers (always on)
+    Seed,
     /// Open the publisher dashboard, on this machine only
     Dashboard {
         #[arg(long, env = "DASHBOARD_PORT", default_value_t = 3200)]
@@ -205,6 +208,13 @@ async fn catalog(command: Catalog) -> Result<()> {
 async fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::Catalog(command) => catalog(command).await?,
+        Command::Seed => {
+            let cfg = config()?;
+            tokio::select! {
+                r = run_seeder(&cfg) => r?,
+                () = stop_signal() => {}
+            }
+        }
         Command::Dashboard { port } => {
             let cfg = config()?;
             let store = ButterConfig::load(&cfg.butterdb_file)?;

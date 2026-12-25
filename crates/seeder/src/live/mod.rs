@@ -14,4 +14,5 @@ pub mod announce;
 pub mod library;
 pub mod peer;
 pub mod rtc;
+pub mod seeder;
 pub mod wire;
