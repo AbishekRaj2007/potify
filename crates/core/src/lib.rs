@@ -15,6 +15,7 @@ pub mod js;
 pub mod licenses;
 pub mod loudness;
 pub mod manifest;
+pub mod metrics;
 pub mod peer_locality;
 pub mod play_counter;
 pub mod predict;
