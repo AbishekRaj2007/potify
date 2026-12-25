@@ -4,6 +4,7 @@
 pub mod audio_format;
 pub mod cache;
 pub mod crossfade;
+pub mod duplicates;
 pub mod error;
 pub mod fetch;
 pub mod gapless;
@@ -18,6 +19,7 @@ pub mod play_counter;
 pub mod predict;
 pub mod queue;
 pub mod recommend;
+pub mod search;
 pub mod settings;
 pub mod sleep_timer;
 pub mod tags;
