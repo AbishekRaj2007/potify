@@ -23,10 +23,10 @@ serde = { version = "1", features = ["derive"] }                         # seed.
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] } # writes files the way JSON.stringify does
 sha1 = "0.11"                                                            # BitTorrent v1 piece hashes and infohash
 swarmplay-core = { path = "../core" }
+tempfile = "3"                                                           # ffprobe needs a real file; also throwaway folders in tests
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] } # servers and child processes
 tokio-tungstenite = "0.30"                                               # WebSocket server for the tracker and relay
 url = "2"                                                                # site and source page addresses
 
 [dev-dependencies]
-tempfile = "3" # throwaway project folders
 tokio = { version = "1", features = ["test-util"] } # paused clock: timeouts are tested without waiting

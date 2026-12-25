@@ -32,8 +32,12 @@ pub struct Config {
     /// Bytes per second. `None` is unlimited.
     pub upload_limit: Option<u64>,
     pub ffmpeg: PathBuf,
+    pub ffprobe: PathBuf,
     /// Keys for the song store. Outside the repository, readable by this user only.
     pub butterdb_file: PathBuf,
+    /// Keys for ButterGateway, and what it is known to store.
+    pub gateway_file: PathBuf,
+    pub gateway_hashes_file: PathBuf,
     /// The deployed web app, for "Mirror on site".
     pub site_url: Option<String>,
     pub site_mirror_max_bytes: u64,
@@ -69,7 +73,10 @@ impl Config {
                 .to_owned(),
             upload_limit: number("UPLOAD_LIMIT_BPS").map(|n| n as u64),
             ffmpeg: path("FFMPEG_PATH", "ffmpeg".into()),
+            ffprobe: path("FFPROBE_PATH", "ffprobe".into()),
             butterdb_file: path("BUTTERDB_CONFIG", home_file("butterdb.json")),
+            gateway_file: path("GATEWAY_CONFIG", home_file("gateway.json")),
+            gateway_hashes_file: home_file("gateway-hashes.json"),
             site_url: env("SITE_URL"),
             site_mirror_max_bytes: number("SITE_MIRROR_MAX_MB")
                 .map_or(DEFAULT_SITE_MIRROR_MAX_BYTES, |mb| (mb * 1024.0 * 1024.0) as u64),
