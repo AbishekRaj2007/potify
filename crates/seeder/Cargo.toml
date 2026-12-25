@@ -19,6 +19,7 @@ futures-util = { version = "0.3", features = ["sink"] }                  # WebSo
 getrandom = "0.4"                                                        # dashboard token and song ids
 regex = "1"                                                              # finds license links in web pages, in linear time
 reqwest = { version = "0.13", default-features = false }                 # one client per source page, pinned to a checked address
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] } # chooses between the two TLS libraries we end up with
 serde = { version = "1", features = ["derive"] }                         # seed.json and config files
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] } # writes files the way JSON.stringify does
 sha1 = "0.11"                                                            # BitTorrent v1 piece hashes and infohash
@@ -26,6 +27,7 @@ swarmplay-core = { path = "../core" }
 tempfile = "3"                                                           # ffprobe needs a real file; also throwaway folders in tests
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] } # servers and child processes
 tokio-tungstenite = "0.30"                                               # WebSocket server for the tracker and relay
+webrtc = "0.17"                                                          # data channels to browsers: the last line of the Tokio API that is not an alpha
 url = "2"                                                                # site and source page addresses
 
 [dev-dependencies]

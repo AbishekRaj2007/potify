@@ -12,4 +12,5 @@
 
 pub mod library;
 pub mod peer;
+pub mod rtc;
 pub mod wire;
