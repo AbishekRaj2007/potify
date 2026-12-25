@@ -36,6 +36,10 @@ impl FakeWeb {
         self.objects.lock().unwrap().keys().cloned().collect()
     }
 
+    pub fn put(&self, key: &str, data: &'static [u8]) {
+        self.objects.lock().unwrap().insert(key.into(), Bytes::from_static(data));
+    }
+
     pub fn answer(
         &self,
         f: impl Fn(&HttpRequest) -> Result<HttpResponse, String> + Send + Sync + 'static,
