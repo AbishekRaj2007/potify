@@ -10,4 +10,5 @@
 //! It only answers offers and never makes its own. A listener sends offers with every announce, so nothing
 //! is lost, and a seeder with hundreds of songs does not hold hundreds of half-open connections.
 
+pub mod library;
 pub mod wire;
