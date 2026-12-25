@@ -6,4 +6,5 @@ pub mod error;
 pub mod hash;
 pub mod js;
 pub mod licenses;
+pub mod loudness;
 pub mod types;
