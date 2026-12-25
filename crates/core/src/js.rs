@@ -3,6 +3,7 @@
 
 use std::cmp::Ordering;
 
+use serde::Serializer;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// `\s` in a JavaScript regex, which is also what `String.trim` removes. Unlike `char::is_whitespace`
@@ -50,6 +51,23 @@ pub fn number_to_string(x: f64) -> String {
 /// `x.toFixed(digits)`: exact ties round up, where Rust's `{:.1}` rounds them to even.
 pub fn to_fixed(x: f64, digits: u8) -> String {
     ryu_js::Buffer::new().format_to_fixed(x, digits).to_owned()
+}
+
+/// Serde helper: write `120` and not `120.0`, as `JSON.stringify` does. Use with `serialize_with`.
+pub fn ser_number<S: Serializer>(x: &f64, s: S) -> Result<S::Ok, S::Error> {
+    if x.fract() == 0.0 && x.abs() < 9e15 {
+        s.serialize_i64(*x as i64)
+    } else {
+        s.serialize_f64(*x)
+    }
+}
+
+/// [`ser_number`] for an optional number.
+pub fn ser_opt_number<S: Serializer>(x: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
+    match x {
+        Some(x) => ser_number(x, s),
+        None => s.serialize_none(),
+    }
 }
 
 /// `encodeURIComponent`

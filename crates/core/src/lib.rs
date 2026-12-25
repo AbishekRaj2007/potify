@@ -3,5 +3,7 @@
 
 pub mod audio_format;
 pub mod error;
+pub mod hash;
 pub mod js;
+pub mod licenses;
 pub mod types;

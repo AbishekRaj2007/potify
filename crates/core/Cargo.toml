@@ -16,5 +16,8 @@ thiserror = "2"                                                            # typ
 ryu-js = "1"                                                                # prints numbers exactly like JavaScript (signatures cover the text)
 unicode-normalization = "0.1"                                              # accent-insensitive names, like String.normalize
 
+sha2 = "0.11"                                                              # SHA-256
+url = "2"                                                                  # the same WHATWG URL rules as browsers
+
 [dev-dependencies]
 proptest = "1" # property tests (fast-check in the TypeScript version)

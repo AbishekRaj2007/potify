@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::js;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Pool {
@@ -43,6 +45,7 @@ pub struct CatalogTrack {
     pub artist: String,
     #[serde(default)]
     pub album: Option<String>,
+    #[serde(serialize_with = "js::ser_number")]
     pub duration_s: f64,
     /// Swarm identity (BitTorrent v1 infohash, 40 hex characters).
     pub infohash: String,
@@ -50,6 +53,7 @@ pub struct CatalogTrack {
     pub sha256: String,
     pub size_bytes: u64,
     pub format: AudioFormat,
+    #[serde(serialize_with = "js::ser_number")]
     pub bitrate_kbps: f64,
     pub license: String,
     #[serde(default)]
@@ -69,7 +73,11 @@ pub struct CatalogTrack {
     #[serde(default)]
     pub torrent_url: Option<String>,
     /// Integrated loudness in LUFS from the signed catalog. `None` means it was not measured.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "js::ser_opt_number"
+    )]
     pub loudness_lufs: Option<f64>,
     #[serde(default)]
     pub uploader_id: Option<String>,
@@ -141,6 +149,7 @@ mod tests {
         let out = serde_json::to_value(&t).unwrap();
         assert!(out.get("mirrors").is_none(), "no empty mirror list is written");
         assert!(out.get("loudnessLufs").is_none());
+        assert_eq!(out["durationS"].to_string(), "10", "whole numbers have no decimals");
     }
 
     #[test]
