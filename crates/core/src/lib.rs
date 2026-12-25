@@ -16,6 +16,7 @@ pub mod manifest;
 pub mod peer_locality;
 pub mod play_counter;
 pub mod queue;
+pub mod recommend;
 pub mod settings;
 pub mod sleep_timer;
 pub mod types;
