@@ -24,3 +24,6 @@ catalog/channel.key.json
 .e2e/
 .vercel
 .env*
+
+# Rust build output (crates/)
+target/

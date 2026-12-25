@@ -1,0 +1,25 @@
+# The Rust port of packages/core, packages/sim and apps/seeder (docs/rust-port.md).
+# The web and Android apps stay in TypeScript and keep using packages/core.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Release builds are used by the simulator and the always-on seeder.
+[profile.release]
+lto = "thin"
+
+# The property tests run thousands of cases: light optimisation keeps `cargo test` quick.
+[profile.test]
+opt-level = 1
