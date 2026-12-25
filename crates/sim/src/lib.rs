@@ -1,0 +1,7 @@
+//! Swarm simulator, ported from `packages/sim`. Every run is reproducible from its seed and prints the same
+//! tables as the TypeScript version.
+
+pub mod model;
+pub mod report;
+pub mod rng;
+pub mod scenarios;
