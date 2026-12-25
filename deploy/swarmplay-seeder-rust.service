@@ -1,0 +1,28 @@
+# systemd unit for the Rust seeder (docs/rust-port.md): the same job as swarmplay-seeder.service, without Node.
+# NOT installed by this repo. Use one of the two, not both. Typical use on the VM:
+#   cargo build --release --bin swarmplay && sudo install target/release/swarmplay /usr/local/bin/
+#   sudo cp deploy/swarmplay-seeder-rust.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now swarmplay-seeder-rust
+#   journalctl -u swarmplay-seeder-rust -f
+[Unit]
+Description=Swarmplay seeder (Rust, WebRTC)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=swarmplay
+WorkingDirectory=/opt/swarmplay
+# Settings live in this file: TRACKERS, LIBRARY_DIR, UPLOAD_LIMIT_BPS ...  (see .env.example). No secrets are needed.
+EnvironmentFile=/etc/swarmplay/seeder.env
+ExecStart=/usr/local/bin/swarmplay seed
+Restart=always
+RestartSec=5
+# Hardening: it only reads the catalog and the audio files.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
