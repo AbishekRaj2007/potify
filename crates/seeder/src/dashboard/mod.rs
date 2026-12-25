@@ -16,6 +16,7 @@ pub mod actions;
 pub mod mirrors;
 pub mod site_mirror;
 pub mod songs;
+pub mod source;
 #[cfg(test)]
 pub(crate) mod testing;
 

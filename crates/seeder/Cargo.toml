@@ -16,6 +16,7 @@ bytes = "1"                                                              # uploa
 clap = { version = "4", features = ["derive", "env"] } # the command line, with help for every command
 futures-util = { version = "0.3", features = ["sink"] }                  # WebSocket streams
 getrandom = "0.4"                                                        # dashboard token and song ids
+regex = "1"                                                              # finds license links in web pages, in linear time
 reqwest = { version = "0.13", default-features = false }                 # one client per source page, pinned to a checked address
 serde = { version = "1", features = ["derive"] }                         # seed.json and config files
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] } # writes files the way JSON.stringify does
