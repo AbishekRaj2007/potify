@@ -7,4 +7,5 @@ pub mod hash;
 pub mod js;
 pub mod licenses;
 pub mod loudness;
+pub mod manifest;
 pub mod types;

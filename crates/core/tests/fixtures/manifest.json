@@ -1,0 +1,274 @@
+{
+ "canonical": [
+  {
+   "value": {
+    "b": 1,
+    "a": [
+     2,
+     {
+      "d": 1,
+      "c": null
+     }
+    ]
+   },
+   "text": "{\"a\":[2,{\"c\":null,\"d\":1}],\"b\":1}"
+  },
+  {
+   "value": [
+    0,
+    0,
+    1.5,
+    0.1,
+    1e+21,
+    1e-7,
+    123456789012345680000,
+    -9.5,
+    5e-324,
+    1.7976931348623157e+308
+   ],
+   "text": "[0,0,1.5,0.1,1e+21,1e-7,123456789012345680000,-9.5,5e-324,1.7976931348623157e+308]"
+  },
+  {
+   "value": {
+    "9": 8,
+    "10": 7,
+    "😀": 1,
+    "דּ": 2,
+    "é": 3,
+    "z": 4,
+    "Z": 5,
+    "": 6
+   },
+   "text": "{\"\":6,\"10\":7,\"9\":8,\"Z\":5,\"z\":4,\"é\":3,\"😀\":1,\"דּ\":2}"
+  },
+  {
+   "value": "tab\t quote\" back\\slash \u0001    / é 😀",
+   "text": "\"tab\\t quote\\\" back\\\\slash \\u0001    / é 😀\""
+  },
+  {
+   "value": [
+    true,
+    false,
+    null,
+    {},
+    []
+   ],
+   "text": "[true,false,null,{},[]]"
+  }
+ ],
+ "privateKey": "MC4CAQAwBQYDK2VwBCIEIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f",
+ "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+ "signed": {
+  "manifest": {
+   "v": 1,
+   "channel": {
+    "name": "Fixture  channel",
+    "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+    "reportUrl": "mailto:a@b.example"
+   },
+   "seq": 1766000000,
+   "updatedAt": "2026-01-01T00:00:00Z",
+   "tracks": [
+    {
+     "title": "Song 1",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000001",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+     "sizeBytes": 1000000,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "CC-BY-4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "https://example.org/song?a=1&b=é",
+     "album": "A \"quoted\"\n album",
+     "loudnessLufs": -9.04,
+     "webSeedUrl": "https://a.example/1"
+    },
+    {
+     "title": "Song 2",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000002",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+     "sizeBytes": 1000000,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "CC-BY-4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "https://example.org/song?a=1&b=é",
+     "mirrors": [
+      "https://b.example/2",
+      "https://c.example/2"
+     ]
+    },
+    {
+     "title": "Song 3",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000003",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000003",
+     "sizeBytes": 1000000,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "All-Rights-Reserved",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "https://example.org/song?a=1&b=é"
+    },
+    {
+     "title": "Song 4",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000004",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+     "sizeBytes": 1000000,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "CC-BY-4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "https://example.org/song?a=1&b=é"
+    },
+    {
+     "title": "same infohash",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000001",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+     "sizeBytes": 1000000,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "CC-BY-4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "https://example.org/song?a=1&b=é"
+    },
+    {
+     "title": "Song 5",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000005",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
+     "sizeBytes": 1.5,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "CC-BY-4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "https://example.org/song?a=1&b=é"
+    },
+    {
+     "title": "Song 6",
+     "artist": "Zoë 🎵 & Co",
+     "durationS": 120.4,
+     "infohash": "0000000000000000000000000000000000000006",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000006",
+     "sizeBytes": 1000000,
+     "format": "flac",
+     "bitrateKbps": 912.5,
+     "license": "CC-BY-4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+     "sourceUrl": "self:own-work",
+     "torrentUrl": "file:///etc/passwd"
+    }
+   ],
+   "blocked": [
+    "0000000000000000000000000000000000000000000000000000000000000004",
+    "junk"
+   ]
+  },
+  "signature": "sItk-6W9QuW7pxQAJhilSQ-fBp8sGk3UMl03YOPL6JTWarKpHlzqrYyAHl75raIB-RBJrj57DZsejt1sgNESAA"
+ },
+ "verified": {
+  "tracks": [
+   {
+    "id": "0000000000000000000000000000000000000001",
+    "title": "Song 1",
+    "artist": "Zoë 🎵 & Co",
+    "album": "A \"quoted\" album",
+    "durationS": 120,
+    "infohash": "0000000000000000000000000000000000000001",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+    "sizeBytes": 1000000,
+    "format": "flac",
+    "bitrateKbps": 913,
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://example.org/song?a=1&b=é",
+    "coverUrl": null,
+    "webSeedUrl": "https://a.example/1",
+    "torrentUrl": null,
+    "loudnessLufs": -9,
+    "uploaderId": null,
+    "status": "active",
+    "playCount": 0
+   },
+   {
+    "id": "0000000000000000000000000000000000000002",
+    "title": "Song 2",
+    "artist": "Zoë 🎵 & Co",
+    "album": null,
+    "durationS": 120,
+    "infohash": "0000000000000000000000000000000000000002",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+    "sizeBytes": 1000000,
+    "format": "flac",
+    "bitrateKbps": 913,
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://example.org/song?a=1&b=é",
+    "coverUrl": null,
+    "webSeedUrl": null,
+    "mirrors": [
+     "https://b.example/2",
+     "https://c.example/2"
+    ],
+    "torrentUrl": null,
+    "uploaderId": null,
+    "status": "active",
+    "playCount": 0
+   },
+   {
+    "id": "0000000000000000000000000000000000000006",
+    "title": "Song 6",
+    "artist": "Zoë 🎵 & Co",
+    "album": null,
+    "durationS": 120,
+    "infohash": "0000000000000000000000000000000000000006",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000006",
+    "sizeBytes": 1000000,
+    "format": "flac",
+    "bitrateKbps": 913,
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "self:own-work",
+    "coverUrl": null,
+    "webSeedUrl": null,
+    "torrentUrl": null,
+    "uploaderId": null,
+    "status": "active",
+    "playCount": 0
+   }
+  ],
+  "blocked": [
+   "0000000000000000000000000000000000000000000000000000000000000004"
+  ],
+  "warnings": [
+   "track #2: license \"All-Rights-Reserved\" is not allowed",
+   "track #3: hash is on the blocklist",
+   "track #4: duplicate infohash",
+   "track #5: bad sizeBytes"
+  ],
+  "manifest": {
+   "v": 1,
+   "channel": {
+    "name": "Fixture channel",
+    "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+    "reportUrl": "mailto:a@b.example"
+   },
+   "seq": 1766000000,
+   "updatedAt": "2026-01-01T00:00:00Z",
+   "tracks": [],
+   "blocked": [
+    "0000000000000000000000000000000000000000000000000000000000000004"
+   ]
+  }
+ }
+}
