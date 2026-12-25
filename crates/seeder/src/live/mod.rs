@@ -11,4 +11,5 @@
 //! is lost, and a seeder with hundreds of songs does not hold hundreds of half-open connections.
 
 pub mod library;
+pub mod peer;
 pub mod wire;
