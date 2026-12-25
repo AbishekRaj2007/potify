@@ -2,6 +2,7 @@
 //! tables as the TypeScript version.
 
 pub mod model;
+pub mod prefetch_sim;
 pub mod report;
 pub mod rng;
 pub mod scenarios;
