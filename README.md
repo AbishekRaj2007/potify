@@ -104,6 +104,7 @@ pnpm blocks dependency install scripts by default; `pnpm-workspace.yaml` allow-l
 | `pnpm test`                                                           | Unit, property, manifest-signing and real-swarm integration tests                                       |
 | `pnpm test:e2e`                                                       | Playwright against a production build + local tracker + seeder (generates its own throwaway test tones) |
 | `pnpm sim -- --all --nodes 20`                                        | Swarm simulator (`--mode browser` drives real Chromium)                                                 |
+| `cargo test`, `cargo run --release --bin swarmplay -- --help`         | The Rust port of core, simulator and seeder (`docs/rust-port.md`)                                       |
 | `pnpm lint && pnpm typecheck`                                         | Must pass before every commit                                                                           |
 
 ## Results
@@ -131,6 +132,7 @@ Swarm model, 20 nodes with churn, throttled uplinks and ~18% NAT-restricted peer
 ```
 apps/web         Next.js PWA: local catalog, player, P2P transport, offline library, stats
 apps/seeder      Node: library seeder, dev tracker, catalog builder + signer
+crates           Rust port of packages/core, packages/sim and apps/seeder (docs/rust-port.md)
 apps/mobile      Android app (React Native CLI): catalog, player, offline saving; shares packages/core
 packages/core    Framework-free logic: manifest signing/verification, CacheManager, TrackFetcher, scrape, metrics
 packages/sim     Swarm simulator (model + Playwright runner)

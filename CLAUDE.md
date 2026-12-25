@@ -51,6 +51,8 @@ packages/
   core/           # framework-free logic: TrackFetcher, CacheManager, presence state machine,
                   #   scoring, settings schema. No React imports here.
   sim/            # Playwright-based swarm simulator + scenarios
+crates/           # Rust port of core, sim and seeder (docs/rust-port.md); the TypeScript stays the default
+  core/  sim/  seeder/
 catalog/
   seed.json       # your tracks (license + source per track); channel.json, blocked.json
 docs/
@@ -61,7 +63,7 @@ CLAUDE.md
 
 Also present: `tools/` (catalog validator), `deploy/` (systemd unit, capped coturn config; files only), `docs/sim-results-*.md` (generated simulator output).
 
-Keep **business logic in `packages/core`** so the web app, seeder, and simulator share it and it is unit-testable without a browser.
+Keep **business logic in `packages/core`** so the web app, seeder, and simulator share it and it is unit-testable without a browser. `crates/core` is its Rust port: change both together.
 
 ## Commands
 
@@ -89,6 +91,8 @@ pnpm studio                 # one command: start/reuse ButterDB, check the Tails
 pnpm studio:login install   # start ButterDB at every login (launchd agent); also: uninstall, status
 pnpm --filter @swarmplay/mobile android   # Android app (React Native): build + install debug (needs Java 17 + Android SDK)
 pnpm --filter @swarmplay/mobile test      # Android app unit tests (Jest)
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # the Rust port: must pass before a commit in crates/
+cargo run --release --bin swarmplay -- --help   # the Rust publisher tools and seeder (docs/rust-port.md)
 pnpm mobile:release -- --base-url https://… # signed release APKs + android-latest.json (needs the release key, docs/release.md)
 ```
 

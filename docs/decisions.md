@@ -565,3 +565,15 @@ Result: no extra stalls in any row, and **62-64% less relay traffic** for a 30 M
 **Android "Even out volume".** The phone always applied the catalog loudness; it now has the web app's switch (Settings, Sound), stored on the phone, on by default.
 
 **Tested.** Unit tests for the player's transitions (preroll window, data saver, sleep timer, crossfade handover) and an E2E test that a 4 s crossfade overlaps both songs at partial levels.
+
+## 0047: Core, simulator and seeder ported to Rust
+
+**Context.** The shared logic, the simulator and the publisher and seeder tools have no UI. They are the systems part of the project, and their tests can check a port.
+
+**Decision.** Port `packages/core`, `packages/sim` and `apps/seeder` to a Cargo workspace in `crates/`. The web and Android apps stay in TypeScript. Options, rules, differences and checks: `docs/rust-port.md`.
+
+**Trade-off.** Until the TypeScript seeder is retired, shared logic exists twice and a change must be made in both. In return the always-on seeder is one program without Node, `node_modules` or a native add-on.
+
+**Live seeding.** This was the main risk, because WebTorrent only exists in JavaScript. A seeder needs a small part of it: announce, answer an offer, send blocks. That part is about 1,000 lines in `crates/seeder/src/live`. A trap found with real clients: WebTorrent misses an "unchoke" that arrives in the same message as the handshake, then hangs up after 5 s. So they are sent separately.
+
+**Not done.** The Node seeder stays the default until the Rust one has run against public trackers and real NATs.
