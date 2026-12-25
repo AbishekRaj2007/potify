@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::files::home_file;
+
 /// Reads one environment variable. A function, so tests do not touch the real environment.
 pub type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
@@ -30,6 +32,8 @@ pub struct Config {
     /// Bytes per second. `None` is unlimited.
     pub upload_limit: Option<u64>,
     pub ffmpeg: PathBuf,
+    /// Keys for the song store. Outside the repository, readable by this user only.
+    pub butterdb_file: PathBuf,
     /// The deployed web app, for "Mirror on site".
     pub site_url: Option<String>,
     pub site_mirror_max_bytes: u64,
@@ -65,6 +69,7 @@ impl Config {
                 .to_owned(),
             upload_limit: number("UPLOAD_LIMIT_BPS").map(|n| n as u64),
             ffmpeg: path("FFMPEG_PATH", "ffmpeg".into()),
+            butterdb_file: path("BUTTERDB_CONFIG", home_file("butterdb.json")),
             site_url: env("SITE_URL"),
             site_mirror_max_bytes: number("SITE_MIRROR_MAX_MB")
                 .map_or(DEFAULT_SITE_MIRROR_MAX_BYTES, |mb| (mb * 1024.0 * 1024.0) as u64),

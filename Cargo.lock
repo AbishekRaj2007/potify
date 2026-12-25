@@ -1576,8 +1576,12 @@ name = "swarmplay-seeder"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
+ "bytes",
  "clap",
  "futures-util",
+ "getrandom 0.4.4",
+ "reqwest",
  "serde",
  "serde_json",
  "sha1",
@@ -1585,6 +1589,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-tungstenite",
+ "url",
 ]
 
 [[package]]
