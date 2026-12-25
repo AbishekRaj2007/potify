@@ -8,3 +8,4 @@ pub mod files;
 pub mod loudness_file;
 pub mod seed_file;
 pub mod torrent;
+pub mod validate;
