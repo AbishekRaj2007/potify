@@ -8,6 +8,7 @@ pub mod config;
 pub mod dashboard;
 pub mod files;
 pub mod gateway_sync;
+pub mod live;
 pub mod loudness_file;
 pub mod random;
 pub mod relay;
