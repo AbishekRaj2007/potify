@@ -2,6 +2,7 @@
 //! Nothing here knows about a UI. Module names match the TypeScript files.
 
 pub mod audio_format;
+pub mod crossfade;
 pub mod error;
 pub mod hash;
 pub mod js;
