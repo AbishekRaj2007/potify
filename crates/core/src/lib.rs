@@ -6,6 +6,7 @@ pub mod cache;
 pub mod crossfade;
 pub mod error;
 pub mod fetch;
+pub mod gapless;
 pub mod hash;
 pub mod http;
 pub mod js;
