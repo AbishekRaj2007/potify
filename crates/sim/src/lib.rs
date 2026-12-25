@@ -5,3 +5,4 @@ pub mod model;
 pub mod report;
 pub mod rng;
 pub mod scenarios;
+pub mod source_sim;

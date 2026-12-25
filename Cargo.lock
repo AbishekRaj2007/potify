@@ -1562,6 +1562,7 @@ dependencies = [
  "clap",
  "libm",
  "swarmplay-core",
+ "tokio",
 ]
 
 [[package]]

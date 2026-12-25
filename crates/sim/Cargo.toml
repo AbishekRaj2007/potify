@@ -13,3 +13,6 @@ workspace = true
 clap = { version = "4", features = ["derive"] } # command-line flags and --help
 libm = "0.2"                                    # the same fdlibm math as V8, so the tables compare exactly
 swarmplay-core = { path = "../core" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "test-util"] } # paused clock, to replay the real hedged race
