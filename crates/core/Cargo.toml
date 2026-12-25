@@ -26,6 +26,7 @@ bytes = "1"                                                                # sha
 futures-util = "0.3"                                                       # response streams, races between futures
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] } # HTTP client
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }     # timers and background downloads
+tokio-util = "0.7"                                                         # CancellationToken, the AbortSignal of tokio
 
 [dev-dependencies]
 proptest = "1" # property tests (fast-check in the TypeScript version)

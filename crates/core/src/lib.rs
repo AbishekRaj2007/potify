@@ -5,6 +5,7 @@ pub mod audio_format;
 pub mod cache;
 pub mod crossfade;
 pub mod error;
+pub mod fetch;
 pub mod hash;
 pub mod http;
 pub mod js;
