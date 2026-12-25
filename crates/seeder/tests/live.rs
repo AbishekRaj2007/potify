@@ -24,11 +24,12 @@ use webrtc::{
     peer_connection::{RTCPeerConnection, sdp::session_description::RTCSessionDescription},
 };
 
-const PEER_ID: &str = "-LL0001-abcdefghijkl";
 const BLOCK: usize = 16 * 1024;
 
 /// A listener's side of the connection: what it received, as one stream.
 struct Listener {
+    /// Different for every listener, because the tracker delivers answers by it.
+    peer_id: [u8; 20],
     connection: Arc<RTCPeerConnection>,
     channel: Arc<RTCDataChannel>,
     received: mpsc::UnboundedReceiver<Bytes>,
@@ -37,7 +38,8 @@ struct Listener {
 
 impl Listener {
     /// Ask the tracker for a seeder and connect to it.
-    async fn connect(tracker: &str, meta: &Metainfo) -> Self {
+    async fn connect(tracker: &str, meta: &Metainfo, number: u8) -> Self {
+        let peer_id = [b'a' + number; 20];
         let connection =
             APIBuilder::new().build().new_peer_connection(Default::default()).await.unwrap();
         let channel = connection.create_data_channel("wire", None).await.unwrap();
@@ -56,9 +58,13 @@ impl Listener {
         let sdp = connection.local_description().await.unwrap().sdp;
 
         let hash: String = meta.infohash.iter().map(|b| char::from(*b)).collect();
+        // WebTorrent sends five offers too. The tracker hands them to as many peers, the seeder among them.
+        let offer = json!({
+            "offer": { "type": "offer", "sdp": sdp }, "offer_id": "12345678901234567890",
+        });
         let announce = json!({
-            "action": "announce", "info_hash": hash, "peer_id": PEER_ID, "left": 1, "event": "started",
-            "offers": [{ "offer": { "type": "offer", "sdp": sdp }, "offer_id": "12345678901234567890" }],
+            "action": "announce", "info_hash": hash, "peer_id": str::from_utf8(&peer_id).unwrap(), "left": 1, "event": "started",
+            "offers": vec![offer; 5],
         });
         // The seeder may still be on its way to the tracker, so ask again until it answers.
         let (mut ws, _) = connect_async(tracker).await.unwrap();
@@ -80,7 +86,13 @@ impl Listener {
         let answer = RTCSessionDescription::answer(answer).unwrap();
         connection.set_remote_description(answer).await.unwrap();
         open.recv().await.unwrap();
-        Self { connection: Arc::new(connection), channel, received, buffer: BytesMut::new() }
+        Self {
+            peer_id,
+            connection: Arc::new(connection),
+            channel,
+            received,
+            buffer: BytesMut::new(),
+        }
     }
 
     async fn read(&mut self, len: usize) -> Bytes {
@@ -102,10 +114,7 @@ impl Listener {
     }
 
     async fn download(&mut self, meta: &Metainfo) -> Vec<u8> {
-        self.channel
-            .send(&handshake(meta, PEER_ID.as_bytes().try_into().unwrap(), false))
-            .await
-            .unwrap();
+        self.channel.send(&handshake(meta, &self.peer_id, false)).await.unwrap();
         assert_eq!(self.read(68).await[28..48], meta.infohash);
         self.message(5).await; // bitfield
         self.channel.send(&Bytes::from_static(&[0, 0, 0, 1, 2])).await.unwrap(); // interested
@@ -152,13 +161,13 @@ async fn listeners_download_a_song_over_webrtc() {
     let seeder = Arc::new(Seeder::new(library, vec![tracker.clone()], None, &[]));
     let running = tokio::spawn(seeder.clone().run());
 
-    let listen = async || {
-        let mut l = Listener::connect(&tracker, &meta).await;
+    let listen = async |number| {
+        let mut l = Listener::connect(&tracker, &meta, number).await;
         let got = l.download(&meta).await;
         l.connection.close().await.unwrap();
         assert!(meta.matches(&got));
     };
-    let all = async { tokio::join!(listen(), listen(), listen()) };
+    let all = async { tokio::join!(listen(0), listen(1), listen(2)) };
     timeout(Duration::from_secs(60), all).await.expect("the downloads finish");
     assert_eq!((seeder.served(), seeder.uploaded()), (3, 3 * data.len() as u64));
     running.abort();
