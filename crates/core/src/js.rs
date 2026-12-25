@@ -83,6 +83,22 @@ pub fn encode_uri_component(s: &str) -> String {
     out
 }
 
+/// `new Date(ms).toISOString()`
+pub fn iso_string(ms: i64) -> String {
+    // Days to a calendar date, counting from 1 March so the leap day comes last (Howard Hinnant's method).
+    let days = ms.div_euclid(86_400_000) + 719_468;
+    let era = days.div_euclid(146_097);
+    let doe = days.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    let t = ms.rem_euclid(86_400_000);
+    let (h, m, s) = (t / 3_600_000, t / 60_000 % 60, t / 1000 % 60);
+    format!("{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}.{:03}Z", t % 1000)
+}
+
 /// Close to `a.localeCompare(b)`: letters compare without case or accents first, and digits come before
 /// letters. The full rules need the ICU tables, which is too much for ordering a list of titles.
 pub fn locale_cmp(a: &str, b: &str) -> Ordering {
@@ -157,6 +173,18 @@ mod tests {
         let mut v = ["b", "É", "a", "10", "Z", "e", "A"];
         v.sort_by(|a, b| locale_cmp(a, b));
         assert_eq!(v, ["10", "a", "A", "b", "e", "É", "Z"]);
+    }
+
+    #[test]
+    fn writes_dates_like_to_iso_string() {
+        for (ms, want) in [
+            (0, "1970-01-01T00:00:00.000Z"),
+            (951_782_400_123, "2000-02-29T00:00:00.123Z"),
+            (1_766_707_199_000, "2025-12-25T23:59:59.000Z"),
+            (-1, "1969-12-31T23:59:59.999Z"),
+        ] {
+            assert_eq!(iso_string(ms), want);
+        }
     }
 
     #[test]

@@ -25,6 +25,7 @@ pub mod public_swarm;
 pub mod queue;
 pub mod recommend;
 pub mod replica;
+pub mod s3;
 pub mod scrape;
 pub mod search;
 pub mod settings;

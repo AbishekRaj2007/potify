@@ -25,6 +25,8 @@ async-trait = "0.1"                                                        # tra
 bytes = "1"                                                                # shares a downloaded song without copying it
 encoding_rs = "0.8"                                                        # Latin-1 and UTF-16 text in ID3 tags
 futures-util = "0.3"                                                       # response streams, races between futures
+hmac = "0.13"                                                              # request signing for S3 and ButterGateway
+percent-encoding = "2"                                                     # decodes URL paths before they are signed
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] } # HTTP client
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }     # timers and background downloads
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] } # WebSocket trackers
