@@ -12,6 +12,7 @@ use crate::files::{check_private, read_json};
 mod download;
 mod duration;
 pub mod sync;
+pub mod watch;
 
 /// The license and source for a song without a catalog entry. Rule 1: a known license, and a source page or
 /// the statement that it is the publisher's own work.
