@@ -15,6 +15,7 @@ use crate::{
 pub mod actions;
 pub mod mirrors;
 pub mod site_mirror;
+pub mod songs;
 #[cfg(test)]
 pub(crate) mod testing;
 
