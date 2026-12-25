@@ -12,6 +12,7 @@ pub mod loudness_file;
 pub mod random;
 pub mod relay;
 pub mod seed_file;
+pub mod studio;
 pub mod torrent;
 pub mod tracker;
 pub mod validate;
