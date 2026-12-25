@@ -7,8 +7,10 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use swarmplay_seeder::{
     build_catalog::build_catalog,
+    butterdb::{self, ButterConfig, http_client},
     catalog_sign::{keygen, sign_catalog},
     config::{Config, find_repo_root, real_env},
+    dashboard::{Studio, server::start_dashboard},
     files::read_json,
     relay::start_relay,
     tracker::start_tracker,
@@ -28,6 +30,11 @@ enum Command {
     /// Build, check and sign the catalog
     #[command(subcommand)]
     Catalog(Catalog),
+    /// Open the publisher dashboard, on this machine only
+    Dashboard {
+        #[arg(long, env = "DASHBOARD_PORT", default_value_t = 3200)]
+        port: u16,
+    },
     /// Run a local tracker (development only)
     Tracker {
         #[arg(long, env = "TRACKER_PORT", default_value_t = 8000)]
@@ -50,6 +57,10 @@ enum Catalog {
     Sign,
     /// Build, then sign
     Publish,
+    /// Upload the songs to the ButterDB bucket, then sign
+    PushButterdb,
+    /// List what is in the ButterDB bucket
+    LsButterdb,
     /// Check that every song has a license and a source
     Validate {
         /// Another file to check, instead of catalog/seed.json
@@ -75,6 +86,8 @@ async fn catalog(command: Catalog) -> Result<()> {
             build_catalog(&cfg).await?;
             sign_catalog(&cfg)?;
         }
+        Catalog::PushButterdb => butterdb::push_all(&config()?, http_client()).await?,
+        Catalog::LsButterdb => butterdb::list(&config()?, http_client()).await?,
         Catalog::Validate { file } => {
             let file = file.map_or_else(|| config().map(|c| c.seed_json), Ok)?;
             match validate_seed(&read_json(&file)?) {
@@ -89,6 +102,14 @@ async fn catalog(command: Catalog) -> Result<()> {
 async fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::Catalog(command) => catalog(command).await?,
+        Command::Dashboard { port } => {
+            let cfg = config()?;
+            let store = ButterConfig::load(&cfg.butterdb_file)?;
+            let url = start_dashboard(Studio::new(cfg, store, http_client()), port).await?;
+            println!("Swarmplay dashboard (this machine only): {url}");
+            println!("Open that link once; Ctrl-C stops the dashboard.");
+            tokio::signal::ctrl_c().await?;
+        }
         Command::Tracker { port } => {
             let at = start_tracker(&format!("0.0.0.0:{port}")).await?;
             println!("tracker listening on ws://localhost:{} (development only)", at.port());

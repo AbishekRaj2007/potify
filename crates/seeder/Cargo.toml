@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 async-trait = "0.1"                                                      # the source page fetcher, faked in tests
 anyhow = "1"                                                             # errors with context for the command line
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] } # the dashboard's HTTP server
 bytes = "1"                                                              # upload bodies, shared without copying
 clap = { version = "4", features = ["derive", "env"] } # the command line, with help for every command
 futures-util = { version = "0.3", features = ["sink"] }                  # WebSocket streams

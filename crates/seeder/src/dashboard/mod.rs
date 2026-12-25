@@ -16,6 +16,7 @@ pub mod actions;
 pub mod guard;
 pub mod health;
 pub mod mirrors;
+pub mod server;
 pub mod site_mirror;
 pub mod songs;
 pub mod source;
