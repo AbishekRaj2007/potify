@@ -14,5 +14,7 @@ pub mod licenses;
 pub mod loudness;
 pub mod manifest;
 pub mod peer_locality;
+pub mod play_counter;
 pub mod settings;
+pub mod sleep_timer;
 pub mod types;
