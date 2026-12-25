@@ -15,13 +15,18 @@ serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"                                                            # typed errors without boilerplate
 ryu-js = "1"                                                                # prints numbers exactly like JavaScript (signatures cover the text)
 unicode-normalization = "0.1"                                              # accent-insensitive names, like String.normalize
-
 base64 = "0.23"                                                            # base64url keys and signatures
 ed25519-dalek = "3"                                                        # Ed25519, the same signatures as WebCrypto
 getrandom = "0.4"                                                          # new channel keys from the system's random source
 libm = "0.2"                                                               # fdlibm math like V8's, so simulator tables compare exactly
 sha2 = "0.11"                                                              # SHA-256
 url = "2"                                                                  # the same WHATWG URL rules as browsers
+async-trait = "0.1"                                                        # traits with async methods behind `dyn`
+bytes = "1"                                                                # shares a downloaded song without copying it
+futures-util = "0.3"                                                       # response streams, races between futures
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] } # HTTP client
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }     # timers and background downloads
 
 [dev-dependencies]
 proptest = "1" # property tests (fast-check in the TypeScript version)
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] } # paused clock: timeouts are tested without waiting

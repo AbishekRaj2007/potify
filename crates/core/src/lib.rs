@@ -6,6 +6,7 @@ pub mod cache;
 pub mod crossfade;
 pub mod error;
 pub mod hash;
+pub mod http;
 pub mod js;
 pub mod licenses;
 pub mod loudness;
