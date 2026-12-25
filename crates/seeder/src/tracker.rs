@@ -5,6 +5,7 @@
 
 use std::{
     collections::HashMap,
+    hash::{BuildHasher, RandomState},
     net::SocketAddr,
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
@@ -114,10 +115,14 @@ impl Swarms {
             }
             return None;
         }
-        // Hand out the offers, one per peer. `HashMap` order is random, which is what we want here.
-        let others = swarm.into_iter().flatten().filter(|(peer_id, _)| *peer_id != id);
+        // Hand out the offers, one per peer, to other peers every time. Always choosing the same ones would
+        // keep a listener from ever meeting the seeder.
+        let mut others: Vec<(&String, &Peer)> =
+            swarm.into_iter().flatten().filter(|(peer_id, _)| *peer_id != id).collect();
+        let order = RandomState::new();
+        others.sort_by_cached_key(|(peer_id, _)| order.hash_one(peer_id));
         let offers = msg["offers"].as_array().into_iter().flatten().take(MAX_OFFERS);
-        for ((_, peer), offer) in others.zip(offers) {
+        for ((_, peer), offer) in others.into_iter().zip(offers) {
             let offer = json!({
                 "action": "announce", "offer": offer["offer"], "offer_id": offer["offer_id"],
                 "peer_id": id, "info_hash": hash,
@@ -276,6 +281,23 @@ mod tests {
         assert_eq!(seeder.send(&mut s, answer), None);
         let got = listener.received().unwrap();
         assert_eq!((&got["answer"]["sdp"], &got["offer_id"]), (&json!("A"), &json!("o1")));
+    }
+
+    #[test]
+    fn repeated_offers_reach_every_peer() {
+        let mut s = Swarms::default();
+        let mut others: Vec<_> =
+            (0..20).map(|i| Client::new(i, char::from(b'a' + i as u8))).collect();
+        for o in &others {
+            o.send(&mut s, json!({}));
+        }
+        let mut met = std::collections::HashSet::new();
+        let listener = Client::new(99, 'z');
+        for _ in 0..400 {
+            listener.send(&mut s, offer("x"));
+            met.extend(others.iter_mut().filter_map(|o| o.received().map(|_| o.id)));
+        }
+        assert_eq!(met.len(), 20);
     }
 
     #[test]
