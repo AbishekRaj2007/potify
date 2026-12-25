@@ -2,6 +2,7 @@
 //! Nothing here knows about a UI. Module names match the TypeScript files.
 
 pub mod audio_format;
+pub mod availability;
 pub mod cache;
 pub mod crossfade;
 pub mod duplicates;
@@ -17,6 +18,7 @@ pub mod manifest;
 pub mod peer_locality;
 pub mod play_counter;
 pub mod predict;
+pub mod presence;
 pub mod queue;
 pub mod recommend;
 pub mod search;
