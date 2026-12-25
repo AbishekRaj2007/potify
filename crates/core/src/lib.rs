@@ -9,6 +9,7 @@ pub mod duplicates;
 pub mod error;
 pub mod fetch;
 pub mod gapless;
+pub mod gateway;
 pub mod hash;
 pub mod http;
 pub mod js;
