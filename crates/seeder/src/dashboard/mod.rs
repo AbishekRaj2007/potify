@@ -13,6 +13,7 @@ use crate::{
 };
 
 pub mod actions;
+pub mod guard;
 pub mod health;
 pub mod mirrors;
 pub mod site_mirror;
