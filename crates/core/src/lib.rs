@@ -21,6 +21,7 @@ pub mod peer_locality;
 pub mod play_counter;
 pub mod predict;
 pub mod presence;
+pub mod public_swarm;
 pub mod queue;
 pub mod recommend;
 pub mod replica;
