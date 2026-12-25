@@ -13,6 +13,7 @@ workspace = true
 anyhow = "1"                                                             # errors with context for the command line
 serde = { version = "1", features = ["derive"] }                         # seed.json and config files
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] } # writes files the way JSON.stringify does
+sha1 = "0.11"                                                            # BitTorrent v1 piece hashes and infohash
 swarmplay-core = { path = "../core" }
 
 [dev-dependencies]

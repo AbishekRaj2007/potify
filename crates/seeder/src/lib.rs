@@ -4,3 +4,4 @@
 pub mod config;
 pub mod files;
 pub mod seed_file;
+pub mod torrent;
