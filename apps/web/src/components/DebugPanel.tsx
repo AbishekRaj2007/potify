@@ -60,7 +60,10 @@ function DebugPanelInner() {
               <li key={i}>
                 {r.infohash.slice(0, 8)} {r.transport} cache={r.sourceMix.cache} peers=
                 {r.sourceMix.peers} webseed={r.sourceMix.webseed} ttfa={r.ttfaMs ?? '?'}ms cached=
-                {r.cached} retries={r.integrityRetries}
+                {r.cached} retries={r.integrityRetries} paths=
+                {Object.entries(r.peerPaths ?? {})
+                  .map(([path, n]) => `${path}:${n}`)
+                  .join(',') || '-'}
               </li>
             ))}
             {reports.length === 0 ? (
@@ -88,6 +91,9 @@ function DebugPanelInner() {
                   <li key={i}>
                     {w.type}: ↓{(w.down / 1024).toFixed(0)}K ({(w.downSpeed / 1024).toFixed(0)}K/s)
                     ↑{(w.up / 1024).toFixed(0)}K
+                    {w.link
+                      ? ` · ${w.link.path}${w.link.rttMs === null ? '' : ` ${w.link.rttMs}ms`}`
+                      : ''}
                   </li>
                 ))}
               </ul>

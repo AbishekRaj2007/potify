@@ -2,11 +2,13 @@
 // Enforces CLAUDE.md hard rule 1: every catalog track carries license, license_url and source_url,
 // and the license is one of the permitted families. Run in CI (pnpm catalog:validate).
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const seed = JSON.parse(readFileSync(join(root, 'catalog', 'seed.json'), 'utf8'));
+// An optional path checks another seed file (for example a draft) instead of catalog/seed.json.
+const file = process.argv[2] ?? join(root, 'catalog', 'seed.json');
+const seed = JSON.parse(readFileSync(file, 'utf8'));
 const ALLOWED = new Set([
   'CC0',
   'CC-BY-4.0',
@@ -54,9 +56,20 @@ for (const t of seed.tracks) {
         if (typeof m !== 'string' || !m.startsWith('https://') || m.length > 2048 || !isHttp(m))
           errors.push(`${where}: mirror "${String(m).slice(0, 60)}" must be an https URL`);
   }
+  // Loudness (decision 0041): optional; the same range devices accept (core MIN/MAX_LOUDNESS_LUFS), or they drop the song.
+  if (
+    t.loudnessLufs !== undefined &&
+    (typeof t.loudnessLufs !== 'number' ||
+      !Number.isFinite(t.loudnessLufs) ||
+      t.loudnessLufs < -70 ||
+      t.loudnessLufs > 0)
+  )
+    errors.push(`${where}: loudnessLufs must be a number from -70 to 0`);
 }
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
-console.log(`seed.json OK: ${seed.tracks.length} tracks, all with license + source`);
+console.log(
+  `${relative(process.cwd(), file)} OK: ${seed.tracks.length} tracks, all with license + source`,
+);

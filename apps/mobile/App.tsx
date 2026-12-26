@@ -17,6 +17,7 @@ import { TrackScreen } from './src/screens/TrackScreen';
 import { useCatalog } from './src/state/catalog-store';
 import { useNav, type Route, type Tab } from './src/state/nav-store';
 import { useOffline } from './src/state/offline-store';
+import { useSound } from './src/state/sound-store';
 import { useTaste } from './src/state/taste-store';
 import { useToast } from './src/state/toast-store';
 import { useUpdate } from './src/state/update-store';
@@ -73,6 +74,7 @@ export default function App() {
   useEffect(() => {
     void useOffline.getState().init();
     void useTaste.getState().load();
+    void useSound.getState().load();
     void useCatalog.getState().load();
     void loadSourceHealth(kv); // which hosts answered fast or failed before, so plays start on the best one
     void autoStartLobby();

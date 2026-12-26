@@ -17,6 +17,9 @@ describe('settings', () => {
   });
 
   it('keeps crossfade off by default and within 0..12 whole seconds', () => {
+    expect(parseSettings({}).gapless).toBe(true);
+    expect(parseSettings({ gapless: false }).gapless).toBe(false);
+    expect(parseSettings({ gapless: 'yes' }).gapless).toBe(true);
     expect(parseSettings({}).crossfadeS).toBe(0);
     expect(parseSettings({ crossfadeS: 5.7 }).crossfadeS).toBe(5);
     expect(parseSettings({ crossfadeS: 99 }).crossfadeS).toBe(12);

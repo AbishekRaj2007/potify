@@ -1,6 +1,7 @@
 import type { CatalogTrack } from '@swarmplay/core';
 import { currentTrack, usePlayer } from '../src/player/player-store';
 import { loadSourceHealth } from '../src/player/source-health';
+import { useSound } from '../src/state/sound-store';
 
 const song = (n: number, over: Partial<CatalogTrack> = {}): CatalogTrack => ({
   id: `h${n}`,
@@ -28,6 +29,19 @@ beforeEach(async () => {
 });
 
 describe('player queue', () => {
+  it('turns loud songs down unless "Even out volume" is off, and remembers the choice', async () => {
+    const loud = song(9, { loudnessLufs: -8 });
+    usePlayer.getState().playFrom([loud], 'h9', () => null);
+    expect(usePlayer.getState().queue[0]?.volume).toBeLessThan(1);
+    await useSound.getState().setEvenVolume(false);
+    usePlayer.getState().playFrom([loud], 'h9', () => null);
+    expect(usePlayer.getState().queue[0]?.volume).toBe(1);
+    useSound.setState({ evenVolume: true });
+    await useSound.getState().load();
+    expect(useSound.getState().evenVolume).toBe(false); // read back from the phone's storage
+    await useSound.getState().setEvenVolume(true);
+  });
+
   it('starts at the tapped song and plays', () => {
     expect(usePlayer.getState().playFrom(list, 'h2', () => null)).toBe(true);
     expect(now()).toBe('h2');

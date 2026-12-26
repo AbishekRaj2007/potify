@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
+
+# A new push to the same branch or pull request makes the older run pointless: cancel it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -26,9 +31,30 @@ jobs:
       # Production dependencies only; see docs/decisions.md 0014 for the one accepted advisory.
       - run: pnpm audit --prod --audit-level=critical
 
+  # The Rust port of core, simulator and seeder (docs/rust-port.md).
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      # Some tests measure real audio files; they skip themselves without ffmpeg.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
   e2e:
     runs-on: ubuntu-latest
     needs: checks
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,7 +65,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm rebuild node-datachannel esbuild
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # Reuse the downloaded Chromium between runs; the key changes with the Playwright version.
+      - id: pw
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        working-directory: apps/web
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - run: pnpm exec playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: apps/web
+      # The browser is cached, but its system libraries are not.
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
         working-directory: apps/web
       # The E2E run synthesizes its own throwaway test tones and signs a test channel (apps/web/e2e/fixtures.mjs).
       - run: pnpm test:e2e
+      # On failure, keep Playwright's screenshots, traces and page snapshots to look at.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: apps/web/test-results/
+          retention-days: 7

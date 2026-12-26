@@ -65,7 +65,7 @@ describe('joinSongs', () => {
         { key: `${sha('d')}.m4a`, size: 40 },
       ],
       seed: [
-        track({ slug: 'p', sha256: sha('a') }),
+        track({ slug: 'p', sha256: sha('a'), loudnessLufs: -14.2 }),
         track({ slug: 'u', sha256: sha('b') }),
         track({ slug: 'n', sha256: sha('e') }),
         track({ slug: 'x', sha256: sha('d') }),
@@ -79,8 +79,9 @@ describe('joinSongs', () => {
       state: 'published',
       hasTorrent: true,
       url: `https://h/b/${sha('a')}.m4a`,
+      loudnessLufs: -14.2,
     });
-    expect(by[sha('b')]?.state).toBe('uploaded');
+    expect(by[sha('b')]).toMatchObject({ state: 'uploaded', loudnessLufs: null });
     expect(by[sha('e')]).toMatchObject({ state: 'not-uploaded', url: null });
     expect(by[sha('c')]?.state).toBe('orphan');
     expect(by[sha('d')]?.state).toBe('blocked');

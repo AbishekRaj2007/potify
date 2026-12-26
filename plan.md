@@ -375,7 +375,7 @@ Tasks
 - [x] Policy: target replicas per track (popularity-weighted, e.g. 3 to 10); for under-replicated tracks, send "please fetch X" to online users with free **donated** space
 - [x] Prefer donors whose online hours differ from the owner's
 - [x] Mailbox eviction rule uses real `seeding` replica counts
-- [ ] Locality-aware peer preference (same LAN / low RTT) where WebRTC stats allow *(not implemented: WebTorrent does not expose peer selection)*
+- [x] Locality-aware peer preference (same LAN / low RTT) where WebRTC stats allow *(web: swarm downloads let relayed and far peers go once close ones feed playback; the Nostr transport asks the best-connected peer first; Stats shows bytes by path; `docs/decisions.md` 0044-0045, results in `docs/sim-results-locality.md`)*
 
 AC
 - In the simulator, killing the original uploader keeps availability >= 99% for tracks with target replicas met.
@@ -397,7 +397,8 @@ AC
 ### Phase 9: Stretch (pick what is interesting)
 - Head/body split so the first ~10 s of popular tracks is cached widely
 - [x] Predictive prefetch (Markov chain over next-track transitions), Wi-Fi only *(web; `docs/decisions.md` 0040, results in `docs/sim-results-prefetch.md`; Android needs a media cache first)*
-- [x] Even out volume (publisher-measured, signed BS.1770 loudness) and optional crossfade *(`docs/decisions.md` 0041)*
+- [x] Even out volume (publisher-measured, signed BS.1770 loudness) and optional crossfade *(`docs/decisions.md` 0041; the Android app has the same switch, 0046; crossfade has an E2E test)*
+- [x] Gapless playback: the next song is loaded on a second element in the last 15 s (5 s when saving data) and starts within milliseconds *(web; `docs/decisions.md` 0043, 0046)*
 - Erasure-coded shards (Reed-Solomon WASM; systematic code so playback does not need decoding)
 - libp2p transport and custom protocol
 - Contribution score and tit-for-tat priority

@@ -34,6 +34,8 @@ test('publish in the app, then a fresh browser subscribes to the exported catalo
     timeout: 30_000,
   });
   await expect(pub.getByText('Your songs (1)')).toBeVisible();
+  // The browser measured its loudness while adding it (for "Even out volume" on listeners' devices).
+  await expect(pub.getByText(/-\d+(\.\d)? LUFS/)).toBeVisible();
 
   // Export (download mode works in every browser): default.json, channel.json, torrent, audio.
   const downloads: Download[] = [];

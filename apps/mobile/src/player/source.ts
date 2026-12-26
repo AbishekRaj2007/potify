@@ -34,6 +34,8 @@ export function toPlayerTrack(
   t: CatalogTrack,
   localPath: string | null,
   rank: (urls: string[]) => string[] = (u) => u,
+  /** Settings "Even out volume"; off plays every song as it is. */
+  evenVolume = true,
 ): PlayerTrack | null {
   const base = {
     id: t.infohash,
@@ -44,7 +46,7 @@ export function toPlayerTrack(
     ...(t.durationS > 0 ? { duration: t.durationS } : {}),
     contentType: formatMime(t.format),
     // From the signed catalog's loudness; quiet or unmeasured songs play as they are, never boosted.
-    volume: loudnessFactor(t.loudnessLufs),
+    volume: evenVolume ? loudnessFactor(t.loudnessLufs) : 1,
   };
   if (localPath) return { ...base, url: `file://${localPath}`, from: 'cache' };
   // Best source first for this phone (src/player/source-health.ts); the rest are the fallbacks, in that order.
@@ -60,11 +62,12 @@ export function buildQueue(
   startId: string,
   localPathOf: (t: CatalogTrack) => string | null,
   rank?: (urls: string[]) => string[],
+  evenVolume = true,
 ): { queue: PlayerTrack[]; startIndex: number } {
   const queue: PlayerTrack[] = [];
   let startIndex = 0;
   for (const t of tracks) {
-    const p = toPlayerTrack(t, localPathOf(t), rank);
+    const p = toPlayerTrack(t, localPathOf(t), rank, evenVolume);
     if (!p) continue;
     if (t.id === startId) startIndex = queue.length;
     queue.push(p);

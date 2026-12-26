@@ -32,7 +32,7 @@ The interface follows the look and feel of Apple Music, with translucent "liquid
 - **Catalog = signed manifest.** Ed25519-signed JSON: tracks (with license + source), a blocklist, a sequence number (anti-rollback). Devices pin the channel's public key; an edited or wrongly-signed manifest is rejected and entries missing a license are ignored.
 - **Availability** comes from the swarm itself: the tracker is asked how many peers hold each song.
 - **Several sources per song.** An entry may list up to 8 signed mirrors of the identical file. Each device ranks hosts by its own measured speed and failures and probes the best one, starting a backup only if it is slow (hedging); a source that serves wrong bytes or fails mid-song is skipped. The publisher dashboard can mirror a song on the site itself and flags songs with fewer than two working links (`docs/decisions.md` 0037-0039).
-- **Smarter playback.** The device learns which song a listener usually plays next (a small Markov chain over its own plays, never sent anywhere) and warms it up on unmetered connections. Loudness is measured by the publisher (ITU-R BS.1770), signed into the catalog and used to turn loud songs down, and an optional crossfade overlaps songs (`docs/decisions.md` 0040-0041).
+- **Smarter playback.** The device learns which song a listener usually plays next (a small Markov chain over its own plays, never sent anywhere) and warms it up on unmetered connections. Loudness is measured by the publisher (ITU-R BS.1770), signed into the catalog and used to turn loud songs down, an optional crossfade overlaps songs, and the next song is loaded on a second audio element shortly before the end so it starts with no gap (`docs/decisions.md` 0040-0043).
 - **Takedown** = the publisher adds the file's hash to the blocklist and re-signs; devices purge it on their next update.
 - **Reports** open the channel's `reportUrl` (a GitHub issues page or a `mailto:` link).
 - **Requests** go to a local wishlist and download automatically once a peer has the song.
@@ -70,7 +70,7 @@ How devices find each other: the browser asks a public STUN server for the netwo
 
 ## Android app
 
-`apps/mobile` is a React Native CLI app for Android with the web app's look (same icons, colours, tab bar and player bar). It loads the same signed channel, with the channel key built into the app, plays songs from the hosted copy in the background with notification controls, and saves songs offline through the same `CacheManager` rules (space reserved first, SHA-256 checked, never above your limit). It looks like the web app (colour field, glass, five tabs, Home shelves with on-device suggestions) and joins the same **Nearby** lobby as browsers on your wifi: it plays what they share, straight from their devices, and shares back the songs it holds. Adding your own files from the phone comes next. How to run it: `apps/mobile/README.md`. Details: `docs/decisions.md` 0031 and 0032.
+`apps/mobile` is a React Native CLI app for Android with the web app's look (same icons, colours, tab bar and player bar). It loads the same signed channel, with the channel key built into the app, plays songs from the hosted copy in the background with notification controls, and saves songs offline through the same `CacheManager` rules (space reserved first, SHA-256 checked, never above your limit). It looks like the web app (colour field, glass, five tabs, Home shelves with on-device suggestions) and joins the same **Nearby** lobby as browsers on your wifi: it plays what they share, straight from their devices, and shares back the songs it holds. Like the web app, it turns loud songs down with the loudness signed into the catalog (Settings, Sound, "Even out volume"). Adding your own files from the phone comes next. How to run it: `apps/mobile/README.md`. Details: `docs/decisions.md` 0031 and 0032.
 
 ## Adding songs to the public library (no terminal needed)
 
@@ -104,6 +104,7 @@ pnpm blocks dependency install scripts by default; `pnpm-workspace.yaml` allow-l
 | `pnpm test`                                                           | Unit, property, manifest-signing and real-swarm integration tests                                       |
 | `pnpm test:e2e`                                                       | Playwright against a production build + local tracker + seeder (generates its own throwaway test tones) |
 | `pnpm sim -- --all --nodes 20`                                        | Swarm simulator (`--mode browser` drives real Chromium)                                                 |
+| `cargo test`, `cargo run --release --bin swarmplay -- --help`         | The Rust port of core, simulator and seeder (`docs/rust-port.md`)                                       |
 | `pnpm lint && pnpm typecheck`                                         | Must pass before every commit                                                                           |
 
 ## Results
@@ -121,6 +122,7 @@ Numbers marked **model** come from the deterministic simulator (real cache logic
 | Corrupted piece                                                  | detected by piece hashes and by the SHA-256 check (retried from the web seed once, never cached) | integration test, real WebTorrent                                     |
 | Start time with a slow, sleeping primary and two mirrors         | p95 **4.3 s → 0.25 s** with ranked, hedged source choice vs fixed order                          | model, [`docs/sim-results-sources.md`](docs/sim-results-sources.md)   |
 | Instant song starts with next-song prediction                    | **67.7% → 69.8%** (queue warm-up alone → plus confident guesses), 7 MB extra per 100 plays       | model, [`docs/sim-results-prefetch.md`](docs/sim-results-prefetch.md) |
+| Relay (TURN) traffic per 30 MB song, 8 or 20 peers               | **−62 to −64%** with locality-aware peers, and no extra playback stalls                          | model, [`docs/sim-results-locality.md`](docs/sim-results-locality.md) |
 | Library page Lighthouse (mobile)                                 | performance **98**, accessibility 100, best practices 96, SEO 100                                | measured (taken before the DB removal)                                |
 
 Swarm model, 20 nodes with churn, throttled uplinks and ~18% NAT-restricted peers ([`docs/sim-results-20.md`](docs/sim-results-20.md)); with 30 nodes the no-backup "uploader leaves" scenario reaches 100% availability ([`docs/sim-results-30.md`](docs/sim-results-30.md)). At 20 nodes it does not (92-94%): replicas alone need about 30 regular listeners. The simulator still includes the replica controller as a _research model_ (it spreads songs onto volunteers' donated storage); the shipped app has no central component to run it, so it is not part of the app. Peer-offload and latency values are modeled; do not quote them as measurements.
@@ -130,6 +132,7 @@ Swarm model, 20 nodes with churn, throttled uplinks and ~18% NAT-restricted peer
 ```
 apps/web         Next.js PWA: local catalog, player, P2P transport, offline library, stats
 apps/seeder      Node: library seeder, dev tracker, catalog builder + signer
+crates           Rust port of packages/core, packages/sim and apps/seeder (docs/rust-port.md)
 apps/mobile      Android app (React Native CLI): catalog, player, offline saving; shares packages/core
 packages/core    Framework-free logic: manifest signing/verification, CacheManager, TrackFetcher, scrape, metrics
 packages/sim     Swarm simulator (model + Playwright runner)

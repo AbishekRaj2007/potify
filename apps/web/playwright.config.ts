@@ -14,9 +14,14 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3100',
+    // Kept only for failing tests (CI uploads them): what the page did, step by step.
+    trace: 'retain-on-failure',
     launchOptions: {
       args: [
         '--autoplay-policy=no-user-gesture-required',
+        // A fake audio sink: tests read playback positions, never the sound, and a machine with no or a
+        // stalled sound device would otherwise never advance currentTime.
+        '--disable-audio-output',
         // Let two headless pages find each other over loopback WebRTC.
         '--disable-features=WebRtcHideLocalIpsWithMdns',
       ],

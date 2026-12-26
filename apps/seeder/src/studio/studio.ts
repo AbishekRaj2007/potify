@@ -12,6 +12,10 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { startDashboard, type RunningDashboard } from '../dashboard/server';
 import { loadButterConfig } from '../push-butterdb';
+import { existsSync as exists } from 'node:fs';
+import { homedir } from 'node:os';
+import { loadGatewayConfig } from '../gateway-sync/sync';
+import { startWatcher, type Watcher } from '../gateway-sync/watch';
 import { endpointPort, funnelCovers, serverAnswered, studioPaths } from './lib';
 
 const run = promisify(execFile);
@@ -83,13 +87,53 @@ async function ensureFunnel(endpoint: string, publicUrl: string): Promise<void> 
     );
 }
 
+/** Reuse ButterGateway if it answers, otherwise start it (BUTTER_GATEWAY_DIR, default ~/projects/ButterGateway). */
+async function ensureGateway(baseUrl: string): Promise<ChildProcess | null> {
+  if ((await probe(`${baseUrl}/healthz`)) === 200) {
+    console.log('✓ Gateway      already running');
+    return null;
+  }
+  const dir = process.env.BUTTER_GATEWAY_DIR ?? join(homedir(), 'projects', 'ButterGateway');
+  const bin = join(dir, 'butter-gateway');
+  if (!existsSync(bin)) throw new Error(`not found at ${bin} (set BUTTER_GATEWAY_DIR)`);
+  const p = studioPaths();
+  mkdirSync(p.logDir, { recursive: true, mode: 0o700 });
+  const log = openSync(join(p.logDir, 'gateway.log'), 'a', 0o600);
+  const child = spawn(bin, ['serve'], { cwd: dir, stdio: ['ignore', log, log] });
+  if (!(await waitUntilUp(`${baseUrl}/healthz`, 30, child))) {
+    child.kill('SIGINT');
+    throw new Error(`did not start; see ${join(p.logDir, 'gateway.log')}`);
+  }
+  console.log('✓ Gateway      started');
+  return child;
+}
+
+/** The gateway is published on its own Funnel port (e.g. :8443), next to ButterDB on :443. */
+async function ensureFunnelPort(publicUrl: string, baseUrl: string): Promise<void> {
+  const u = new URL(publicUrl);
+  if (!u.hostname.endsWith('.ts.net')) return;
+  const bin = studioPaths().tailscaleBin;
+  const status = await run(bin, ['funnel', 'status']).then(
+    (r) => r.stdout,
+    () => '',
+  );
+  const port = u.port || '443';
+  if (!status.includes(`${u.hostname}${port === '443' ? '' : `:${port}`} (Funnel on)`))
+    await run(bin, ['funnel', '--bg', `--https=${port}`, baseUrl]);
+  console.log(`✓ Gateway link ${publicUrl}`);
+}
+
 async function main(): Promise<void> {
   const open = !process.argv.includes('--no-open');
   const b = loadButterConfig();
   const child = await ensureButterdb(b.endpoint);
   let dashboard: RunningDashboard | null = null;
 
+  let gatewayChild: ChildProcess | null = null;
+  let watcher: Watcher | null = null;
   const stop = async () => {
+    watcher?.stop();
+    if (gatewayChild && gatewayChild.exitCode === null) gatewayChild.kill('SIGINT');
     process.stdout.write('\nStopping… ');
     await dashboard?.close();
     if (child && child.exitCode === null) {
@@ -121,6 +165,20 @@ async function main(): Promise<void> {
   }
   console.log(`✓ Dashboard     ${dashboard.url}`);
   if (open) spawn('open', [dashboard.url], { stdio: 'ignore', detached: true }).unref();
+  // The ButterDB app's project (served by ButterGateway): new songs you upload there appear in Swarmplay by themselves.
+  if (exists(join(homedir(), '.swarmplay', 'gateway.json'))) {
+    try {
+      const g = loadGatewayConfig();
+      gatewayChild = await ensureGateway(g.baseUrl);
+      await ensureFunnelPort(g.publicUrl, g.baseUrl);
+      if (g.autoAdd) {
+        watcher = startWatcher({ log: (m) => console.log(m) });
+        console.log('✓ Auto-add     watching your ButterDB bucket every minute for new songs');
+      } else console.log('! Auto-add     off: set "autoAdd" in ~/.swarmplay/gateway.json');
+    } catch (e) {
+      console.log(`! Gateway       ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   console.log('\nSwarmplay studio is running. Keep this window open; Ctrl-C stops it.');
 }
 

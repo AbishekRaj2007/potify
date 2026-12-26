@@ -68,11 +68,13 @@ async function loadSongs() {
     const rows = await api('/api/songs'); body.textContent = '';
     if (!rows.length) { body.textContent = 'No songs yet. Use "Add song".'; return; }
     const t = el('table'); const hr = el('tr');
-    for (const h of ['Song','License','Size','State','']) hr.append(el('th', h)); t.append(hr);
+    for (const h of ['Song','License','Size','Loudness','State','']) hr.append(el('th', h)); t.append(hr);
     for (const r of rows) {
       const tr = el('tr'); const c1 = el('td'); c1.append(el('div', r.title)); c1.append(el('div', r.artist, 'dim'));
-      tr.append(c1, el('td', r.license || '-'), el('td', r.sizeBytes ? mb(r.sizeBytes) : '-'), el('td'));
-      tr.children[3].append(el('span', STATE[r.state] || r.state, 'tag ' + r.state));
+      const loud = el('td', r.loudnessLufs === null ? 'not measured' : r.loudnessLufs.toFixed(1) + ' LUFS', r.loudnessLufs === null ? 'dim' : '');
+      if (r.loudnessLufs === null) loud.title = 'Players cannot even out the volume of this song. Re-add it with ffmpeg installed to measure it.';
+      tr.append(c1, el('td', r.license || '-'), el('td', r.sizeBytes ? mb(r.sizeBytes) : '-'), loud, el('td'));
+      tr.children[4].append(el('span', STATE[r.state] || r.state, 'tag ' + r.state));
       const act = el('td');
       if (r.url && r.state !== 'blocked') { const p = el('button', 'Play', 'small'); p.onclick = () => { const a = $('player'); a.src = r.url; a.classList.remove('hidden'); a.play(); }; act.append(p, ' '); }
       if (r.sha256 && r.state !== 'blocked' && r.state !== 'orphan') { const m = el('button', 'Mirrors (' + r.mirrors.length + ')', 'small'); m.title = r.mirrors.join('\\n') || 'No mirrors: only the primary link serves this song'; m.onclick = () => editMirrors(r); act.append(m, ' '); const s = el('button', 'Mirror on site', 'small'); s.title = 'Copy this song into the web app so the deployed site serves it too'; s.onclick = () => siteMirror(r); act.append(s, ' '); }

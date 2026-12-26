@@ -36,6 +36,13 @@ describe('fetch order on the phone: cache, then web seed', () => {
     expect(toPlayerTrack(song(1), '/data/a.flac')?.volume).toBe(1);
   });
 
+  it('plays every song as it is when "Even out volume" is off', () => {
+    const loud = song(1, { loudnessLufs: -10 });
+    expect(toPlayerTrack(loud, null, undefined, false)?.volume).toBe(1);
+    const { queue } = buildQueue([loud], loud.id, () => null, undefined, false);
+    expect(queue[0]?.volume).toBe(1);
+  });
+
   it('cannot play a song with neither, or with a plain-http web seed', () => {
     expect(toPlayerTrack(song(2, { webSeedUrl: null }), null)).toBeNull();
     expect(toPlayerTrack(song(3, { webSeedUrl: 'http://example.org/3.flac' }), null)).toBeNull();

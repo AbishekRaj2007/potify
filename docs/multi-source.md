@@ -30,7 +30,7 @@ the Vercel site itself, a static host, a friend's server.
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Catalog format (`packages/core/src/manifest.ts`, `types.ts`) | New optional `mirrors: string[]` next to `webSeedUrl`; one helper `webSeedUrls(track)` returns primary + mirrors, deduplicated              |
 | Fetching (`track-fetcher.ts`, `http-transport.ts`)           | Try each source in order for the playable address and for the verified full download; fall through on error or timeout                      |
-| Player (`player-service.ts`)                                 | If the audio element fails mid-play on one source, switch to the next                                                                       |
+| Player (`source-switch.ts`)                                  | If the audio element fails mid-play on one source, switch to the next                                                                       |
 | Swarm                                                        | The `.torrent` carries every source in its `url-list` (BEP-19), so WebTorrent can fetch from any of them                                    |
 | Seeder and dashboard                                         | `seed.json` gets `mirrors`; `catalog:build` writes them into the torrent; the dashboard shows each song's sources and can add a mirror link |
 | Android and iPhone (`apps/mobile`)                           | Offline download and the player use the list the same way                                                                                   |

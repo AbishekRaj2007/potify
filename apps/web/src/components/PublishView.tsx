@@ -5,21 +5,10 @@ import { canPickFolder, downloadFiles, writeToFolder } from '@/lib/publisher/exp
 import { LICENSE_LABEL } from '@/lib/license-labels';
 import { useTaggedFiles } from '@/lib/music/tagged-files';
 import { usePublisher } from '@/lib/publisher/store';
+import { GithubSection } from './publish/GithubSection';
+import { KeySection } from './publish/KeySection';
+import { Msg, Section, type Messages } from './publish/parts';
 import { TaggedFiles } from './TaggedFiles';
-
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="glass space-y-3 rounded-[22px] p-5">
-    <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-    {children}
-  </section>
-);
-
-const Msg = ({ m }: { m: { ok: boolean; text: string } | null }) =>
-  m ? (
-    <p role={m.ok ? 'status' : 'alert'} className={`text-sm ${m.ok ? 'text-good' : 'text-bad'}`}>
-      {m.text}
-    </p>
-  ) : null;
 
 /**
  * Publish tool: create a signed catalog channel entirely in the browser (no terminal, no server).
@@ -29,14 +18,13 @@ const Msg = ({ m }: { m: { ok: boolean; text: string } | null }) =>
 export function PublishView() {
   const p = usePublisher();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Record<string, { ok: boolean; text: string } | null>>({});
+  const [msg, setMsg] = useState<Messages>({});
   const say = (k: string, ok: boolean, text: string) =>
     setMsg((m) => ({ ...m, [k]: { ok, text } }));
   useEffect(() => {
     void p.load();
   }, [p]);
 
-  const [keyJson, setKeyJson] = useState('');
   const tagged = useTaggedFiles();
   const [form, setForm] = useState({
     license: 'CC-BY-4.0',
@@ -48,7 +36,6 @@ export function PublishView() {
   const [importUrl, setImportUrl] = useState('/catalog/default.json');
   const [includeAll, setIncludeAll] = useState(false);
   const [blockedText, setBlockedText] = useState('');
-  const [commitUrl, setCommitUrl] = useState('');
   useEffect(() => setBlockedText(p.blocked.join('\n')), [p.blocked]);
 
   if (!p.loaded) return <p className="text-muted">Loading…</p>;
@@ -81,25 +68,6 @@ export function PublishView() {
     tagged.clear();
     setForm({ ...form, attested: false });
     (document.getElementById('publish-file') as HTMLInputElement | null)?.form?.reset();
-  }
-
-  async function doGithub() {
-    setBusy(true);
-    setCommitUrl('');
-    say('gh', true, 'Checking access, then building, signing and uploading…');
-    try {
-      const r = await p.publishToGithub(includeAll);
-      setCommitUrl(r.commitUrl);
-      say(
-        'gh',
-        true,
-        `Published ${r.summary}. If your Vercel project is connected to this repository, the site updates in about a minute.`,
-      );
-      if (r.warnings.length) say('warn', false, `Skipped: ${r.warnings.join('; ')}`);
-    } catch (e) {
-      say('gh', false, e instanceof Error ? e.message : 'Publishing failed.');
-    }
-    setBusy(false);
   }
 
   async function doExport(mode: 'folder' | 'download') {
@@ -137,69 +105,7 @@ export function PublishView() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <Section title="1. Your channel key">
-        {p.keys ? (
-          <>
-            <p className="text-muted text-xs">
-              Listeners trust this public key. Share it with the address of your catalog.
-            </p>
-            <p
-              className="bg-surface-2 rounded-md p-2 font-mono text-xs break-all"
-              data-testid="public-key"
-            >
-              {p.keys.publicKey}
-            </p>
-            <button
-              className="btn"
-              onClick={() => {
-                const url = URL.createObjectURL(
-                  new Blob([JSON.stringify(p.keys, null, 2)], { type: 'application/json' }),
-                );
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'channel.key.json';
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              Download key backup
-            </button>
-            <p className="text-warn text-xs">
-              The key is stored only in this browser. Back it up and keep the file private: if it is
-              lost, listeners must subscribe to a new key; if it leaks, anyone can publish as you.
-            </p>
-          </>
-        ) : (
-          <div className="space-y-3">
-            <button className="btn btn-primary" onClick={() => void p.createKeys()}>
-              Create a new key
-            </button>
-            <p className="text-muted text-xs">
-              Or continue an existing channel: paste the contents of its{' '}
-              <code>channel.key.json</code>.
-            </p>
-            <textarea
-              className="input font-mono"
-              rows={3}
-              value={keyJson}
-              onChange={(e) => setKeyJson(e.target.value)}
-              placeholder='{"publicKey":"…","privateKey":"…"}'
-            />
-            <button
-              className="btn"
-              disabled={!keyJson.trim()}
-              onClick={() =>
-                void p
-                  .importKeys(keyJson)
-                  .then((r) => say('key', r.ok, r.message ?? 'Key imported.'))
-              }
-            >
-              Use this key
-            </button>
-            <Msg m={msg.key ?? null} />
-          </div>
-        )}
-      </Section>
+      <KeySection msg={msg} say={say} />
 
       <Section title="2. Channel details">
         <label className="block text-sm">
@@ -329,6 +235,9 @@ export function PublishView() {
                 <span className="text-muted text-xs">
                   {t.hasFile ? 'audio stored in this browser' : 'already published'}
                   {t.exported ? '' : ' · not exported yet'}
+                  {t.track.loudnessLufs === undefined
+                    ? ' · loudness not measured'
+                    : ` · ${t.track.loudnessLufs.toFixed(1)} LUFS`}
                 </span>
               </span>
               <button
@@ -424,104 +333,7 @@ export function PublishView() {
         <Msg m={msg.warn ?? null} />
       </Section>
 
-      <Section title="7. Publish to GitHub (no terminal)">
-        <p className="text-muted text-xs">
-          Commits the catalog, audio and torrents to your GitHub repository in one step. If your
-          Vercel project is connected to that repository, the site redeploys by itself.
-        </p>
-        <label className="block text-sm">
-          Repository
-          <input
-            className="input mt-1"
-            value={p.github.repo}
-            placeholder="owner/name"
-            onChange={(e) => void p.setGithub({ repo: e.target.value.trim() })}
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm">
-            Branch
-            <input
-              className="input mt-1"
-              value={p.github.branch}
-              onChange={(e) => void p.setGithub({ branch: e.target.value.trim() })}
-            />
-          </label>
-          <label className="block text-sm">
-            Folder for the site&apos;s files
-            <input
-              className="input mt-1"
-              value={p.github.pathPrefix}
-              onChange={(e) => void p.setGithub({ pathPrefix: e.target.value.trim() })}
-            />
-          </label>
-        </div>
-        <label className="block text-sm">
-          GitHub access token
-          <input
-            type="password"
-            autoComplete="off"
-            className="input mt-1 font-mono"
-            value={p.githubToken}
-            placeholder="github_pat_…"
-            onChange={(e) => void p.setGithub({ token: e.target.value })}
-          />
-          <span className="text-muted text-xs">
-            Create a <em>fine-grained</em> token at GitHub → Settings → Developer settings →
-            Personal access tokens, limited to <strong>this one repository</strong> with{' '}
-            <strong>Contents: Read and write</strong> and a short expiry. It is sent only to
-            api.github.com.
-          </span>
-        </label>
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="accent-accent mt-1 h-4 w-4"
-            checked={p.github.remember}
-            onChange={(e) => void p.setGithub({ remember: e.target.checked })}
-          />
-          <span>
-            Remember the token in this browser{' '}
-            <span className="text-muted">
-              (anyone using this browser profile could then change that repository)
-            </span>
-          </span>
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <button
-            className="btn"
-            disabled={busy || !p.github.repo || !p.githubToken}
-            onClick={() =>
-              void p.checkGithub().then(
-                () => say('gh', true, 'The token can write to this repository.'),
-                (e: unknown) => say('gh', false, e instanceof Error ? e.message : 'Check failed.'),
-              )
-            }
-          >
-            Check access
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={busy || !p.keys || !p.github.repo || !p.githubToken}
-            onClick={() => void doGithub()}
-          >
-            Publish to GitHub
-          </button>
-        </div>
-        <Msg m={msg.gh ?? null} />
-        {commitUrl ? (
-          <p className="text-sm">
-            <a
-              className="text-accent underline"
-              href={commitUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View the commit on GitHub
-            </a>
-          </p>
-        ) : null}
-      </Section>
+      <GithubSection busy={busy} setBusy={setBusy} includeAll={includeAll} msg={msg} say={say} />
     </div>
   );
 }

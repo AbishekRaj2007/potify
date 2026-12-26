@@ -45,6 +45,8 @@ export interface WtTorrent {
   ): void;
   once(event: 'ready' | 'done' | 'error', cb: (...a: never[]) => void): void;
   off(event: string, cb: (...a: never[]) => void): void;
+  /** Disconnect a peer by its id (WebTorrent then connects to a queued peer, if any). */
+  removePeer?(id: string): void;
   critical(start: number, end: number): void;
   select(start: number, end: number, priority?: number): void;
   deselect(start: number, end: number): void;

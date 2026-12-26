@@ -489,3 +489,91 @@ Requested: change the theme entirely to Apple Music, with liquid glass. Built in
 **Not done.** True gapless playback (sample-accurate joins) needs Web Audio decoding of whole songs and the CORS limits above. Crossfade on Android needs a second ExoPlayer instance. `PlayerService` is now over 500 lines; the deck handling is the next thing to split out.
 
 **No new dependency** (ffmpeg is an optional tool on the publisher's machine, not a package).
+
+## 0042: Security pins for transitive dependencies
+
+**Context.** After the Next.js upgrade, `pnpm audit` still listed 12 advisories, all in packages we do not depend on directly.
+
+**Decision.** Pin patched versions with `overrides` in `pnpm-workspace.yaml` (pnpm 10 reads them there, which keeps them next to the other install policy, `onlyBuiltDependencies`):
+
+| Package                          | Reached through     | Pin              | Why it is safe                                                |
+| -------------------------------- | ------------------- | ---------------- | ------------------------------------------------------------- |
+| cross-spawn (1 critical, 2 high) | eslint              | 7.0.6 → ^7.1.1   | same major                                                    |
+| ws (high)                        | seeder (WebTorrent) | 8.22 → ^8.23.0   | same major; seeder integration tests pass                     |
+| terser (moderate)                | React Native metro  | 5.51.2 → ^5.51.3 | patch release                                                 |
+| minimatch (2 moderate)           | typescript-eslint   | 10.2.6 → ^11.0.8 | lint tooling only; the only fixed line is 11, and lint passes |
+
+**Accepted, not pinned:**
+
+- `ip` (high): no fixed release exists; unchanged from 0014.
+- `glob` 7 (moderate), through Jest's coverage plugin: the fix is glob 14, a rewrite with a different API. Only used for coverage reports, which this project does not run.
+- `css-what` 6 (3 moderate, slow parsing of hostile CSS selectors), through `react-native-svg`: the fix is css-what 8, two majors up inside the Android app. Our SVGs are our own files, never user input.
+
+**Trade-off.** Overrides can drift from what the parent package was tested with. Each pin is a narrow range (only the affected versions are replaced), so dropping it later is one line, and `pnpm audit` in CI shows when a parent catches up.
+
+## 0043: Gapless playback, and the player split into small modules
+
+**Context.** Between songs the player started a fetch and a fresh decoder for the next song: a few hundred milliseconds of silence from the cache, seconds from a slow peer. And `player-service.ts` had grown to 534 lines (0041).
+
+**Decision: preroll.** In the last 15 s of a playing song (plus the crossfade length, if any) the next song is fetched and loaded, paused at 0:00, on the second `<audio>` element (`preroll.ts`, core `shouldPreroll`). When the queue reaches it, by the song ending, by Next or by a click on that song, the player makes that element active and presses play. The E2E test measures 1 ms between the first song's `ended` and the second's `playing` locally (the limit is 200 ms). A crossfade uses the prerolled song too. Setting: Settings > Playback > No gap between songs (on by default).
+
+- **The stats stay honest.** A prerolled song's time to first audio would include the wait for the previous song. `FetchHandle.markRequested()` restarts the clock when the song is actually asked for.
+- **Not sample-accurate.** Two media elements cannot join songs to the sample, and AAC files carry encoder padding. Removing that would need Web Audio decoding of whole songs, which web seeds cannot feed without CORS (0041). What listeners hear as a gap, the fetch and decoder start, is gone.
+- **Cost.** The next song is fully downloaded 15 s before it plays. If the listener stops right then, it was downloaded (and cached) unplayed. Repeat-one, the end of the queue and a sleep stop never preroll.
+
+**Decision: the split.** By job, each under ~350 lines: `player-service.ts` (public commands), `playback-engine.ts` (loading and element events), `transitions.ts` (preroll and crossfade), `deck-set.ts` (the two elements and which is active), `now-playing.ts` (what one song holds, released in one call), `preroll.ts`. The engine is an abstract base class of the service: the commands and the engine need each other, and a base class keeps that one-directional instead of passing callbacks both ways.
+
+## 0044: Locality-aware peers
+
+**Context.** WebTorrent requests more pieces from faster peers but never looks at how a peer is connected. A peer through the TURN relay spends the relay's capped budget, and a far peer holds a connection slot a closer one could use. `plan.md` left this open because WebTorrent has no peer-selection API.
+
+**Decision.** While a song downloads, every 5 s, read each WebRTC peer's selected ICE candidate pair (`getStats`): the candidate TYPES give the path (both `host` = same network, `relay` = through TURN, otherwise direct) and the pair gives the round-trip time. Core `peersToDrop` then picks peers to disconnect (`torrent.removePeer`), and WebTorrent connects to a peer waiting in its queue:
+
+- relayed peers go once 2 direct or LAN peers have delivered data;
+- above 8 peers per song, the worst-connected go (relay, then unknown path, then highest round-trip time);
+- never a LAN peer, never one of the 2 fastest right now.
+
+**Trade-offs.** It reads WebTorrent's private peer list (like the web-seed attribution in 0038); if an upgrade renames it, nothing is dropped, so the failure mode is "as before". No addresses are kept or logged, only candidate types and timings. Only the WebTorrent swarm path uses it; the Nostr WebRTC transport and the simulator do not model it yet, so there is no measured gain to report.
+
+## 0045: Locality-aware peers, measured and tuned
+
+**Context.** 0044 shipped the policy without a measurement. This adds one, a fix it showed was needed, and a way for listeners to see the effect.
+
+**Simulator** (`pnpm sim -- --scenario peer-locality`, `docs/sim-results-locality.md`). One song downloaded from a modelled swarm: peers discovered over 20 s, each sending one downloader 20-250 KB/s (direct) or 1-4 MB/s (same network), relayed peers held to coturn's 64 KB/s, peers leaving at random, 10 connection slots. The policy is the real core `peersToDrop`. A download "stalls" if playback (started at 5% downloaded) catches up with it.
+
+**What it showed.** The first version (drop relays once 2 direct peers deliver) cut relay traffic, but in a tiny swarm it dropped a relay that was still needed: for a 30 MB song with 4 peers, stalls went from 1.3% to 4% (1.8% once dropped peers can come back, below). Two changes:
+
+- relays go only once **4** direct or LAN peers have delivered (`minUseful` 2 → 4);
+- and only if those peers together send **twice the playback rate** (`neededBps`, from the song's size and length).
+
+Result: no extra stalls in any row, and **62-64% less relay traffic** for a 30 MB song with 8 or 20 peers (smaller cuts for 5 MB songs, none with 4 peers, where every peer is kept).
+
+**Nostr transport.** It downloads a whole song from one peer and took peers in arrival order. It now waits 400 ms after the first peer appears and asks the best-connected one first (the same `compareLinks` order: same network, direct, lowest round-trip time, relayed last). Uses trystero's public `room.getPeers()`.
+
+**Stats.** "Peer connections" shows how bytes from other listeners arrived: same network, direct, through the relay, or not measured (older entries, connections that closed before the first 5 s check). Only connection types are recorded.
+
+**Limits.** The model is not a measurement: real uplinks, tracker behaviour and churn differ, and the tracker's announce interval is assumed: the model offers a dropped peer again after 60 s (`reofferS`). Most 30 MB songs finish in about 16 s, so this barely matters; a 5 s re-offer would add about 20% relay traffic. The rate guard uses instantaneous speeds sampled every 5 s.
+
+## 0046: Player polish: data-saving preload, failed preloads, last peer measurement
+
+**Preload lead when saving data.** Gapless and crossfade load the next song 15 s before the end. With data saver on, or a metered or cellular connection (Network Information API, core `isDataSaving`), the lead is 5 s, so stopping near the end downloads less for nothing. Slow connections keep the 15 s: they need more time, not less. The alternative, a per-connection estimate of how long the next song takes to start, needs a bandwidth estimate the browser does not reliably give; a fixed short lead is simple and errs toward a gap rather than wasted data.
+
+**A failed preload is not handed over.** The idle element can fail to decode the next song while nobody listens to its events. `Preroller.take` now refuses an element with `error` set, and the song loads the usual way (mirror fallover, a clear error message).
+
+**One last peer measurement.** Connection paths were read every 5 s, so a song that downloaded faster counted as "Not measured" in Stats. On completion the swarm transport measures once more (at most 1 s, nobody dropped). The two-browser E2E test now checks the bytes get a path (`lan` there).
+
+**Android "Even out volume".** The phone always applied the catalog loudness; it now has the web app's switch (Settings, Sound), stored on the phone, on by default.
+
+**Tested.** Unit tests for the player's transitions (preroll window, data saver, sleep timer, crossfade handover) and an E2E test that a 4 s crossfade overlaps both songs at partial levels.
+
+## 0047: Core, simulator and seeder ported to Rust
+
+**Context.** The shared logic, the simulator and the publisher and seeder tools have no UI. They are the systems part of the project, and their tests can check a port.
+
+**Decision.** Port `packages/core`, `packages/sim` and `apps/seeder` to a Cargo workspace in `crates/`. The web and Android apps stay in TypeScript. Options, rules, differences and checks: `docs/rust-port.md`.
+
+**Trade-off.** Until the TypeScript seeder is retired, shared logic exists twice and a change must be made in both. In return the always-on seeder is one program without Node, `node_modules` or a native add-on.
+
+**Live seeding.** This was the main risk, because WebTorrent only exists in JavaScript. A seeder needs a small part of it: announce, answer an offer, send blocks. That part is about 1,000 lines in `crates/seeder/src/live`. A trap found with real clients: WebTorrent misses an "unchoke" that arrives in the same message as the handshake, then hangs up after 5 s. So they are sent separately.
+
+**Not done.** The Node seeder stays the default until the Rust one has run against public trackers and real NATs.
